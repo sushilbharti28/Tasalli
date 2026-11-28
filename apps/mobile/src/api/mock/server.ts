@@ -25,6 +25,7 @@ import { findLookAlikes } from '@/features/medicine/lookalike';
 import { buildPreviewText } from '@/features/medicine/preview';
 import { maskPhone } from '@/lib/phone';
 import { addDays, dateInZone, isoWeekday, zonedTimeToUtc } from '@/lib/time';
+import { isDueOn, type Repeat } from '@/lib/repeat';
 
 export const CONSENT_DELAY_MS = 6000;
 const MAX_PEOPLE = 4;
@@ -192,6 +193,9 @@ export function dosesFor(personId: string, from: string, to: string): Dose[] {
         if (date < start || date < consentDate) return;
         if (s.endDate && date > s.endDate) return;
         if (s.daysOfWeek?.length && !s.daysOfWeek.includes(isoWeekday(date))) return;
+        // PENDING CONTRACT: "every N days/weeks/months" (the real API has no repeat field yet).
+        const repeat = (s as { repeat?: Repeat }).repeat;
+        if (repeat && !isDueOn(repeat, start, date)) return;
         const due = zonedTimeToUtc(date, s.localTime, tz);
         const id = `${m.id}.${date}.${s.localTime.replace(':', '')}`;
         const base: Dose = { id, medicineId: m.id, spokenName: m.spokenName, dueAt: due.toISOString(), status: 'upcoming', confirmedAt: null, confirmedVia: null };
