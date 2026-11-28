@@ -32,7 +32,8 @@ import { addDays, displayHhmm } from '@/lib/time';
 import { usePeople } from '@/people/PeopleContext';
 import { dark as c, radius, space } from '@/theme';
 import {
-  amountChips,
+  amountFor,
+  quantityOptions,
   amountTextOf,
   COLOURS,
   SHAPES,
@@ -472,7 +473,6 @@ export function WhenStep({
     const same = known.find((k) => k.meal === meal && (meal === 'bedtime' || k.food === food));
     setWhen(addTime(w, meal, food, same?.time));
   };
-  const chips = amountChips(d.kind, person.language as CallLanguage | undefined);
   const problems = whenProblems(w, amountTextOf(d) || '-');
   const calls = callTimesWith(known, w).length;
   const first = problems[0];
@@ -598,29 +598,67 @@ export function WhenStep({
         onPress={() => setWhen(addTime(w, null, 'before'))}
         testID="add-other"
       />
-      {!w.perTime ? <AmountField draft={d} update={update} chips={chips} /> : null}
+      {!w.perTime || d.kind === 'other' ? (
+        <AmountField
+          draft={d}
+          update={update}
+          language={person.language as CallLanguage | undefined}
+          unitOnly={w.perTime}
+        />
+      ) : null}
       {problemText ? <Hint text={problemText} warn /> : null}
     </>
+  );
+}
+
+/** One dose as tap-only numbers; the word comes from the kind (no free text, nothing pre-selected). */
+export function QuantityChips({
+  draft: d,
+  value,
+  onPick,
+  language,
+  prefix,
+}: {
+  draft: MedicineDraft;
+  value: string;
+  onPick: (amountText: string, qty: string) => void;
+  language: CallLanguage | undefined;
+  prefix: string;
+}) {
+  const opts = { syrupUnit: d.syrupUnit, otherUnit: d.otherUnit };
+  return (
+    <ChipRow>
+      {quantityOptions(d.kind, d.syrupUnit).map((q) => {
+        const text = amountFor(d.kind, q, language, opts);
+        return (
+          <Chip
+            key={q}
+            label={d.kind === 'other' && !d.otherUnit.trim() ? q : text}
+            picked={value === text}
+            role="radio"
+            onPress={() => onPick(text, q)}
+            testID={`${prefix}-${q}`}
+          />
+        );
+      })}
+    </ChipRow>
   );
 }
 
 function AmountField({
   draft: d,
   update,
-  chips,
-}: Pick<MedStepProps, 'draft' | 'update'> & { chips: string[] }) {
+  language,
+  unitOnly,
+}: Pick<MedStepProps, 'draft' | 'update'> & {
+  language: CallLanguage | undefined;
+  unitOnly?: boolean;
+}) {
   const { t } = useTranslation();
   if (d.kind === 'syrup') {
     return (
       <View style={{ gap: space.md }}>
-        <Label text={t('med.syrupAmount')} />
-        <Input
-          value={d.syrupQty}
-          onChangeText={(v) => update({ syrupQty: v })}
-          keyboardType="decimal-pad"
-          accessibilityLabel={t('med.syrupAmount')}
-          testID="syrup-qty"
-        />
+        <Label text={t('addMed.when.amountPick')} />
         <ChipRow>
           {(['chammach', 'ml'] as const).map((u) => (
             <Chip
@@ -628,11 +666,20 @@ function AmountField({
               label={t(`med.unit.${u}`)}
               picked={d.syrupUnit === u}
               role="radio"
-              onPress={() => update({ syrupUnit: u })}
+              onPress={() => update({ syrupUnit: u, syrupQty: '' })}
               testID={`unit-${u}`}
             />
           ))}
         </ChipRow>
+        <QuantityChips
+          draft={d}
+          value={
+            d.syrupQty ? amountFor('syrup', d.syrupQty, language, { syrupUnit: d.syrupUnit }) : ''
+          }
+          onPick={(_text, q) => update({ syrupQty: q })}
+          language={language}
+          prefix="qty"
+        />
         <ChipRow label={`${t('med.measuredWith')} (${t('common.optional')})`}>
           {(['spoon', 'cap', 'cup', 'syringe'] as MeasuredWith[]).map((m) => (
             <Chip
@@ -656,27 +703,37 @@ function AmountField({
   }
   return (
     <View style={{ gap: 6 }}>
-      <Label text={t('addMed.when.amount')} />
-      {chips.length ? (
-        <ChipRow>
-          {chips.map((a) => (
-            <Chip
-              key={a}
-              label={a}
-              picked={d.amountText === a}
-              role="radio"
-              onPress={() => update({ amountText: a })}
-              testID={`amount-${a}`}
-            />
-          ))}
-        </ChipRow>
+      {d.kind === 'other' ? (
+        <>
+          <Label text={t('addMed.when.otherUnit')} />
+          <Input
+            value={d.otherUnit}
+            onChangeText={(v) =>
+              update((x) => ({
+                ...x,
+                otherUnit: v,
+                amountText: x.qty ? amountFor('other', x.qty, language, { otherUnit: v }) : '',
+              }))
+            }
+            placeholder={t('addMed.when.otherUnitHint')}
+            maxLength={20}
+            accessibilityLabel={t('addMed.when.otherUnit')}
+            testID="other-unit"
+          />
+        </>
       ) : null}
-      <Input
-        value={d.amountText}
-        onChangeText={(v) => update({ amountText: v })}
-        accessibilityLabel={t('addMed.when.amount')}
-        testID="amount-text"
-      />
+      {unitOnly ? null : (
+        <>
+          <Label text={t('addMed.when.amountPick')} />
+          <QuantityChips
+            draft={d}
+            value={d.amountText}
+            onPick={(text, q) => update({ amountText: text, qty: q })}
+            language={language}
+            prefix="qty"
+          />
+        </>
+      )}
     </View>
   );
 }
@@ -841,11 +898,12 @@ export function OftenStep({ draft: d, update, person }: MedStepProps) {
                 prefix={`t${x.id}`}
               />
               <Label text={t('addMed.often.amountAt')} />
-              <Input
+              <QuantityChips
+                draft={d}
                 value={x.amountText ?? ''}
-                onChangeText={(v) => setWhen(updateTime(w, x.id, { amountText: v }))}
-                accessibilityLabel={t('addMed.often.amountAt')}
-                testID={`t${x.id}-amount`}
+                onPick={(text) => setWhen(updateTime(w, x.id, { amountText: text }))}
+                language={person.language as CallLanguage | undefined}
+                prefix={`t${x.id}-qty`}
               />
             </View>
           ))}

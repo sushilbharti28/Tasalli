@@ -62,7 +62,9 @@ describe('add a medicine (flow v2)', () => {
     await press('slot-ab');
     expect(screen.getByTestId('time-ab').props.children).toBe('9:00 AM');
     await press('time-ab-up');
-    await press('amount-1 goli');
+    expect(screen.getByTestId('qty-1').props.accessibilityState).toMatchObject({ checked: false }); // nothing pre-selected
+    expect(screen.queryByTestId('amount-text')).toBeNull(); // no free-text amount
+    await press('qty-1');
     await press('med-next');
 
     expect(screen.getByTestId('often-daily')).toBeTruthy();
@@ -117,7 +119,8 @@ describe('add a medicine (flow v2)', () => {
     await press('kept-loose');
     await press('med-next');
     await press('add-other');
-    await fireEvent.changeText(screen.getByTestId('amount-text'), '1 sachet');
+    await fireEvent.changeText(screen.getByTestId('other-unit'), 'sachet');
+    await press('qty-1');
     await press('med-next');
     await press('until-days');
     await press('med-next');

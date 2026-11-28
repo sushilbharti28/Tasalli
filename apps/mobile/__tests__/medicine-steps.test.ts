@@ -1,7 +1,9 @@
 import {
+  amountFor,
   emptyDraft,
   nextStep,
   progress,
+  quantityOptions,
   setKind,
   stepsFor,
   toMedicineCreate,
@@ -123,5 +125,21 @@ describe('call preview names the meal like the call does', () => {
     expect(
       buildPreviewText({ medicine: med(null, '08:30'), fullName: 'Ramesh Sharma', language: 'hi' }),
     ).toContain('Nashte ke baad.');
+  });
+});
+
+describe('amount is picked, not typed (founder 29 Nov 2026)', () => {
+  it('offers numbers per kind, and builds the words the call says from the kind', () => {
+    expect(quantityOptions('tablet')).toEqual(['½', '1', '1½', '2', '3']);
+    expect(quantityOptions('syrup', 'ml')).toEqual(['2.5', '5', '7.5', '10', '15']);
+    expect(amountFor('tablet', '1½', 'hi')).toBe('1½ goli');
+    expect(amountFor('tablet', '2', 'en')).toBe('2 tablets');
+    expect(amountFor('capsule', '1', 'hi')).toBe('1 capsule');
+    expect(amountFor('syrup', '5', 'hi', { syrupUnit: 'ml' })).toBe('5 ml');
+    expect(amountFor('other', '1', 'hi', { otherUnit: ' sachet ' })).toBe('1 sachet');
+  });
+  it('"Something else" needs its word for one dose', () => {
+    const d = { ...emptyDraft('2027-01-18'), kind: 'other' as const };
+    expect(Object.keys(validateStep('when', d))).toContain('otherUnit');
   });
 });

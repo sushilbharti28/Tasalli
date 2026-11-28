@@ -51,6 +51,10 @@ export interface MedicineDraft {
   photoUri?: string;
   // amount and when
   amountText: string;
+  /** The number picked for one dose (tablet, capsule, something else); amountText is built from it. */
+  qty: string;
+  /** "Something else": the word for one dose, e.g. sachet. */
+  otherUnit: string;
   syrupQty: string;
   syrupUnit: 'chammach' | 'ml';
   measuredWith?: MeasuredWith;
@@ -71,6 +75,8 @@ export function emptyDraft(startDate: string): MedicineDraft {
     spokenName: '',
     description: '',
     amountText: '',
+    qty: '',
+    otherUnit: '',
     syrupQty: '',
     syrupUnit: 'chammach',
     shakeFirst: false,
@@ -122,6 +128,8 @@ export function setKind(d: MedicineDraft, kind: MedicineKind): MedicineDraft {
     keptIn: kind === 'syrup' ? 'bottle' : undefined,
     stripColour: undefined,
     amountText: '',
+    qty: '',
+    otherUnit: '',
     syrupQty: '',
     measuredWith: undefined,
     shakeFirst: false,
@@ -162,6 +170,7 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
       if (d.keptIn === 'strip') need('stripColour', d.stripColour);
       break;
     case 'when':
+      if (d.kind === 'other') need('otherUnit', d.otherUnit.trim(), 'required');
       if (d.kind === 'syrup') need('syrupQty', d.syrupQty.trim(), 'required');
       else if (!d.when.perTime) need('amountText', d.amountText.trim(), 'required');
       // Times: no times, outside a meal window, before not earlier than after, the same time twice.
@@ -180,11 +189,34 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
 export const isStepValid = (step: StepId, d: MedicineDraft) => Object.keys(validateStep(step, d)).length === 0;
 
 /** Amount chips: pre-typed text only, in the call language's everyday word. Never a suggestion. */
-export function amountChips(kind: MedicineKind | undefined, language: CallLanguage | undefined): string[] {
+/**
+ * The numbers the family can tap for one dose (founder 29 Nov 2026: no free-text amount). Nothing is pre-selected,
+ * so the app never suggests a dose (safety rule 1); the family picks what is on the prescription.
+ */
+export function quantityOptions(kind: MedicineKind | undefined, syrupUnit: 'chammach' | 'ml' = 'chammach'): string[] {
+  if (kind === 'tablet') return ['½', '1', '1½', '2', '3'];
+  if (kind === 'capsule') return ['1', '2', '3'];
+  if (kind === 'syrup') return syrupUnit === 'ml' ? ['2.5', '5', '7.5', '10', '15'] : ['½', '1', '1½', '2', '3'];
+  return ['½', '1', '2', '3'];
+}
+
+const PLURAL_EN = (qty: string) => !(qty === '1' || qty === '½');
+
+/**
+ * What the call says for one dose: the number the family picked plus the word for this kind in the call language
+ * ("1 goli", "2 capsule", "5 ml", "1 sachet"). The number is never changed or converted.
+ */
+export function amountFor(
+  kind: MedicineKind | undefined,
+  qty: string,
+  language: CallLanguage | undefined,
+  opts: { syrupUnit?: 'chammach' | 'ml'; otherUnit?: string } = {},
+): string {
   const hi = language === 'hi' || language === undefined;
-  if (kind === 'tablet') return hi ? ['½ goli', '1 goli', '2 goli'] : ['½ tablet', '1 tablet', '2 tablets'];
-  if (kind === 'capsule') return ['1 capsule', '2 capsule'];
-  return [];
+  if (kind === 'tablet') return `${qty} ${hi ? 'goli' : PLURAL_EN(qty) ? 'tablets' : 'tablet'}`;
+  if (kind === 'capsule') return `${qty} ${!hi && PLURAL_EN(qty) ? 'capsules' : 'capsule'}`;
+  if (kind === 'syrup') return `${qty} ${opts.syrupUnit ?? 'chammach'}`;
+  return `${qty} ${(opts.otherUnit ?? '').trim()}`.trim();
 }
 
 // Stopgap until the contract has fields for these (requested in the PR): spoken via extraInstruction.
