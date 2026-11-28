@@ -2,8 +2,9 @@ import {
   amountFor,
   emptyDraft,
   nextStep,
+  doseSteps,
+  formatDose,
   progress,
-  quantityOptions,
   setKind,
   stepsFor,
   toMedicineCreate,
@@ -39,10 +40,11 @@ describe('medicine steps branch by kind', () => {
   });
   it('needs a name first, then a kind and what they call it', () => {
     const d = emptyDraft('2027-01-18');
-    expect(Object.keys(validateStep('name', { ...d, stripName: 'A' }))).toEqual(['stripName']);
-    expect(Object.keys(validateStep('looks', d))).toEqual(
-      expect.arrayContaining(['kind', 'spokenName']),
-    );
+    expect(Object.keys(validateStep('name', { ...d, stripName: 'A' }))).toEqual([
+      'stripName',
+      'spokenName',
+    ]);
+    expect(Object.keys(validateStep('looks', d))).toEqual(['kind']);
   });
   it('syrup is saved as a bottle with the amount exactly as entered and the meal it is taken with', () => {
     const d = {
@@ -52,7 +54,8 @@ describe('medicine steps branch by kind', () => {
       spokenName: 'khansi ki dawa',
       bottleColour: 'brown',
       capColour: 'white',
-      syrupQty: '2',
+      dose: 2,
+      amountText: amountFor('syrup', 2, 'hi', { syrupUnit: 'chammach' }),
       syrupUnit: 'chammach' as const,
     };
     const m = toMedicineCreate({ ...d, when: addTime(d.when, 'breakfast', 'after') });
@@ -128,18 +131,27 @@ describe('call preview names the meal like the call does', () => {
   });
 });
 
-describe('amount is picked, not typed (founder 29 Nov 2026)', () => {
-  it('offers numbers per kind, and builds the words the call says from the kind', () => {
-    expect(quantityOptions('tablet')).toEqual(['½', '1', '1½', '2', '3']);
-    expect(quantityOptions('syrup', 'ml')).toEqual(['2.5', '5', '7.5', '10', '15']);
-    expect(amountFor('tablet', '1½', 'hi')).toBe('1½ goli');
-    expect(amountFor('tablet', '2', 'en')).toBe('2 tablets');
-    expect(amountFor('capsule', '1', 'hi')).toBe('1 capsule');
-    expect(amountFor('syrup', '5', 'hi', { syrupUnit: 'ml' })).toBe('5 ml');
-    expect(amountFor('other', '1', 'hi', { otherUnit: ' sachet ' })).toBe('1 sachet');
+describe('dosage with − / +, the word comes from the kind (founder 29 Nov 2026)', () => {
+  it('steps by kind and shows halves', () => {
+    expect(doseSteps('tablet')).toEqual({ step: 0.5, max: 4 });
+    expect(doseSteps('capsule')).toEqual({ step: 1, max: 4 });
+    expect(doseSteps('syrup', undefined, 'ml')).toEqual({ step: 2.5, max: 30 });
+    expect(doseSteps('other', 'drops')).toEqual({ step: 1, max: 10 });
+    expect([0, 0.5, 1, 1.5].map((n) => formatDose(n))).toEqual(['0', '½', '1', '1½']);
+    expect(formatDose(7.5, true)).toBe('7.5');
   });
-  it('"Something else" needs its word for one dose', () => {
-    const d = { ...emptyDraft('2027-01-18'), kind: 'other' as const };
-    expect(Object.keys(validateStep('when', d))).toContain('otherUnit');
+  it('builds the words the call says, never changing the number', () => {
+    expect(amountFor('tablet', 1.5, 'hi')).toBe('1½ goli');
+    expect(amountFor('tablet', 2, 'en')).toBe('2 tablets');
+    expect(amountFor('capsule', 1, 'hi')).toBe('1 capsule');
+    expect(amountFor('syrup', 5, 'hi', { syrupUnit: 'ml' })).toBe('5 ml');
+    expect(amountFor('other', 2, 'hi', { form: 'drops' })).toBe('2 boond');
+    expect(amountFor('other', 2, 'en', { form: 'inhaler' })).toBe('2 puffs');
+  });
+  it('drops, inhaler, sachet and injection are sent as kind other and need a description', () => {
+    const d = setKind(emptyDraft('2027-01-18'), 'other', 'drops');
+    expect(d).toMatchObject({ kind: 'other', form: 'drops' });
+    expect(Object.keys(validateStep('looks', d))).toEqual(['description']);
+    expect(Object.keys(validateStep('when', d))).toContain('amountText'); // dosage still 0
   });
 });

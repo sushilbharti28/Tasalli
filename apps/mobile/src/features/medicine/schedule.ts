@@ -33,6 +33,8 @@ export interface TimeDraft {
   time: string;
   /** Used only when the medicine has different days/amounts per time. */
   amountText?: string;
+  /** The dosage behind amountText (− / + on the per-time screen). */
+  dose?: number;
   often?: Often;
 }
 
@@ -184,7 +186,7 @@ export function endDateOf(w: WhenDraft): string | null {
  * Turn on per-time days: each time starts from the medicine-wide answers, so nothing changes until edited.
  * Turning it off drops the per-time overrides.
  */
-export function setPerTime(w: WhenDraft, on: boolean, amountText: string): WhenDraft {
+export function setPerTime(w: WhenDraft, on: boolean, amountText: string, dose = 0): WhenDraft {
   if (on)
     return {
       ...w,
@@ -193,9 +195,10 @@ export function setPerTime(w: WhenDraft, on: boolean, amountText: string): WhenD
         ...t,
         often: t.often ?? w.often,
         amountText: t.amountText ?? amountText,
+        dose: t.dose ?? dose,
       })),
     };
-  return { ...w, perTime: false, times: w.times.map(({ often: _o, amountText: _a, ...t }) => t) };
+  return { ...w, perTime: false, times: w.times.map(({ often: _o, amountText: _a, dose: _d, ...t }) => t) };
 }
 
 /** The schedules to send, one per time, in the order of the day. */

@@ -33,8 +33,10 @@ import { usePeople } from '@/people/PeopleContext';
 import { dark as c, radius, space } from '@/theme';
 import {
   amountFor,
-  quantityOptions,
   amountTextOf,
+  doseSteps,
+  formatDose,
+  OTHER_FORMS,
   COLOURS,
   SHAPES,
   SIZES,
@@ -154,7 +156,7 @@ export function ConsentStrip({ personId }: { personId: string }) {
 
 // ---------------------------------------------------------------- 1. name
 
-export function NameStep({ draft, update, onPicked }: MedStepProps & { onPicked: () => void }) {
+export function NameStep({ draft, update, person }: MedStepProps) {
   const { t } = useTranslation();
   const [names, setNames] = useState<string[]>([]);
   const q = draft.stripName.trim();
@@ -188,7 +190,6 @@ export function NameStep({ draft, update, onPicked }: MedStepProps & { onPicked:
   const pick = (name: string) => {
     update({ stripName: name.trim() });
     setTyping(false);
-    onPicked();
   };
 
   return (
@@ -232,6 +233,16 @@ export function NameStep({ draft, update, onPicked }: MedStepProps & { onPicked:
         </View>
       ) : null}
       <Hint text={t('addMed.name.exact')} />
+      <View style={{ gap: 6 }}>
+        <Label text={t('med.spokenName', { name: person.nickname })} />
+        <Input
+          value={draft.spokenName}
+          onChangeText={(v) => update({ spokenName: v })}
+          placeholder={t('med.spokenNameHint')}
+          accessibilityLabel={t('med.spokenName', { name: person.nickname })}
+          testID="spoken-name"
+        />
+      </View>
     </>
   );
 }
@@ -287,18 +298,8 @@ export function LooksStep({ draft: d, update, person }: MedStepProps) {
     <>
       <Guide text={t('addMed.looks.say', { name: person.nickname })} />
       <Title text={t('med.looksTitle')} />
-      <View style={{ gap: 6 }}>
-        <Label text={t('med.spokenName', { name: person.nickname })} />
-        <Input
-          value={d.spokenName}
-          onChangeText={(v) => update({ spokenName: v })}
-          placeholder={t('med.spokenNameHint')}
-          accessibilityLabel={t('med.spokenName', { name: person.nickname })}
-          testID="spoken-name"
-        />
-      </View>
       <ChipRow label={t('med.kindTitle')}>
-        {V1_KINDS.map((k) => (
+        {V1_KINDS.filter((k) => k !== 'other').map((k) => (
           <Chip
             key={k}
             label={t(`med.kind.${k}`)}
@@ -306,6 +307,16 @@ export function LooksStep({ draft: d, update, person }: MedStepProps) {
             role="radio"
             onPress={() => update((x) => setKind(x, k))}
             testID={`kind-${k}`}
+          />
+        ))}
+        {OTHER_FORMS.map((f) => (
+          <Chip
+            key={f}
+            label={t(`med.kind.${f}`)}
+            picked={d.kind === 'other' && d.form === f}
+            role="radio"
+            onPress={() => update((x) => setKind(x, 'other', f))}
+            testID={`kind-${f}`}
           />
         ))}
       </ChipRow>
@@ -598,7 +609,7 @@ export function WhenStep({
         onPress={() => setWhen(addTime(w, null, 'before'))}
         testID="add-other"
       />
-      {!w.perTime || d.kind === 'other' ? (
+      {!w.perTime || d.kind === 'syrup' ? (
         <AmountField
           draft={d}
           update={update}
@@ -611,37 +622,42 @@ export function WhenStep({
   );
 }
 
-/** One dose as tap-only numbers; the word comes from the kind (no free text, nothing pre-selected). */
-export function QuantityChips({
+/**
+ * The dosage as − / + (founder 29 Nov 2026): no typing, no unit word on screen, starts at 0 so nothing is suggested
+ * (safety rule 1). The call word comes from the kind (amountFor).
+ */
+export function DoseStepper({
   draft: d,
-  value,
-  onPick,
+  dose,
+  onChange,
   language,
-  prefix,
+  testID,
 }: {
   draft: MedicineDraft;
-  value: string;
-  onPick: (amountText: string, qty: string) => void;
+  dose: number;
+  onChange: (dose: number, amountText: string) => void;
   language: CallLanguage | undefined;
-  prefix: string;
+  testID: string;
 }) {
-  const opts = { syrupUnit: d.syrupUnit, otherUnit: d.otherUnit };
+  const { t } = useTranslation();
+  const { step, max } = doseSteps(d.kind, d.form, d.syrupUnit);
+  const ml = d.kind === 'syrup' && d.syrupUnit === 'ml';
+  const set = (n: number) => {
+    const v = Math.min(max, Math.max(0, Math.round(n / step) * step));
+    onChange(v, v > 0 ? amountFor(d.kind, v, language, { syrupUnit: d.syrupUnit, form: d.form }) : '');
+  };
   return (
-    <ChipRow>
-      {quantityOptions(d.kind, d.syrupUnit).map((q) => {
-        const text = amountFor(d.kind, q, language, opts);
-        return (
-          <Chip
-            key={q}
-            label={d.kind === 'other' && !d.otherUnit.trim() ? q : text}
-            picked={value === text}
-            role="radio"
-            onPress={() => onPick(text, q)}
-            testID={`${prefix}-${q}`}
-          />
-        );
-      })}
-    </ChipRow>
+    <Stepper
+      label={t('addMed.when.dosage')}
+      value={formatDose(dose, ml)}
+      onLess={() => set(dose - step)}
+      onMore={() => set(dose + step)}
+      canLess={dose > 0}
+      canMore={dose < max}
+      lessLabel={`${t('addMed.when.dosage')} −${formatDose(step, ml)}`}
+      moreLabel={`${t('addMed.when.dosage')} +${formatDose(step, ml)}`}
+      testID={testID}
+    />
   );
 }
 
@@ -655,31 +671,49 @@ function AmountField({
   unitOnly?: boolean;
 }) {
   const { t } = useTranslation();
+  const dose = (
+    <DoseStepper
+      draft={d}
+      dose={d.dose}
+      onChange={(n, text) => update({ dose: n, amountText: text })}
+      language={language}
+      testID="dose"
+    />
+  );
   if (d.kind === 'syrup') {
     return (
       <View style={{ gap: space.md }}>
-        <Label text={t('addMed.when.amountPick')} />
-        <ChipRow>
+        <ChipRow label={t('addMed.when.syrupUnit')}>
           {(['chammach', 'ml'] as const).map((u) => (
             <Chip
               key={u}
               label={t(`med.unit.${u}`)}
               picked={d.syrupUnit === u}
               role="radio"
-              onPress={() => update({ syrupUnit: u, syrupQty: '' })}
+              onPress={() =>
+                update((x) =>
+                  x.syrupUnit === u
+                    ? x
+                    : {
+                        ...x,
+                        syrupUnit: u,
+                        dose: 0,
+                        amountText: '',
+                        // Per-time dosages were in the other unit: clear them too.
+                        when: {
+                          ...x.when,
+                          times: x.when.times.map((tm) =>
+                            x.when.perTime ? { ...tm, dose: 0, amountText: '' } : tm,
+                          ),
+                        },
+                      },
+                )
+              }
               testID={`unit-${u}`}
             />
           ))}
         </ChipRow>
-        <QuantityChips
-          draft={d}
-          value={
-            d.syrupQty ? amountFor('syrup', d.syrupQty, language, { syrupUnit: d.syrupUnit }) : ''
-          }
-          onPick={(_text, q) => update({ syrupQty: q })}
-          language={language}
-          prefix="qty"
-        />
+        {unitOnly ? null : dose}
         <ChipRow label={`${t('med.measuredWith')} (${t('common.optional')})`}>
           {(['spoon', 'cap', 'cup', 'syringe'] as MeasuredWith[]).map((m) => (
             <Chip
@@ -701,41 +735,7 @@ function AmountField({
       </View>
     );
   }
-  return (
-    <View style={{ gap: 6 }}>
-      {d.kind === 'other' ? (
-        <>
-          <Label text={t('addMed.when.otherUnit')} />
-          <Input
-            value={d.otherUnit}
-            onChangeText={(v) =>
-              update((x) => ({
-                ...x,
-                otherUnit: v,
-                amountText: x.qty ? amountFor('other', x.qty, language, { otherUnit: v }) : '',
-              }))
-            }
-            placeholder={t('addMed.when.otherUnitHint')}
-            maxLength={20}
-            accessibilityLabel={t('addMed.when.otherUnit')}
-            testID="other-unit"
-          />
-        </>
-      ) : null}
-      {unitOnly ? null : (
-        <>
-          <Label text={t('addMed.when.amountPick')} />
-          <QuantityChips
-            draft={d}
-            value={d.amountText}
-            onPick={(text, q) => update({ amountText: text, qty: q })}
-            language={language}
-            prefix="qty"
-          />
-        </>
-      )}
-    </View>
-  );
+  return unitOnly ? null : dose;
 }
 
 // ---------------------------------------------------------------- 5. how often
@@ -878,9 +878,10 @@ export function OftenStep({ draft: d, update, person }: MedStepProps) {
               />
               <LinkButton
                 title={t('addMed.often.perTime')}
-                onPress={() => setWhen(setPerTime(w, true, amount))}
+                onPress={() => setWhen(setPerTime(w, true, amount, d.dose))}
                 testID="per-time-on"
               />
+              <Hint text={t('addMed.often.perTimeHint')} />
             </>
           ) : null}
         </>
@@ -897,13 +898,12 @@ export function OftenStep({ draft: d, update, person }: MedStepProps) {
                 startDate={w.startDate}
                 prefix={`t${x.id}`}
               />
-              <Label text={t('addMed.often.amountAt')} />
-              <QuantityChips
+              <DoseStepper
                 draft={d}
-                value={x.amountText ?? ''}
-                onPick={(text) => setWhen(updateTime(w, x.id, { amountText: text }))}
+                dose={x.dose ?? 0}
+                onChange={(n, text) => setWhen(updateTime(w, x.id, { dose: n, amountText: text }))}
                 language={person.language as CallLanguage | undefined}
-                prefix={`t${x.id}-qty`}
+                testID={`t${x.id}-dose`}
               />
             </View>
           ))}
@@ -980,6 +980,13 @@ export function describeOften(t: TFunction, lang: string, o: Often): string {
   });
 }
 
+/** The dosage as shown in the app: no call word (founder 29 Nov 2026), except the syrup unit the family picked. */
+export function doseLabel(t: TFunction, d: MedicineDraft, dose: number): string {
+  if (d.kind === 'syrup')
+    return `${formatDose(dose, d.syrupUnit === 'ml')} ${t(`med.unit.${d.syrupUnit}`)}`;
+  return `${t('addMed.when.dosage')} ${formatDose(dose)}`;
+}
+
 export function describeLooks(d: MedicineDraft, t: TFunction): string {
   const col = (x?: string) => (x ? t(`colours.${x}`) : '');
   switch (d.kind) {
@@ -1003,7 +1010,7 @@ export function describeLooks(d: MedicineDraft, t: TFunction): string {
         .filter(Boolean)
         .join(', ');
     default:
-      return d.description;
+      return [d.form && t(`med.kind.${d.form}`), d.description].filter(Boolean).join(': ');
   }
 }
 
@@ -1058,11 +1065,10 @@ export function CheckStep({
     fullName: person.fullName ?? '',
     language: (person.language ?? 'hi') as CallLanguage,
   });
-  const amount = amountTextOf(d);
   const whenText = w.times
     .map(
       (x) =>
-        `${timeLabel(t, x)}, ${displayHhmm(x.time)} · ${w.perTime ? (x.amountText ?? '') : amount}`,
+        `${timeLabel(t, x)}, ${displayHhmm(x.time)} · ${doseLabel(t, d, w.perTime ? (x.dose ?? 0) : d.dose)}`,
     )
     .join('\n');
   const until =

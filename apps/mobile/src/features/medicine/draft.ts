@@ -1,9 +1,9 @@
 /**
  * Add-medicine wizard logic (pure, unit tested). One question per screen.
  *
- * Safety rule 1: nothing here computes, suggests or changes a dose. Amount chips are just
- * pre-typed text; whatever the family picks or types is sent verbatim as `amountText`.
- * Syrup amounts are never converted between chammach and ml.
+ * Safety rule 1: nothing here computes, suggests or changes a dose. The family sets the dosage with − / + (it starts
+ * at 0, nothing pre-filled); the number is sent unchanged with the word for the kind. Syrup is never converted
+ * between chammach and ml.
  */
 import type { CallLanguage, MedicineCreate, MedicineKind, ScheduleInput } from '@/api/types';
 import { emptyWhen, oftenProblems, toSchedules, whenProblems, type WhenDraft } from './schedule';
@@ -20,6 +20,13 @@ export type BottleSize = 'small' | 'medium' | 'large';
 /** Version 1 kinds, in display order. Drops / inhaler / injection / cream are designed but hidden. */
 export const V1_KINDS: MedicineKind[] = ['tablet', 'capsule', 'syrup', 'other'];
 export const HIDDEN_KINDS = ['drops', 'inhaler', 'injection', 'cream'] as const;
+
+/**
+ * Fixed choices instead of a free "something else" (founder 29 Nov 2026), each with its own dose word on the call.
+ * PENDING CONTRACT: sent as kind `other` (the API enum has no drops / inhaler / sachet / injection yet).
+ */
+export type OtherForm = 'drops' | 'inhaler' | 'sachet' | 'injection';
+export const OTHER_FORMS: OtherForm[] = ['drops', 'inhaler', 'sachet', 'injection'];
 
 export const COLOURS = ['white', 'yellow', 'orange', 'pink', 'red', 'brown', 'green', 'blue', 'purple', 'black', 'silver', 'gold', 'clear'] as const;
 export const SHAPES: Shape[] = ['round', 'oval', 'long', 'square'];
@@ -43,19 +50,18 @@ export interface MedicineDraft {
   capColour?: string;
   labelColour?: string;
   bottleSize?: BottleSize;
-  // looks: something else
+  // looks: something else (drops, inhaler, sachet, injection)
+  form?: OtherForm;
   description: string;
   // kept
   keptIn?: KeptIn;
   stripColour?: string;
   photoUri?: string;
   // amount and when
+  /** What the call says for one dose, built from `dose` and the kind ("1½ goli"). */
   amountText: string;
-  /** The number picked for one dose (tablet, capsule, something else); amountText is built from it. */
-  qty: string;
-  /** "Something else": the word for one dose, e.g. sachet. */
-  otherUnit: string;
-  syrupQty: string;
+  /** The dosage set with − / +; 0 = not set yet. */
+  dose: number;
   syrupUnit: 'chammach' | 'ml';
   measuredWith?: MeasuredWith;
   shakeFirst: boolean;
@@ -75,9 +81,7 @@ export function emptyDraft(startDate: string): MedicineDraft {
     spokenName: '',
     description: '',
     amountText: '',
-    qty: '',
-    otherUnit: '',
-    syrupQty: '',
+    dose: 0,
     syrupUnit: 'chammach',
     shakeFirst: false,
     when: emptyWhen(startDate),
@@ -110,11 +114,13 @@ export function progress(step: StepId, kind: MedicineKind | undefined) {
 }
 
 /** Choosing a kind clears appearance and keeping answers that belong to another kind. */
-export function setKind(d: MedicineDraft, kind: MedicineKind): MedicineDraft {
-  if (d.kind === kind) return d;
+export function setKind(d: MedicineDraft, kind: MedicineKind, form?: OtherForm): MedicineDraft {
+  const f = kind === 'other' ? form : undefined;
+  if (d.kind === kind && d.form === f) return d;
   return {
     ...d,
     kind,
+    form: f,
     colourPrimary: undefined,
     colourSecondary: undefined,
     shape: undefined,
@@ -128,9 +134,7 @@ export function setKind(d: MedicineDraft, kind: MedicineKind): MedicineDraft {
     keptIn: kind === 'syrup' ? 'bottle' : undefined,
     stripColour: undefined,
     amountText: '',
-    qty: '',
-    otherUnit: '',
-    syrupQty: '',
+    dose: 0,
     measuredWith: undefined,
     shakeFirst: false,
   };
@@ -147,10 +151,10 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
   switch (step) {
     case 'name':
       need('stripName', d.stripName.trim().length >= 2, 'required');
+      need('spokenName', d.spokenName.trim(), 'required');
       break;
     case 'looks':
       need('kind', d.kind);
-      need('spokenName', d.spokenName.trim(), 'required');
       if (d.kind === 'tablet') {
         need('colourPrimary', d.colourPrimary);
         need('shape', d.shape);
@@ -161,7 +165,8 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
         need('size', d.size);
       } else if (d.kind === 'syrup') {
         need('bottleColour', d.bottleColour);
-      } else {
+      } else if (d.kind === 'other') {
+        need('form', d.form);
         need('description', d.description.trim(), 'required');
       }
       break;
@@ -170,9 +175,7 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
       if (d.keptIn === 'strip') need('stripColour', d.stripColour);
       break;
     case 'when':
-      if (d.kind === 'other') need('otherUnit', d.otherUnit.trim(), 'required');
-      if (d.kind === 'syrup') need('syrupQty', d.syrupQty.trim(), 'required');
-      else if (!d.when.perTime) need('amountText', d.amountText.trim(), 'required');
+      if (!d.when.perTime) need('amountText', d.dose > 0 && d.amountText.trim(), 'required');
       // Times: no times, outside a meal window, before not earlier than after, the same time twice.
       need('times', whenProblems(d.when, amountTextOf(d) || '-').length === 0);
       break;
@@ -188,35 +191,55 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
 
 export const isStepValid = (step: StepId, d: MedicineDraft) => Object.keys(validateStep(step, d)).length === 0;
 
-/** Amount chips: pre-typed text only, in the call language's everyday word. Never a suggestion. */
-/**
- * The numbers the family can tap for one dose (founder 29 Nov 2026: no free-text amount). Nothing is pre-selected,
- * so the app never suggests a dose (safety rule 1); the family picks what is on the prescription.
- */
-export function quantityOptions(kind: MedicineKind | undefined, syrupUnit: 'chammach' | 'ml' = 'chammach'): string[] {
-  if (kind === 'tablet') return ['½', '1', '1½', '2', '3'];
-  if (kind === 'capsule') return ['1', '2', '3'];
-  if (kind === 'syrup') return syrupUnit === 'ml' ? ['2.5', '5', '7.5', '10', '15'] : ['½', '1', '1½', '2', '3'];
-  return ['½', '1', '2', '3'];
+/** How much one tap of − / + changes the dosage, and the most it can go to. */
+export function doseSteps(
+  kind: MedicineKind | undefined,
+  form?: OtherForm,
+  syrupUnit: 'chammach' | 'ml' = 'chammach',
+): { step: number; max: number } {
+  if (kind === 'tablet') return { step: 0.5, max: 4 };
+  if (kind === 'syrup') return syrupUnit === 'ml' ? { step: 2.5, max: 30 } : { step: 0.5, max: 4 };
+  if (kind === 'other' && form === 'drops') return { step: 1, max: 10 };
+  return { step: 1, max: 4 };
 }
 
-const PLURAL_EN = (qty: string) => !(qty === '1' || qty === '½');
+/** 1.5 → "1½", 0.5 → "½"; ml keeps decimals (2.5). */
+export function formatDose(n: number, decimal = false): string {
+  if (decimal) return String(n);
+  const whole = Math.floor(n);
+  const half = n - whole >= 0.5;
+  if (whole === 0) return half ? '½' : '0';
+  return `${whole}${half ? '½' : ''}`;
+}
+
+const DOSE_WORD: Record<'tablet' | 'capsule' | OtherForm, { hi: string; en: [string, string] }> = {
+  tablet: { hi: 'goli', en: ['tablet', 'tablets'] },
+  capsule: { hi: 'capsule', en: ['capsule', 'capsules'] },
+  drops: { hi: 'boond', en: ['drop', 'drops'] },
+  inhaler: { hi: 'puff', en: ['puff', 'puffs'] },
+  sachet: { hi: 'sachet', en: ['sachet', 'sachets'] },
+  injection: { hi: 'injection', en: ['injection', 'injections'] },
+};
 
 /**
- * What the call says for one dose: the number the family picked plus the word for this kind in the call language
- * ("1 goli", "2 capsule", "5 ml", "1 sachet"). The number is never changed or converted.
+ * What the call says for one dose: the dosage plus the word for the kind in the call language ("1½ goli", "2 boond",
+ * "5 ml"). The word is never shown on the dosage screen (founder 29 Nov 2026); the number is never changed.
  */
 export function amountFor(
   kind: MedicineKind | undefined,
-  qty: string,
+  dose: number,
   language: CallLanguage | undefined,
-  opts: { syrupUnit?: 'chammach' | 'ml'; otherUnit?: string } = {},
+  opts: { syrupUnit?: 'chammach' | 'ml'; form?: OtherForm } = {},
 ): string {
+  if (kind === 'syrup') {
+    const unit = opts.syrupUnit ?? 'chammach';
+    return `${formatDose(dose, unit === 'ml')} ${unit}`;
+  }
+  const key = kind === 'tablet' || kind === 'capsule' ? kind : opts.form;
+  if (!key) return formatDose(dose);
   const hi = language === 'hi' || language === undefined;
-  if (kind === 'tablet') return `${qty} ${hi ? 'goli' : PLURAL_EN(qty) ? 'tablets' : 'tablet'}`;
-  if (kind === 'capsule') return `${qty} ${!hi && PLURAL_EN(qty) ? 'capsules' : 'capsule'}`;
-  if (kind === 'syrup') return `${qty} ${opts.syrupUnit ?? 'chammach'}`;
-  return `${qty} ${(opts.otherUnit ?? '').trim()}`.trim();
+  const w = DOSE_WORD[key];
+  return `${formatDose(dose)} ${hi ? w.hi : w.en[dose > 1 ? 1 : 0]}`;
 }
 
 // Stopgap until the contract has fields for these (requested in the PR): spoken via extraInstruction.
@@ -227,9 +250,8 @@ const MEASURED_PHRASE: Record<MeasuredWith, string> = {
   syringe: 'syringe se',
 };
 
-/** The amount text exactly as entered. For syrup: the number and unit the family chose, unconverted. */
+/** The medicine-wide amount for the call. For syrup: the number and unit the family chose, unconverted. */
 export function amountTextOf(d: MedicineDraft): string {
-  if (d.kind === 'syrup') return `${d.syrupQty.trim()} ${d.syrupUnit}`;
   return d.amountText.trim();
 }
 
