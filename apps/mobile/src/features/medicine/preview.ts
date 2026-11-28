@@ -16,6 +16,8 @@ const HI_SIZE: Record<string, string> = { very_small: 'bahut chhoti si', small: 
 const HI_SHAPE: Record<string, string> = { round: 'gol', oval: 'andaakaar', long: 'lambi', square: 'chaukor' };
 const HI_KIND: Record<string, string> = { tablet: 'goli', capsule: 'capsule', syrup: 'syrup', other: 'dawai' };
 const HI_FOOD: Record<string, string> = { before: 'khane se pehle', after: 'khane ke baad', with: 'khane ke saath', any: '' };
+/** Breakfast-time doses: the call says "Nashte se pehle / ke baad" (call-engine templates, food_morning). */
+const HI_FOOD_MORNING: Record<string, string> = { before: 'nashte se pehle', after: 'nashte ke baad', with: 'nashte ke saath', any: '' };
 
 export interface PreviewInput {
   medicine: MedicineCreate;
@@ -43,7 +45,9 @@ export function buildPreviewText({ medicine: m, fullName, scheduleIndex = 0 }: P
       : a.keptIn === 'bottle' && a.packColour ? ` Iski bottle ${colour(a.packColour)} hai.`
         : a.keptIn === 'loose' ? ' Yeh dibbe mein khuli rakhi hai.' : '';
   const dis = m.numberLabel != null ? ` Iske patte par ${m.numberLabel} number likha hai.` : m.sayPrintedName ? ` Iske patte par ${spell(m.stripName)} likha hai.` : '';
-  const food = s && HI_FOOD[s.food] ? ` ${HI_FOOD[s.food]}.` : '';
+  const morning = s?.meal ? s.meal === 'breakfast' : !!s && s.localTime < '11:00';
+  const foodWord = s ? (morning ? HI_FOOD_MORNING : HI_FOOD)[s.food] : '';
+  const food = foodWord ? ` ${foodWord.charAt(0).toUpperCase()}${foodWord.slice(1)}.` : '';
   const extra = m.extraInstruction ? ` ${m.extraInstruction}.` : '';
   const strength = m.strengthText ? ` ${m.strengthText}` : '';
   return `Namaste ${first} ji. Hum Tasalli app se bol rahe hain. Aapki dawai, ${s?.amountText ?? ''} ${m.stripName}${strength} ki hai. Ise aap ${m.spokenName} kehte hain.${look}${pack}${dis}${food}${extra} Dawai lene ke baad, "haan" boliye, ya 1 dabaiye.`;

@@ -1,0 +1,1174 @@
+/**
+ * Add-medicine screens in the dark setup look (flow v2, canvas page 2, screens 6–11; founder 29 Nov 2026).
+ * name → how it looks → how it's kept → when + how much → how often → check.
+ * Safety rule 1: amounts are the family's own words; nothing is computed or suggested.
+ * Safety rule 2: the name list is names only; nothing about what is inside a medicine is shown or compared.
+ */
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import * as Speech from 'expo-speech';
+import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import { api, isMockApi } from '@/api/client';
+import type { CallLanguage, LookAlikeConflict, Medicine, Person } from '@/api/types';
+import {
+  Chip,
+  ChipRow,
+  Guide,
+  Hint,
+  Input,
+  Label,
+  LinkButton,
+  RadioCard,
+  Stepper,
+  Title,
+} from '@/components/dark';
+import { consentView } from '@/features/consent/state';
+import { canStep, stepTime, type Meal } from '@/lib/meals';
+import { nextDueDates, type RepeatUnit } from '@/lib/repeat';
+import { addDays, displayHhmm } from '@/lib/time';
+import { usePeople } from '@/people/PeopleContext';
+import { dark as c, radius, space } from '@/theme';
+import {
+  amountChips,
+  amountTextOf,
+  COLOURS,
+  SHAPES,
+  SIZES,
+  setKind,
+  V1_KINDS,
+  type KeptIn,
+  type MeasuredWith,
+  type MedicineDraft,
+  type StepId,
+} from './draft';
+import { buildPreviewText, speechLocale } from './preview';
+import {
+  addTime,
+  ALL_DAYS,
+  callTimesWith,
+  findTime,
+  MAX_CALLS_PER_DAY,
+  normaliseOften,
+  oftenProblems,
+  removeTime,
+  setPerTime,
+  updateTime,
+  whenProblems,
+  windowOf,
+  type KnownTime,
+  type Often,
+  type TimeDraft,
+  type TimeFood,
+  type Until,
+  type WhenDraft,
+} from './schedule';
+
+export const SWATCH: Record<string, string> = {
+  white: '#FFFFFF',
+  yellow: '#F2D43D',
+  orange: '#F08A24',
+  pink: '#F4A6C0',
+  red: '#C62828',
+  brown: '#7B4B2A',
+  green: '#2E7D32',
+  blue: '#1E5BB8',
+  purple: '#6A3FA0',
+  black: '#111111',
+  silver: '#C0C0C0',
+  gold: '#C9A227',
+  clear: '#F4F4F4',
+};
+
+export interface MedStepProps {
+  draft: MedicineDraft;
+  update: (patch: Partial<MedicineDraft> | ((d: MedicineDraft) => MedicineDraft)) => void;
+  person: Person;
+  /** This person's other medicines. */
+  meds: Medicine[];
+}
+
+const STEP_MIN = 15;
+const SLOT_KEY: Record<Meal, Record<'before' | 'after', string>> = {
+  breakfast: { before: 'bb', after: 'ab' },
+  lunch: { before: 'bl', after: 'al' },
+  dinner: { before: 'bd', after: 'ad' },
+  bedtime: { before: 'bt', after: 'bt' },
+};
+
+/** "After breakfast" / "Bedtime" / "Another time · before food". */
+export function timeLabel(t: TFunction, x: { meal: Meal | null; food: TimeFood }): string {
+  if (x.meal) return t(`setup.slot.${SLOT_KEY[x.meal][x.food === 'after' ? 'after' : 'before']}`);
+  return `${t('addMed.when.anotherLabel')} · ${t(`setup.food.${x.food}`)}`;
+}
+
+/** "Mon, 1 Dec" in the app language; falls back to the ISO date. */
+export function displayDate(date: string, lang: string): string {
+  try {
+    const [y, m, d] = date.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    });
+  } catch {
+    return date;
+  }
+}
+
+// ---------------------------------------------------------------- consent strip (loved ones only)
+
+export function ConsentStrip({ personId }: { personId: string }) {
+  const { t } = useTranslation();
+  const { people, reload } = usePeople();
+  const p = people.find((x) => x.id === personId);
+  const view = p ? consentView(p) : 'confirmed';
+  const pending = view === 'calling' || view === 'waiting';
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => void reload(), 5000);
+    return () => clearInterval(timer);
+  }, [pending, reload]);
+  if (!p || p.isSelf) return null;
+  const key = view === 'calling' ? 'calling' : view === 'waiting' ? 'waiting' : view;
+  const dot = view === 'confirmed' ? '#8FE3BC' : pending ? c.hi : c.warn;
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/person/[id]/calling', params: { id: personId } })}
+      accessibilityRole="button"
+      style={s.strip}
+      testID={`consent-strip-${view}`}
+    >
+      <View style={[s.stripDot, { backgroundColor: dot }]} />
+      <Text style={s.stripText} numberOfLines={1}>
+        {t(`addMed.consent.${key}`, { name: p.nickname })}
+      </Text>
+      <Text style={s.stripLink}>{t('addMed.consent.details')}</Text>
+    </Pressable>
+  );
+}
+
+// ---------------------------------------------------------------- 1. name
+
+export function NameStep({ draft, update, onPicked }: MedStepProps & { onPicked: () => void }) {
+  const { t } = useTranslation();
+  const [names, setNames] = useState<string[]>([]);
+  const q = draft.stripName.trim();
+  const [typing, setTyping] = useState(q.length === 0);
+
+  useEffect(() => {
+    if (!typing || q.length < 2) {
+      setNames([]);
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.GET('/medicine-names', { params: { query: { q } } });
+        if (live)
+          setNames(
+            (data ?? [])
+              .map((n) => n.name ?? '')
+              .filter((n) => n && n.toLowerCase() !== q.toLowerCase()),
+          );
+      } catch {
+        if (live) setNames([]);
+      }
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [q, typing]);
+
+  const pick = (name: string) => {
+    update({ stripName: name.trim() });
+    setTyping(false);
+    onPicked();
+  };
+
+  return (
+    <>
+      <Guide text={t('addMed.name.say')} />
+      <Title text={t('addMed.name.title')} />
+      <Input
+        value={draft.stripName}
+        onChangeText={(v) => {
+          setTyping(true);
+          update({ stripName: v });
+        }}
+        placeholder={t('addMed.name.placeholder')}
+        autoCapitalize="words"
+        autoCorrect={false}
+        accessibilityLabel={t('addMed.name.title')}
+        testID="med-name"
+      />
+      {typing && q.length >= 2 ? (
+        <View style={s.list} accessibilityRole="list">
+          <Pressable
+            onPress={() => pick(q)}
+            accessibilityRole="button"
+            style={s.listRow}
+            testID="name-add-as"
+          >
+            <Text style={s.addAs}>+ {t('addMed.name.addAs', { q })}</Text>
+          </Pressable>
+          {names.map((n) => (
+            <Pressable
+              key={n}
+              onPress={() => pick(n)}
+              accessibilityRole="button"
+              accessibilityLabel={n}
+              style={s.listRow}
+              testID={`name-${n}`}
+            >
+              <Text style={s.listText}>{n}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <Hint text={t('addMed.name.exact')} />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- 2. how it looks
+
+function Colours({
+  label,
+  value,
+  onChange,
+  prefix,
+}: {
+  label: string;
+  value?: string;
+  onChange: (v: string) => void;
+  prefix: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ChipRow label={label}>
+      {COLOURS.map((col) => (
+        <Chip
+          key={col}
+          label={t(`colours.${col}`)}
+          swatch={SWATCH[col]}
+          picked={value === col}
+          role="radio"
+          onPress={() => onChange(col)}
+          testID={`${prefix}-${col}`}
+        />
+      ))}
+    </ChipRow>
+  );
+}
+
+export function LooksStep({ draft: d, update, person }: MedStepProps) {
+  const { t } = useTranslation();
+  const sizes = (
+    <ChipRow label={t('med.size')}>
+      {SIZES.map((v) => (
+        <Chip
+          key={v}
+          label={t(`med.sizes.${v}`)}
+          picked={d.size === v}
+          role="radio"
+          onPress={() => update({ size: v })}
+          testID={`size-${v}`}
+        />
+      ))}
+    </ChipRow>
+  );
+  return (
+    <>
+      <Guide text={t('addMed.looks.say', { name: person.nickname })} />
+      <Title text={t('med.looksTitle')} />
+      <View style={{ gap: 6 }}>
+        <Label text={t('med.spokenName', { name: person.nickname })} />
+        <Input
+          value={d.spokenName}
+          onChangeText={(v) => update({ spokenName: v })}
+          placeholder={t('med.spokenNameHint')}
+          accessibilityLabel={t('med.spokenName', { name: person.nickname })}
+          testID="spoken-name"
+        />
+      </View>
+      <ChipRow label={t('med.kindTitle')}>
+        {V1_KINDS.map((k) => (
+          <Chip
+            key={k}
+            label={t(`med.kind.${k}`)}
+            picked={d.kind === k}
+            role="radio"
+            onPress={() => update((x) => setKind(x, k))}
+            testID={`kind-${k}`}
+          />
+        ))}
+      </ChipRow>
+      {d.kind === 'tablet' ? (
+        <>
+          <Colours
+            label={t('addMed.looks.colourTablet')}
+            value={d.colourPrimary}
+            onChange={(v) => update({ colourPrimary: v })}
+            prefix="colour"
+          />
+          <ChipRow label={t('med.shape')}>
+            {SHAPES.map((v) => (
+              <Chip
+                key={v}
+                label={t(`med.shapes.${v}`)}
+                picked={d.shape === v}
+                role="radio"
+                onPress={() => update({ shape: v })}
+                testID={`shape-${v}`}
+              />
+            ))}
+          </ChipRow>
+          {sizes}
+        </>
+      ) : null}
+      {d.kind === 'capsule' ? (
+        <>
+          <Colours
+            label={t('med.colour1')}
+            value={d.colourPrimary}
+            onChange={(v) => update({ colourPrimary: v })}
+            prefix="colour"
+          />
+          <Colours
+            label={t('med.colour2')}
+            value={d.colourSecondary}
+            onChange={(v) => update({ colourSecondary: v })}
+            prefix="colour2"
+          />
+          {sizes}
+        </>
+      ) : null}
+      {d.kind === 'syrup' ? (
+        <>
+          <Colours
+            label={t('med.bottleColour')}
+            value={d.bottleColour}
+            onChange={(v) => update({ bottleColour: v })}
+            prefix="bottle"
+          />
+          <Colours
+            label={`${t('med.capColour')} (${t('common.optional')})`}
+            value={d.capColour}
+            onChange={(v) => update({ capColour: v })}
+            prefix="cap"
+          />
+        </>
+      ) : null}
+      {d.kind === 'other' ? (
+        <View style={{ gap: 6 }}>
+          <Label text={t('med.describe')} />
+          <Input
+            value={d.description}
+            onChangeText={(v) => update({ description: v })}
+            placeholder={t('med.describeHint')}
+            multiline
+            accessibilityLabel={t('med.describe')}
+            testID="describe"
+          />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- 3. how it's kept
+
+export function KeptStep({ draft: d, update, person }: MedStepProps) {
+  const { t } = useTranslation();
+  async function pickPhoto() {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.5 });
+    if (!res.canceled && res.assets?.[0]) update({ photoUri: res.assets[0].uri });
+  }
+  return (
+    <>
+      <Guide text={t('addMed.kept.say', { name: person.nickname })} />
+      <Title text={t('med.keptTitle')} />
+      {(['strip', 'loose', 'bottle'] as KeptIn[]).map((k) => (
+        <RadioCard
+          key={k}
+          title={t(`med.kept.${k}`)}
+          picked={d.keptIn === k}
+          onPress={() =>
+            update({ keptIn: k, stripColour: k === 'strip' ? d.stripColour : undefined })
+          }
+          testID={`kept-${k}`}
+        >
+          {k === 'strip' ? (
+            <Colours
+              label={t('med.stripColour')}
+              value={d.stripColour}
+              onChange={(v) => update({ stripColour: v })}
+              prefix="strip"
+            />
+          ) : null}
+        </RadioCard>
+      ))}
+      <LinkButton
+        title={d.photoUri ? t('med.photoAdded') : t('med.photo')}
+        onPress={() => void pickPhoto()}
+        testID="photo"
+      />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- 4. when + how much
+
+function TimeStepper({
+  time,
+  onChange,
+  testID,
+}: {
+  time: TimeDraft;
+  onChange: (v: string) => void;
+  testID: string;
+}) {
+  const { t } = useTranslation();
+  const w = windowOf(time);
+  const what = timeLabel(t, time);
+  return (
+    <Stepper
+      label={what}
+      value={displayHhmm(time.time)}
+      onLess={() => onChange(stepTime(w, time.time, -STEP_MIN))}
+      onMore={() => onChange(stepTime(w, time.time, STEP_MIN))}
+      canLess={canStep(w, time.time, -STEP_MIN)}
+      canMore={canStep(w, time.time, STEP_MIN)}
+      lessLabel={t('addMed.when.earlier', { what })}
+      moreLabel={t('addMed.when.later', { what })}
+      testID={testID}
+    />
+  );
+}
+
+export function WhenStep({
+  draft: d,
+  update,
+  person,
+  known,
+}: MedStepProps & { known: KnownTime[] }) {
+  const { t } = useTranslation();
+  const w = d.when;
+  const setWhen = (next: WhenDraft) => update((x) => ({ ...x, when: next }));
+  const usesKnown = (k: KnownTime) =>
+    w.times.some((x) => x.time === k.time && x.meal === k.meal && x.food === k.food);
+  const toggleKnown = (k: KnownTime) => {
+    const hit = w.times.find((x) => x.time === k.time && x.meal === k.meal && x.food === k.food);
+    setWhen(hit ? removeTime(w, hit.id) : addTime(w, k.meal, k.food, k.time));
+  };
+  const toggleMeal = (meal: Meal, food: TimeFood) => {
+    const hit = findTime(w, meal, food);
+    if (hit) return setWhen(removeTime(w, hit.id));
+    const same = known.find((k) => k.meal === meal && (meal === 'bedtime' || k.food === food));
+    setWhen(addTime(w, meal, food, same?.time));
+  };
+  const chips = amountChips(d.kind, person.language as CallLanguage | undefined);
+  const problems = whenProblems(w, amountTextOf(d) || '-');
+  const calls = callTimesWith(known, w).length;
+  const first = problems[0];
+  const problemText = first
+    ? first.kind === 'window' || first.kind === 'order'
+      ? t(`setup.when.${first.kind}.${first.meal}`)
+      : first.kind === 'duplicate'
+        ? t('addMed.when.duplicate', { time: displayHhmm(first.time) })
+        : null
+    : calls > MAX_CALLS_PER_DAY
+      ? t('addMed.when.calls', { n: calls, name: person.nickname })
+      : null;
+
+  return (
+    <>
+      <Title text={t('addMed.when.title', { name: person.nickname })} />
+      <Hint text={t('addMed.when.sub')} />
+      {known.length ? (
+        <View style={{ gap: space.sm }}>
+          <Label text={t('addMed.when.soFar', { name: person.nickname })} />
+          {known.map((k) => (
+            <Pressable
+              key={`${k.time}-${k.meal}-${k.food}`}
+              onPress={() => toggleKnown(k)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: usesKnown(k) }}
+              style={[s.known, usesKnown(k) && s.picked]}
+              testID={`known-${k.time}`}
+            >
+              <Text style={s.knownTitle}>
+                {usesKnown(k) ? '✓ ' : ''}
+                {k.meal ? timeLabel(t, k) : t(`setup.food.${k.food}`)} · {displayHhmm(k.time)}
+              </Text>
+              <Text style={s.knownSub}>
+                {t('addMed.when.sameCall', { meds: k.medicines.join(', ') })}
+              </Text>
+            </Pressable>
+          ))}
+          <Label text={t('addMed.when.newTime')} />
+        </View>
+      ) : null}
+      {(['breakfast', 'lunch', 'dinner'] as const).map((meal) => (
+        <View key={meal} style={{ gap: space.sm }}>
+          <View style={s.mealRow}>
+            <Text style={s.mealName}>{t(`setup.meal.${meal}`)}</Text>
+            {(['before', 'after'] as const).map((food) => (
+              <View key={food} style={{ flex: 1 }}>
+                <Chip
+                  label={t(`addMed.when.${food}`)}
+                  picked={!!findTime(w, meal, food)}
+                  role="checkbox"
+                  onPress={() => toggleMeal(meal, food)}
+                  testID={`slot-${SLOT_KEY[meal][food]}`}
+                />
+              </View>
+            ))}
+          </View>
+          {(['before', 'after'] as const).map((food) => {
+            const tm = findTime(w, meal, food);
+            return tm ? (
+              <TimeStepper
+                key={food}
+                time={tm}
+                onChange={(v) => setWhen(updateTime(w, tm.id, { time: v }))}
+                testID={`time-${SLOT_KEY[meal][food]}`}
+              />
+            ) : null;
+          })}
+        </View>
+      ))}
+      <View style={s.mealRow}>
+        <Text style={s.mealName}>{t('setup.meal.bedtime')}</Text>
+        <View style={{ flex: 2 }}>
+          <Chip
+            label={t('addMed.when.atBedtime')}
+            picked={!!findTime(w, 'bedtime', 'any')}
+            role="checkbox"
+            onPress={() => toggleMeal('bedtime', 'any')}
+            testID="slot-bt"
+          />
+        </View>
+      </View>
+      {findTime(w, 'bedtime', 'any') ? (
+        <TimeStepper
+          time={findTime(w, 'bedtime', 'any')!}
+          onChange={(v) => setWhen(updateTime(w, findTime(w, 'bedtime', 'any')!.id, { time: v }))}
+          testID="time-bt"
+        />
+      ) : null}
+      {w.times
+        .filter((x) => x.meal === null)
+        .map((x) => (
+          <View key={x.id} style={s.otherCard}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[s.mealName, { flex: 1 }]}>{t('addMed.when.anotherLabel')}</Text>
+              <LinkButton
+                title={t('addMed.when.remove', { time: displayHhmm(x.time) })}
+                onPress={() => setWhen(removeTime(w, x.id))}
+                testID={`other-remove-${x.id}`}
+              />
+            </View>
+            <TimeStepper
+              time={x}
+              onChange={(v) => setWhen(updateTime(w, x.id, { time: v }))}
+              testID={`other-time-${x.id}`}
+            />
+            <ChipRow>
+              {(['before', 'after', 'any'] as const).map((f) => (
+                <Chip
+                  key={f}
+                  label={t(`setup.food.${f}`)}
+                  picked={x.food === f}
+                  role="radio"
+                  onPress={() => setWhen(updateTime(w, x.id, { food: f }))}
+                  testID={`other-food-${x.id}-${f}`}
+                />
+              ))}
+            </ChipRow>
+          </View>
+        ))}
+      <LinkButton
+        title={t('addMed.when.another')}
+        onPress={() => setWhen(addTime(w, null, 'before'))}
+        testID="add-other"
+      />
+      {!w.perTime ? <AmountField draft={d} update={update} chips={chips} /> : null}
+      {problemText ? <Hint text={problemText} warn /> : null}
+    </>
+  );
+}
+
+function AmountField({
+  draft: d,
+  update,
+  chips,
+}: Pick<MedStepProps, 'draft' | 'update'> & { chips: string[] }) {
+  const { t } = useTranslation();
+  if (d.kind === 'syrup') {
+    return (
+      <View style={{ gap: space.md }}>
+        <Label text={t('med.syrupAmount')} />
+        <Input
+          value={d.syrupQty}
+          onChangeText={(v) => update({ syrupQty: v })}
+          keyboardType="decimal-pad"
+          accessibilityLabel={t('med.syrupAmount')}
+          testID="syrup-qty"
+        />
+        <ChipRow>
+          {(['chammach', 'ml'] as const).map((u) => (
+            <Chip
+              key={u}
+              label={t(`med.unit.${u}`)}
+              picked={d.syrupUnit === u}
+              role="radio"
+              onPress={() => update({ syrupUnit: u })}
+              testID={`unit-${u}`}
+            />
+          ))}
+        </ChipRow>
+        <ChipRow label={`${t('med.measuredWith')} (${t('common.optional')})`}>
+          {(['spoon', 'cap', 'cup', 'syringe'] as MeasuredWith[]).map((m) => (
+            <Chip
+              key={m}
+              label={t(`med.measured.${m}`)}
+              picked={d.measuredWith === m}
+              role="radio"
+              onPress={() => update({ measuredWith: m })}
+            />
+          ))}
+        </ChipRow>
+        <Chip
+          label={t('med.shakeFirst')}
+          picked={d.shakeFirst}
+          role="checkbox"
+          onPress={() => update({ shakeFirst: !d.shakeFirst })}
+          testID="shake"
+        />
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 6 }}>
+      <Label text={t('addMed.when.amount')} />
+      {chips.length ? (
+        <ChipRow>
+          {chips.map((a) => (
+            <Chip
+              key={a}
+              label={a}
+              picked={d.amountText === a}
+              role="radio"
+              onPress={() => update({ amountText: a })}
+              testID={`amount-${a}`}
+            />
+          ))}
+        </ChipRow>
+      ) : null}
+      <Input
+        value={d.amountText}
+        onChangeText={(v) => update({ amountText: v })}
+        accessibilityLabel={t('addMed.when.amount')}
+        testID="amount-text"
+      />
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------- 5. how often
+
+function OftenEditor({
+  often,
+  onChange,
+  startDate,
+  prefix,
+}: {
+  often: Often;
+  onChange: (o: Often) => void;
+  startDate: string;
+  prefix: string;
+}) {
+  const { t, i18n } = useTranslation();
+  const days = often.kind === 'weekdays' ? often.days : [];
+  const every =
+    often.kind === 'every'
+      ? often
+      : { kind: 'every' as const, every: 1, unit: 'month' as RepeatUnit, start: startDate };
+  const unitWord = (u: RepeatUnit, n = 1) =>
+    t(`addMed.often.${n > 1 ? 'unitsMany' : 'units'}.${u}`);
+  return (
+    <View style={{ gap: space.sm }}>
+      <RadioCard
+        title={t('addMed.often.daily')}
+        picked={often.kind === 'daily'}
+        onPress={() => onChange({ kind: 'daily' })}
+        testID={`${prefix}-daily`}
+      />
+      <RadioCard
+        title={t('addMed.often.weekdays')}
+        sub={t('addMed.often.weekdaysSub')}
+        picked={often.kind === 'weekdays'}
+        onPress={() => onChange({ kind: 'weekdays', days })}
+        testID={`${prefix}-weekdays`}
+      >
+        <ChipRow>
+          {ALL_DAYS.map((n) => (
+            <Chip
+              key={n}
+              label={t(`med.weekdays.${n}`)}
+              picked={days.includes(n)}
+              role="checkbox"
+              onPress={() =>
+                onChange(
+                  normaliseOften({
+                    kind: 'weekdays',
+                    days: days.includes(n) ? days.filter((x) => x !== n) : [...days, n],
+                  }),
+                )
+              }
+              testID={`${prefix}-day-${n}`}
+            />
+          ))}
+        </ChipRow>
+        {days.length === 0 ? <Hint text={t('addMed.often.noDays')} warn /> : null}
+      </RadioCard>
+      {isMockApi ? (
+        <RadioCard
+          title={t('addMed.often.every')}
+          sub={t('addMed.often.everySub')}
+          picked={often.kind === 'every'}
+          onPress={() => onChange(every)}
+          testID={`${prefix}-every`}
+        >
+          <Stepper
+            label={t('addMed.often.everyLabel')}
+            value={`${every.every} ${unitWord(every.unit, every.every)}`}
+            onLess={() => onChange({ ...every, every: Math.max(1, every.every - 1) })}
+            onMore={() => onChange({ ...every, every: Math.min(12, every.every + 1) })}
+            canLess={every.every > 1}
+            canMore={every.every < 12}
+            lessLabel="−1"
+            moreLabel="+1"
+            testID={`${prefix}-every-n`}
+          />
+          <ChipRow>
+            {(['day', 'week', 'month'] as RepeatUnit[]).map((u) => (
+              <Chip
+                key={u}
+                label={unitWord(u)}
+                picked={every.unit === u}
+                role="radio"
+                onPress={() => onChange({ ...every, unit: u })}
+                testID={`${prefix}-unit-${u}`}
+              />
+            ))}
+          </ChipRow>
+          <Stepper
+            label={t('addMed.often.starting')}
+            value={displayDate(every.start, i18n.language)}
+            onLess={() => onChange({ ...every, start: addDays(every.start, -1) })}
+            onMore={() => onChange({ ...every, start: addDays(every.start, 1) })}
+            canLess={every.start > startDate}
+            lessLabel={t('addMed.often.earlier', { what: t('addMed.often.starting') })}
+            moreLabel={t('addMed.often.later', { what: t('addMed.often.starting') })}
+            testID={`${prefix}-start`}
+          />
+          <Hint
+            text={t('addMed.often.next', {
+              dates: nextDueDates(every, every.start, every.start, 3)
+                .map((x) => displayDate(x, i18n.language))
+                .join(' · '),
+            })}
+          />
+          <Hint text={t('addMed.often.demoOnly')} />
+        </RadioCard>
+      ) : null}
+    </View>
+  );
+}
+
+export function OftenStep({ draft: d, update, person }: MedStepProps) {
+  const { t, i18n } = useTranslation();
+  const w = d.when;
+  const setWhen = (next: WhenDraft) => update((x) => ({ ...x, when: next }));
+  const amount = amountTextOf(d);
+  const setUntil = (u: Until) => setWhen({ ...w, until: u });
+  const lastDay = w.until.kind === 'date' ? w.until.date : addDays(w.startDate, 29);
+  const nDays = w.until.kind === 'days' ? w.until.days : 5;
+  return (
+    <>
+      <Title text={t('addMed.often.title', { name: person.nickname })} />
+      {!w.perTime ? (
+        <>
+          <OftenEditor
+            often={w.often}
+            onChange={(o) => setWhen({ ...w, often: o })}
+            startDate={w.startDate}
+            prefix="often"
+          />
+          {w.times.length > 1 ? (
+            <>
+              <Hint
+                text={t('addMed.often.appliesTo', {
+                  times: w.times.map((x) => displayHhmm(x.time)).join(', '),
+                })}
+              />
+              <LinkButton
+                title={t('addMed.often.perTime')}
+                onPress={() => setWhen(setPerTime(w, true, amount))}
+                testID="per-time-on"
+              />
+            </>
+          ) : null}
+        </>
+      ) : (
+        <>
+          {w.times.map((x) => (
+            <View key={x.id} style={s.otherCard}>
+              <Text style={s.mealName}>
+                {displayHhmm(x.time)} · {timeLabel(t, x)}
+              </Text>
+              <OftenEditor
+                often={x.often ?? w.often}
+                onChange={(o) => setWhen(updateTime(w, x.id, { often: o }))}
+                startDate={w.startDate}
+                prefix={`t${x.id}`}
+              />
+              <Label text={t('addMed.often.amountAt')} />
+              <Input
+                value={x.amountText ?? ''}
+                onChangeText={(v) => setWhen(updateTime(w, x.id, { amountText: v }))}
+                accessibilityLabel={t('addMed.often.amountAt')}
+                testID={`t${x.id}-amount`}
+              />
+            </View>
+          ))}
+          <LinkButton
+            title={t('addMed.often.sameForAll')}
+            onPress={() => setWhen(setPerTime(w, false, amount))}
+            testID="per-time-off"
+          />
+        </>
+      )}
+      <ChipRow label={t('addMed.often.untilTitle')}>
+        <Chip
+          label={t('addMed.often.ongoing')}
+          picked={w.until.kind === 'ongoing'}
+          role="radio"
+          onPress={() => setUntil({ kind: 'ongoing' })}
+          testID="until-ongoing"
+        />
+        <Chip
+          label={t('addMed.often.untilDate')}
+          picked={w.until.kind === 'date'}
+          role="radio"
+          onPress={() => setUntil({ kind: 'date', date: lastDay })}
+          testID="until-date"
+        />
+        <Chip
+          label={t('addMed.often.forDays')}
+          picked={w.until.kind === 'days'}
+          role="radio"
+          onPress={() => setUntil({ kind: 'days', days: nDays })}
+          testID="until-days"
+        />
+      </ChipRow>
+      {w.until.kind === 'date' ? (
+        <Stepper
+          label={t('addMed.often.endsOn')}
+          value={displayDate(w.until.date, i18n.language)}
+          onLess={() => setUntil({ kind: 'date', date: addDays(lastDay, -1) })}
+          onMore={() => setUntil({ kind: 'date', date: addDays(lastDay, 1) })}
+          canLess={lastDay > w.startDate}
+          lessLabel={t('addMed.often.earlier', { what: t('addMed.often.endsOn') })}
+          moreLabel={t('addMed.often.later', { what: t('addMed.often.endsOn') })}
+          testID="until-date-value"
+        />
+      ) : null}
+      {w.until.kind === 'days' ? (
+        <Stepper
+          label={t('addMed.often.days')}
+          value={String(nDays)}
+          onLess={() => setUntil({ kind: 'days', days: Math.max(1, nDays - 1) })}
+          onMore={() => setUntil({ kind: 'days', days: nDays + 1 })}
+          canLess={nDays > 1}
+          lessLabel="−1"
+          moreLabel="+1"
+          testID="until-days-value"
+        />
+      ) : null}
+      {oftenProblems(w).some((p) => p.kind === 'amount') ? (
+        <Hint text={t('med.required')} warn />
+      ) : null}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- 6. check
+
+export function describeOften(t: TFunction, lang: string, o: Often): string {
+  if (o.kind === 'daily') return t('addMed.describe.daily');
+  if (o.kind === 'weekdays') return o.days.map((n) => t(`med.weekdays.${n}`)).join(', ');
+  return t('addMed.describe.every', {
+    n: o.every,
+    unit: t(`addMed.often.${o.every > 1 ? 'unitsMany' : 'units'}.${o.unit}`),
+    date: displayDate(o.start, lang),
+  });
+}
+
+export function describeLooks(d: MedicineDraft, t: TFunction): string {
+  const col = (x?: string) => (x ? t(`colours.${x}`) : '');
+  switch (d.kind) {
+    case 'tablet':
+      return [
+        col(d.colourPrimary),
+        d.shape && t(`med.shapes.${d.shape}`),
+        d.size && t(`med.sizes.${d.size}`),
+      ]
+        .filter(Boolean)
+        .join(', ');
+    case 'capsule':
+      return [
+        [col(d.colourPrimary), col(d.colourSecondary)].filter(Boolean).join(' / '),
+        d.size && t(`med.sizes.${d.size}`),
+      ]
+        .filter(Boolean)
+        .join(', ');
+    case 'syrup':
+      return [col(d.bottleColour), d.capColour && `${t('med.capColour')}: ${col(d.capColour)}`]
+        .filter(Boolean)
+        .join(', ');
+    default:
+      return d.description;
+  }
+}
+
+function Row({
+  label,
+  value,
+  onChange,
+  testID,
+}: {
+  label: string;
+  value: string;
+  onChange: () => void;
+  testID?: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View style={s.row}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={s.rowLabel}>{label}</Text>
+        <Text style={s.rowValue}>{value}</Text>
+      </View>
+      <Pressable
+        onPress={onChange}
+        accessibilityRole="button"
+        accessibilityLabel={`${t('addMed.check.change')}: ${label}`}
+        style={s.rowBtn}
+        testID={testID}
+      >
+        <Text style={s.rowBtnText}>{t('addMed.check.change')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export function CheckStep({
+  draft: d,
+  person,
+  meds,
+  goTo,
+  previewSource,
+  conflicts,
+}: MedStepProps & {
+  goTo: (s: StepId) => void;
+  previewSource: Parameters<typeof buildPreviewText>[0]['medicine'];
+  conflicts: LookAlikeConflict[];
+}) {
+  const { t, i18n } = useTranslation();
+  const [playing, setPlaying] = useState(false);
+  const w = d.when;
+  const preview = buildPreviewText({
+    medicine: previewSource,
+    fullName: person.fullName ?? '',
+    language: (person.language ?? 'hi') as CallLanguage,
+  });
+  const amount = amountTextOf(d);
+  const whenText = w.times
+    .map(
+      (x) =>
+        `${timeLabel(t, x)}, ${displayHhmm(x.time)} · ${w.perTime ? (x.amountText ?? '') : amount}`,
+    )
+    .join('\n');
+  const until =
+    w.until.kind === 'date'
+      ? t('addMed.describe.until', { date: displayDate(w.until.date, i18n.language) })
+      : w.until.kind === 'days'
+        ? t('addMed.describe.forDays', { n: w.until.days })
+        : t('addMed.often.ongoing');
+  const daysText = w.perTime
+    ? w.times
+        .map(
+          (x) =>
+            `${displayHhmm(x.time)}: ${describeOften(t, i18n.language, normaliseOften(x.often ?? w.often))}`,
+        )
+        .join('\n')
+    : describeOften(t, i18n.language, normaliseOften(w.often));
+
+  function play() {
+    Speech.stop();
+    setPlaying(true);
+    Speech.speak(preview, {
+      language: speechLocale((person.language ?? 'hi') as CallLanguage),
+      rate: 0.9,
+      onDone: () => setPlaying(false),
+      onStopped: () => setPlaying(false),
+      onError: () => setPlaying(false),
+    });
+  }
+
+  return (
+    <>
+      <Title text={t('addMed.check.title', { name: person.nickname })} />
+      <View style={s.card}>
+        <Row
+          label={t('addMed.check.nameRow')}
+          value={d.stripName}
+          onChange={() => goTo('name')}
+          testID="change-name"
+        />
+        <Row
+          label={t('addMed.check.calls', { name: person.nickname })}
+          value={d.spokenName}
+          onChange={() => goTo('looks')}
+        />
+        <Row
+          label={t('addMed.check.looks')}
+          value={`${d.kind ? t(`med.kind.${d.kind}`) : ''} · ${describeLooks(d, t)}`}
+          onChange={() => goTo('looks')}
+        />
+        {d.kind !== 'syrup' && d.keptIn ? (
+          <Row
+            label={t('addMed.check.kept')}
+            value={`${t(`med.kept.${d.keptIn}`)}${d.stripColour ? `, ${t(`colours.${d.stripColour}`)}` : ''}`}
+            onChange={() => goTo('kept')}
+          />
+        ) : null}
+        <Row
+          label={t('addMed.check.when')}
+          value={whenText}
+          onChange={() => goTo('when')}
+          testID="change-when"
+        />
+        <Row
+          label={t('addMed.check.days')}
+          value={`${daysText} · ${until}`}
+          onChange={() => goTo('often')}
+          testID="change-often"
+        />
+      </View>
+      <View style={s.preview} testID="preview">
+        <Text style={s.previewLabel}>{t('addMed.check.hears', { name: person.nickname })}</Text>
+        <Text style={s.previewText}>{`"${preview}"`}</Text>
+        <LinkButton
+          title={playing ? t('med.playing') : `▶ ${t('med.play')}`}
+          onPress={play}
+          testID="play-preview"
+        />
+      </View>
+      {conflicts
+        .filter((x) => x.autoResolvedBy)
+        .map((x) => (
+          <Hint
+            key={x.otherMedicineId}
+            text={`✓ ${t('med.autoResolved', { other: meds.find((o) => o.id === x.otherMedicineId)?.spokenName ?? '', by: t(`med.by.${x.autoResolvedBy}`) })}`}
+          />
+        ))}
+    </>
+  );
+}
+
+const s = StyleSheet.create({
+  strip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 40,
+    marginHorizontal: 22,
+    marginTop: space.sm,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  stripDot: { width: 8, height: 8, borderRadius: 4 },
+  stripText: { flex: 1, color: c.soft, fontSize: 13 },
+  stripLink: { color: c.hi, fontSize: 13, fontWeight: '700' },
+  list: {
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.14)',
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
+  listRow: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: c.line,
+  },
+  listText: { color: c.ink, fontSize: 15 },
+  addAs: { color: c.hi, fontSize: 15, fontWeight: '600' },
+  picked: { borderColor: c.hi, backgroundColor: c.picked },
+  known: {
+    minHeight: 56,
+    justifyContent: 'center',
+    gap: 2,
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: c.line,
+    backgroundColor: c.surface,
+  },
+  knownTitle: { color: c.ink, fontSize: 16, fontWeight: '600' },
+  knownSub: { color: c.soft, fontSize: 13 },
+  mealRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  mealName: { width: 84, color: c.ink, fontSize: 15, fontWeight: '600' },
+  otherCard: {
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: c.line,
+  },
+  card: { backgroundColor: c.card, borderRadius: radius.lg, paddingHorizontal: 14 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 52,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E0D6',
+  },
+  rowLabel: { color: c.cardMuted, fontSize: 13 },
+  rowValue: { color: c.cardInk, fontSize: 15, fontWeight: '600' },
+  rowBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
+  rowBtnText: { color: '#0F5F55', fontSize: 14, fontWeight: '700' },
+  preview: {
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: c.surface,
+  },
+  previewLabel: { color: c.soft, fontSize: 13 },
+  previewText: { color: c.ink, fontSize: 15, lineHeight: 22 },
+});

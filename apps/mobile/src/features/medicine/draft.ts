@@ -6,11 +6,10 @@
  * Syrup amounts are never converted between chammach and ml.
  */
 import type { CallLanguage, MedicineCreate, MedicineKind, ScheduleInput } from '@/api/types';
-import { addDays } from '@/lib/time';
+import { emptyWhen, oftenProblems, toSchedules, whenProblems, type WhenDraft } from './schedule';
 
-export type StepId = 'kind' | 'name' | 'looks' | 'kept' | 'amount' | 'check';
-export type Slot = 'morning' | 'afternoon' | 'evening' | 'night';
-export type Food = ScheduleInput['food'];
+/** Flow v2 order (canvas page 2): name, then how it looks (kind first), how it's kept, when + how much, how often, check. */
+export type StepId = 'name' | 'looks' | 'kept' | 'when' | 'often' | 'check';
 export type Shape = 'round' | 'oval' | 'long' | 'square';
 export type Size = 'very_small' | 'small' | 'large';
 export type Marking = 'plain' | 'line' | 'letters' | 'unknown';
@@ -26,14 +25,6 @@ export const COLOURS = ['white', 'yellow', 'orange', 'pink', 'red', 'brown', 'gr
 export const SHAPES: Shape[] = ['round', 'oval', 'long', 'square'];
 export const SIZES: Size[] = ['very_small', 'small', 'large'];
 export const MARKINGS: Marking[] = ['plain', 'line', 'letters', 'unknown'];
-export const SLOTS: Slot[] = ['morning', 'afternoon', 'evening', 'night'];
-export const FOODS: Food[] = ['before', 'after', 'with', 'any'];
-export const DEFAULT_SLOT_TIME: Record<Slot, string> = { morning: '08:00', afternoon: '13:00', evening: '18:00', night: '21:00' };
-
-export interface SlotDraft {
-  slot: Slot;
-  time: string; // "HH:mm" in the PARENT's time zone (safety rule 7)
-}
 
 export interface MedicineDraft {
   kind?: MedicineKind;
@@ -64,12 +55,8 @@ export interface MedicineDraft {
   syrupUnit: 'chammach' | 'ml';
   measuredWith?: MeasuredWith;
   shakeFirst: boolean;
-  slots: SlotDraft[];
-  food?: Food;
-  days: 'every' | 'some';
-  daysOfWeek: number[];
-  durationDays: number | null;
-  startDate: string;
+  /** Times, how often and for how long (features/medicine/schedule.ts). */
+  when: WhenDraft;
   extraInstruction: string;
   // set by the look-alike screen
   numberLabel?: number | null;
@@ -87,19 +74,15 @@ export function emptyDraft(startDate: string): MedicineDraft {
     syrupQty: '',
     syrupUnit: 'chammach',
     shakeFirst: false,
-    slots: [],
-    days: 'every',
-    daysOfWeek: [],
-    durationDays: null,
-    startDate,
+    when: emptyWhen(startDate),
     extraInstruction: '',
   };
 }
 
 /** The steps shown for a kind. Syrup skips "how it's kept" (always a bottle). */
 export function stepsFor(kind: MedicineKind | undefined): StepId[] {
-  if (kind === 'syrup') return ['kind', 'name', 'looks', 'amount', 'check'];
-  return ['kind', 'name', 'looks', 'kept', 'amount', 'check'];
+  if (kind === 'syrup') return ['name', 'looks', 'when', 'often', 'check'];
+  return ['name', 'looks', 'kept', 'when', 'often', 'check'];
 }
 
 export function nextStep(step: StepId, kind: MedicineKind | undefined): StepId | null {
@@ -154,14 +137,12 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
     if (!ok) e[field] = kind;
   };
   switch (step) {
-    case 'kind':
-      need('kind', d.kind);
-      break;
     case 'name':
       need('stripName', d.stripName.trim().length >= 2, 'required');
-      need('spokenName', d.spokenName.trim(), 'required');
       break;
     case 'looks':
+      need('kind', d.kind);
+      need('spokenName', d.spokenName.trim(), 'required');
       if (d.kind === 'tablet') {
         need('colourPrimary', d.colourPrimary);
         need('shape', d.shape);
@@ -180,12 +161,14 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
       need('keptIn', d.keptIn);
       if (d.keptIn === 'strip') need('stripColour', d.stripColour);
       break;
-    case 'amount':
+    case 'when':
       if (d.kind === 'syrup') need('syrupQty', d.syrupQty.trim(), 'required');
-      else need('amountText', d.amountText.trim(), 'required');
-      need('slots', d.slots.length > 0);
-      need('food', d.food);
-      if (d.days === 'some') need('daysOfWeek', d.daysOfWeek.length > 0);
+      else if (!d.when.perTime) need('amountText', d.amountText.trim(), 'required');
+      // Times: no times, outside a meal window, before not earlier than after, the same time twice.
+      need('times', whenProblems(d.when, amountTextOf(d) || '-').length === 0);
+      break;
+    case 'often':
+      need('often', oftenProblems(d.when).length === 0);
       break;
     case 'check':
       for (const s of stepsFor(d.kind).filter((x) => x !== 'check')) Object.assign(e, validateStep(s, d));
@@ -240,18 +223,8 @@ export function toMedicineCreate(d: MedicineDraft): MedicineCreate {
   if (kind === 'syrup' && d.shakeFirst) extras.push('Pehle bottle hilaiye.');
   if (d.extraInstruction.trim()) extras.push(d.extraInstruction.trim());
 
-  const endDate = d.durationDays && d.durationDays > 0 ? addDays(d.startDate, d.durationDays - 1) : null;
-  const amountText = amountTextOf(d);
-  const schedules: ScheduleInput[] = [...d.slots]
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .map((s) => ({
-      localTime: s.time,
-      amountText,
-      food: d.food ?? 'any',
-      ...(d.days === 'some' ? { daysOfWeek: [...d.daysOfWeek].sort() } : {}),
-      startDate: d.startDate,
-      endDate,
-    }));
+  // PENDING CONTRACT: schedules may carry `repeat` (every N days/weeks/months); only offered in demo mode for now.
+  const schedules = toSchedules(d.when, amountTextOf(d)) as ScheduleInput[];
 
   return {
     kind,
@@ -268,12 +241,4 @@ export function toMedicineCreate(d: MedicineDraft): MedicineCreate {
 
 function stripUndefined<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')) as T;
-}
-
-export function toggleSlot(d: MedicineDraft, slot: Slot): MedicineDraft {
-  const has = d.slots.some((s) => s.slot === slot);
-  return {
-    ...d,
-    slots: has ? d.slots.filter((s) => s.slot !== slot) : [...d.slots, { slot, time: DEFAULT_SLOT_TIME[slot] }],
-  };
 }

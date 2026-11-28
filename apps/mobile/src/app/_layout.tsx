@@ -124,10 +124,7 @@ function Routes({
         <Stack.Screen name="person/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="person/[id]/consent" options={{ title: '' }} />
         <Stack.Screen name="person/[id]/calling" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="person/[id]/medicine/new"
-          options={{ title: t('person.addMedicine') }}
-        />
+        <Stack.Screen name="person/[id]/medicine/new" options={{ headerShown: false }} />
         <Stack.Screen name="person/[id]/look-alike" options={{ title: '' }} />
         <Stack.Screen name="dose/[id]" options={{ title: t('missed.title') }} />
       </Stack.Protected>
