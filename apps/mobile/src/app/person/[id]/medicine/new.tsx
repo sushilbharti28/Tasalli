@@ -1,44 +1,56 @@
+/**
+ * Add a medicine (flow v2, dark look everywhere; founder 29 Nov 2026). Six short steps, one per screen:
+ * name → how it looks → how it's kept (not for syrup) → when + how much → how often → check.
+ * "Save and add another" starts the next medicine with this person's times offered for one-tap reuse.
+ */
 import React, { useCallback, useMemo, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '@/api/client';
-import type { MedicineKind } from '@/api/types';
-import { useAuth } from '@/auth/AuthContext';
-import { Button, ErrorText, LoadError, Loading, ProgressBar, Screen } from '@/components/ui';
-import { useAsync } from '@/hooks/useAsync';
+import type { MedicineCreate } from '@/api/types';
+import { darkStyles as d, Hint, LinkButton, MainButton } from '@/components/dark';
 import {
   emptyDraft,
+  isStepValid,
   nextStep,
   prevStep,
   progress,
-  setKind,
   toMedicineCreate,
-  validateStep,
   type MedicineDraft,
-  type StepErrors,
   type StepId,
 } from '@/features/medicine/draft';
 import { findLookAlikes } from '@/features/medicine/lookalike';
-import { AmountStep, CheckStep, KeptStep, KindStep, LooksStep, NameStep, previewFor, type StepProps } from '@/features/medicine/steps';
+import { callTimesWith, knownTimes, MAX_CALLS_PER_DAY } from '@/features/medicine/schedule';
+import {
+  CheckStep,
+  ConsentStrip,
+  KeptStep,
+  LooksStep,
+  NameStep,
+  OftenStep,
+  WhenStep,
+  type MedStepProps,
+} from '@/features/medicine/screens';
+import { useAsync } from '@/hooks/useAsync';
 import { dateInZone, DEFAULT_TIME_ZONE } from '@/lib/time';
+import { dark as c, space, touch } from '@/theme';
 
-/** One question per screen. The step list depends on the kind (syrup skips "how it's kept"). */
 export default function AddMedicine() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
-  const { user } = useAuth();
   const { data, error, reload } = useAsync(async () => {
     const [person, meds] = await Promise.all([
       unwrap(api.GET('/people/{personId}', { params: { path: { personId: id } } })),
       unwrap(api.GET('/people/{personId}/medicines', { params: { path: { personId: id } } })),
     ]);
-    return { person, meds };
+    return { person, meds: meds.filter((m) => m.active !== false) };
   }, [id]);
 
   const [draft, setDraft] = useState<MedicineDraft | null>(null);
-  const [step, setStep] = useState<StepId>('kind');
-  const [errors, setErrors] = useState<StepErrors>({});
+  const [step, setStep] = useState<StepId>('name');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
 
@@ -53,7 +65,6 @@ export default function AddMedicine() {
     const prev = prevStep(step, current.kind);
     if (prev) {
       setStep(prev);
-      setErrors({});
       return true;
     }
     return false; // first step: let the system go back
@@ -66,43 +77,57 @@ export default function AddMedicine() {
     }, [goBack]),
   );
 
-  if (error) return <Screen><LoadError onRetry={reload} /></Screen>;
-  if (!data || !current) return <Screen><Loading /></Screen>;
+  if (error || !data || !current) {
+    return (
+      <SafeAreaView style={d.screen}>
+        {error ? (
+          <View style={d.body}>
+            <Hint text={t('common.error')} warn />
+            <LinkButton title={t('common.retry')} onPress={() => void reload()} />
+          </View>
+        ) : null}
+      </SafeAreaView>
+    );
+  }
   const { person, meds } = data;
-  const d = current;
+  const draftNow = current;
+  const known = knownTimes(meds);
 
-  const update: StepProps['update'] = (patch) => {
+  const update: MedStepProps['update'] = (patch) =>
     setDraft((cur) => {
-      const base = cur ?? d;
+      const base = cur ?? draftNow;
       return typeof patch === 'function' ? patch(base) : { ...base, ...patch };
     });
-    setErrors({});
+  const props: MedStepProps = { draft: draftNow, update, person, meds };
+
+  const tooManyCalls = callTimesWith(known, draftNow.when).length > MAX_CALLS_PER_DAY;
+  const ready = isStepValid(step, draftNow) && !(step === 'when' && tooManyCalls);
+  const next = () => {
+    const n = nextStep(step, draftNow.kind);
+    if (n && ready) setStep(n);
+  };
+  const back = () => {
+    if (!goBack()) router.back();
   };
 
-  function advance() {
-    const errs = validateStep(step, d);
-    if (Object.keys(errs).length) return setErrors(errs);
-    const next = nextStep(step, d.kind);
-    if (next) {
-      setStep(next);
-      setErrors({});
-    }
-  }
-
-  function pickKind(kind: MedicineKind) {
-    setDraft(setKind(d, kind));
-    setStep('name'); // choosing a tile moves on
-    setErrors({});
-  }
-
-  async function save() {
+  async function save(another: boolean) {
     setSaving(true);
     setSaveError(false);
     try {
-      const saved = await unwrap(api.POST('/people/{personId}/medicines', { params: { path: { personId: id } }, body: toMedicineCreate(d) }));
-      const open = (saved.lookAlike ?? []).find((c) => !c.autoResolvedBy);
+      const body = toMedicineCreate(draftNow) as MedicineCreate;
+      const saved = await unwrap(
+        api.POST('/people/{personId}/medicines', { params: { path: { personId: id } }, body }),
+      );
+      const open = (saved.lookAlike ?? []).find((x) => !x.autoResolvedBy);
       if (open && saved.medicine?.id) {
-        router.replace({ pathname: '/person/[id]/look-alike', params: { id, medicineId: saved.medicine.id, otherId: open.otherMedicineId ?? '' } });
+        router.replace({
+          pathname: '/person/[id]/look-alike',
+          params: { id, medicineId: saved.medicine.id, otherId: open.otherMedicineId ?? '' },
+        });
+      } else if (another) {
+        await reload();
+        setDraft(emptyDraft(draftNow.when.startDate));
+        setStep('name');
       } else {
         router.replace({ pathname: '/person/[id]', params: { id } });
       }
@@ -113,38 +138,99 @@ export default function AddMedicine() {
     }
   }
 
-  const prog = progress(step, d.kind);
-  const stepProps: StepProps = { draft: d, update, errors, person };
-  const isCheck = step === 'check';
-  const candidate = isCheck ? toMedicineCreate(d) : null;
+  const prog = progress(step, draftNow.kind);
+  const header =
+    draftNow.stripName.trim() && step !== 'name'
+      ? t('addMed.headerNamed', {
+          med: draftNow.stripName.trim(),
+          step: prog.index,
+          total: prog.total,
+        })
+      : t('addMed.header', {
+          name: person.nickname,
+          n: meds.length + 1,
+          step: prog.index,
+          total: prog.total,
+        });
+  const candidate = step === 'check' ? (toMedicineCreate(draftNow) as MedicineCreate) : null;
   const conflicts = candidate ? findLookAlikes(candidate, meds, person.canReadStrip) : [];
 
   return (
-    <Screen testID={`step-${step}`}>
-      <ProgressBar fraction={prog.fraction} label={t('med.stepOf', { n: prog.index, total: prog.total })} />
-      {step === 'kind' ? <KindStep {...stepProps} onPick={pickKind} /> : null}
-      {step === 'name' ? <NameStep {...stepProps} /> : null}
-      {step === 'looks' ? <LooksStep {...stepProps} /> : null}
-      {step === 'kept' ? <KeptStep {...stepProps} /> : null}
-      {step === 'amount' ? <AmountStep {...stepProps} /> : null}
-      {isCheck ? (
-        <CheckStep
-          {...stepProps}
-          goTo={(s) => setStep(s)}
-          previewText={previewFor(d, person, () => candidate)}
-          conflicts={conflicts}
-          others={meds}
-        />
-      ) : null}
-      {saveError ? <ErrorText>{t('common.error')}</ErrorText> : null}
-      <View style={{ gap: 8 }}>
-        {isCheck ? (
-          <Button title={t('med.saveMedicine')} onPress={() => void save()} loading={saving} testID="save-medicine" />
-        ) : step !== 'kind' ? (
-          <Button title={t('common.next')} onPress={advance} testID="next" />
-        ) : null}
-        {step !== 'kind' ? <Button kind="link" title={t('common.back')} onPress={() => void goBack()} testID="back" /> : null}
+    <SafeAreaView style={d.screen} testID={`add-med-${step}`}>
+      <StatusBar style="light" />
+      <View style={s.top}>
+        <Pressable
+          onPress={back}
+          accessibilityRole="button"
+          accessibilityLabel={t('addMed.back')}
+          style={s.back}
+          hitSlop={8}
+          testID="med-back"
+        >
+          <Text style={s.backText}>←</Text>
+        </Pressable>
+        <View style={{ flex: 1, gap: 6, paddingRight: space.lg }}>
+          <Text style={s.header} numberOfLines={1}>
+            {header}
+          </Text>
+          <View
+            style={s.track}
+            accessibilityRole="progressbar"
+            accessibilityLabel={header}
+            accessibilityValue={{ min: 0, max: prog.total, now: prog.index }}
+          >
+            <View style={[s.fill, { width: `${prog.fraction * 100}%` }]} />
+          </View>
+        </View>
       </View>
-    </Screen>
+      {!person.isSelf && step !== 'check' ? <ConsentStrip personId={id} /> : null}
+      <ScrollView key={step} contentContainerStyle={d.body} keyboardShouldPersistTaps="handled">
+        {step === 'name' ? <NameStep {...props} onPicked={() => setStep('looks')} /> : null}
+        {step === 'looks' ? <LooksStep {...props} /> : null}
+        {step === 'kept' ? <KeptStep {...props} /> : null}
+        {step === 'when' ? <WhenStep {...props} known={known} /> : null}
+        {step === 'often' ? <OftenStep {...props} /> : null}
+        {step === 'check' && candidate ? (
+          <CheckStep {...props} goTo={setStep} previewSource={candidate} conflicts={conflicts} />
+        ) : null}
+      </ScrollView>
+      <View style={d.foot}>
+        {saveError ? <Hint text={t('common.error')} warn /> : null}
+        {step === 'check' ? (
+          <>
+            <MainButton
+              title={t('addMed.check.saveAnother')}
+              onPress={() => void save(true)}
+              busy={saving}
+              testID="save-another"
+            />
+            <View style={{ alignItems: 'center' }}>
+              <LinkButton
+                title={t('addMed.check.saveDone')}
+                onPress={() => void save(false)}
+                testID="save-done"
+              />
+            </View>
+          </>
+        ) : (
+          <MainButton title={t('addMed.next')} onPress={next} disabled={!ready} testID="med-next" />
+        )}
+      </View>
+    </SafeAreaView>
   );
 }
+
+const s = StyleSheet.create({
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: 10,
+    paddingTop: space.md,
+  },
+  back: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
+  backText: { color: c.ink, fontSize: 22 },
+  header: { color: c.soft, fontSize: 14 },
+  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)' },
+  fill: { height: 6, borderRadius: 3, backgroundColor: c.hi },
+});

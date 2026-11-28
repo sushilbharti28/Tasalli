@@ -108,6 +108,152 @@ export function Input(props: TextInputProps) {
   );
 }
 
+/** A tap-to-pick chip: tick + border when picked, never colour alone. Optional colour swatch. */
+export function Chip({
+  label,
+  picked,
+  onPress,
+  swatch,
+  role = 'button',
+  disabled,
+  testID,
+}: {
+  label: string;
+  picked: boolean;
+  onPress: () => void;
+  swatch?: string;
+  role?: 'button' | 'radio' | 'checkbox';
+  disabled?: boolean;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole={role}
+      accessibilityState={
+        role === 'button' ? { selected: picked, disabled } : { checked: picked, disabled }
+      }
+      accessibilityLabel={label}
+      style={[s.chip, picked && s.picked, disabled && { opacity: 0.35 }]}
+      testID={testID}
+    >
+      {swatch ? <View style={[s.swatch, { backgroundColor: swatch }]} /> : null}
+      <Text style={[s.chipText, picked && { fontWeight: '700' }]}>
+        {picked ? '✓ ' : ''}
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function ChipRow({ label, children }: { label?: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: 6 }}>
+      {label ? <Text style={s.label}>{label}</Text> : null}
+      <View style={s.chips}>{children}</View>
+    </View>
+  );
+}
+
+/** One option of a single choice, with a radio dot. Children show only when picked (its details). */
+export function RadioCard({
+  title,
+  sub,
+  picked,
+  onPress,
+  children,
+  testID,
+}: {
+  title: string;
+  sub?: string;
+  picked: boolean;
+  onPress: () => void;
+  children?: React.ReactNode;
+  testID?: string;
+}) {
+  return (
+    <View style={[s.radioCard, picked && s.picked]}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: picked }}
+        accessibilityLabel={sub ? `${title}. ${sub}` : title}
+        style={s.radioHead}
+        testID={testID}
+      >
+        <View style={[s.radio, picked && { borderColor: c.hi }]}>
+          {picked ? <View style={s.radioDot} /> : null}
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[s.radioTitle, picked && { fontWeight: '700' }]}>{title}</Text>
+          {sub && !picked ? <Text style={s.radioSub}>{sub}</Text> : null}
+        </View>
+      </Pressable>
+      {picked && children ? (
+        <View style={{ gap: space.md, paddingTop: space.sm }}>{children}</View>
+      ) : null}
+    </View>
+  );
+}
+
+/** − value + with 48dp buttons; the parent decides the limits. */
+export function Stepper({
+  label,
+  value,
+  onLess,
+  onMore,
+  canLess = true,
+  canMore = true,
+  lessLabel,
+  moreLabel,
+  warn,
+  testID,
+}: {
+  label: string;
+  value: string;
+  onLess: () => void;
+  onMore: () => void;
+  canLess?: boolean;
+  canMore?: boolean;
+  lessLabel: string;
+  moreLabel: string;
+  warn?: boolean;
+  testID?: string;
+}) {
+  const btn = (on: () => void, ok: boolean, sign: string, a11y: string, suffix: string) => (
+    <Pressable
+      onPress={on}
+      disabled={!ok}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityState={{ disabled: !ok }}
+      style={[s.stepBtn, !ok && { opacity: 0.35 }]}
+      hitSlop={4}
+      testID={testID ? `${testID}-${suffix}` : undefined}
+    >
+      <Text style={s.stepSign}>{sign}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={[s.stepper, warn && s.stepperWarn]}>
+      <Text style={s.stepLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      {btn(onLess, canLess, '−', lessLabel, 'down')}
+      <Text
+        style={s.stepValue}
+        accessibilityLabel={`${label}, ${value}`}
+        accessibilityLiveRegion="polite"
+        testID={testID}
+      >
+        {value}
+      </Text>
+      {btn(onMore, canMore, '+', moreLabel, 'up')}
+    </View>
+  );
+}
+
 export const darkStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.ground },
   body: { paddingHorizontal: 22, paddingTop: space.md, paddingBottom: space.xl, gap: space.md },
@@ -117,6 +263,69 @@ export const darkStyles = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chip: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: c.line,
+  },
+  picked: { borderColor: c.hi, backgroundColor: c.picked },
+  chipText: { color: c.ink, fontSize: 15, fontWeight: '500' },
+  swatch: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
+  },
+  radioCard: {
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: c.line,
+    backgroundColor: c.surface,
+    padding: space.md,
+  },
+  radioHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 32 },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: c.hi },
+  radioTitle: { color: c.ink, fontSize: 16, fontWeight: '500' },
+  radioSub: { color: c.soft, fontSize: 13 },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1.5,
+    borderColor: c.hi,
+    backgroundColor: 'rgba(255,209,102,0.08)',
+    borderRadius: radius.md,
+    paddingLeft: 12,
+    paddingRight: 4,
+  },
+  stepperWarn: { borderColor: c.warn, backgroundColor: 'rgba(255,176,84,0.12)' },
+  stepLabel: { flex: 1, color: c.soft, fontSize: 14 },
+  stepBtn: { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' },
+  stepSign: { color: c.hi, fontSize: 22, fontWeight: '700' },
+  stepValue: {
+    minWidth: 84,
+    textAlign: 'center',
+    color: c.ink,
+    fontSize: 16,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   guide: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   face: {
     width: 40,

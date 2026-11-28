@@ -1,47 +1,80 @@
-import { emptyDraft, nextStep, progress, setKind, stepsFor, toMedicineCreate, validateStep } from '@/features/medicine/draft';
+import {
+  emptyDraft,
+  nextStep,
+  progress,
+  setKind,
+  stepsFor,
+  toMedicineCreate,
+  validateStep,
+} from '@/features/medicine/draft';
+import { addTime } from '@/features/medicine/schedule';
 import { findLookAlikes } from '@/features/medicine/lookalike';
+import { buildPreviewText } from '@/features/medicine/preview';
 
 describe('medicine steps branch by kind', () => {
-  it('syrup skips "how it is kept"; other kinds keep it', () => {
-    expect(stepsFor('syrup')).toEqual(['kind', 'name', 'looks', 'amount', 'check']);
-    for (const k of ['tablet', 'capsule', 'other'] as const) expect(stepsFor(k)).toContain('kept');
-    expect(nextStep('looks', 'syrup')).toBe('amount');
+  it('flow v2 order; syrup skips "how it is kept"', () => {
+    expect(stepsFor('syrup')).toEqual(['name', 'looks', 'when', 'often', 'check']);
+    expect(stepsFor('tablet')).toEqual(['name', 'looks', 'kept', 'when', 'often', 'check']);
+    expect(nextStep('looks', 'syrup')).toBe('when');
     expect(nextStep('looks', 'tablet')).toBe('kept');
     expect(nextStep('check', 'tablet')).toBeNull();
   });
   it('progress total follows the kind', () => {
-    expect(progress('amount', 'syrup')).toMatchObject({ index: 4, total: 5 });
-    expect(progress('amount', 'tablet')).toMatchObject({ index: 5, total: 6 });
+    expect(progress('when', 'syrup')).toMatchObject({ index: 3, total: 5 });
+    expect(progress('when', 'tablet')).toMatchObject({ index: 4, total: 6 });
   });
   it('changing kind clears answers of the old kind', () => {
-    const d = { ...emptyDraft('2027-01-18'), kind: 'tablet' as const, colourPrimary: 'white', shape: 'round' as const };
+    const d = {
+      ...emptyDraft('2027-01-18'),
+      kind: 'tablet' as const,
+      colourPrimary: 'white',
+      shape: 'round' as const,
+    };
     const s = setKind(d, 'syrup');
     expect(s.kind).toBe('syrup');
     expect(s.colourPrimary).toBeUndefined();
     expect(s.shape).toBeUndefined();
   });
-  it('requires a kind and a name before moving on', () => {
+  it('needs a name first, then a kind and what they call it', () => {
     const d = emptyDraft('2027-01-18');
-    expect(Object.keys(validateStep('kind', d)).length).toBeGreaterThan(0);
-    expect(Object.keys(validateStep('name', { ...d, kind: 'tablet' })).length).toBeGreaterThan(0);
+    expect(Object.keys(validateStep('name', { ...d, stripName: 'A' }))).toEqual(['stripName']);
+    expect(Object.keys(validateStep('looks', d))).toEqual(
+      expect.arrayContaining(['kind', 'spokenName']),
+    );
   });
-  it('syrup is saved as a bottle with the amount exactly as entered', () => {
+  it('syrup is saved as a bottle with the amount exactly as entered and the meal it is taken with', () => {
     const d = {
-      ...emptyDraft('2027-01-18'), kind: 'syrup' as const, stripName: 'Cough syrup', spokenName: 'khansi ki dawa',
-      bottleColour: 'brown', capColour: 'white', syrupQty: '2', syrupUnit: 'chammach' as const,
-      slots: [{ slot: 'morning' as const, time: '08:00' }],
+      ...emptyDraft('2027-01-18'),
+      kind: 'syrup' as const,
+      stripName: 'Cough syrup',
+      spokenName: 'khansi ki dawa',
+      bottleColour: 'brown',
+      capColour: 'white',
+      syrupQty: '2',
+      syrupUnit: 'chammach' as const,
     };
-    const m = toMedicineCreate(d);
+    const m = toMedicineCreate({ ...d, when: addTime(d.when, 'breakfast', 'after') });
     expect(m.appearance?.keptIn).toBe('bottle');
-    expect(m.schedules[0].amountText).toBe('2 chammach');
-    expect(m.schedules[0].localTime).toBe('08:00');
+    expect(m.schedules[0]).toMatchObject({
+      amountText: '2 chammach',
+      localTime: '09:00',
+      meal: 'breakfast',
+      food: 'after',
+    });
   });
 });
 
 describe('look-alike (appearance only)', () => {
   const tab = (packColour: string, extra = {}) => ({
     kind: 'tablet' as const,
-    appearance: { colourPrimary: 'white', shape: 'round' as const, size: 'small' as const, keptIn: 'strip' as const, packColour, ...extra },
+    appearance: {
+      colourPrimary: 'white',
+      shape: 'round' as const,
+      size: 'small' as const,
+      keptIn: 'strip' as const,
+      packColour,
+      ...extra,
+    },
   });
   it('resolves automatically when strip colour differs', () => {
     const [c] = findLookAlikes(tab('red'), [{ id: 'x', ...tab('blue') }], 'no');
@@ -49,7 +82,46 @@ describe('look-alike (appearance only)', () => {
   });
   it('recommends numbers when they cannot read, printed name when they can', () => {
     const same = [{ id: 'x', ...tab('red') }];
-    expect(findLookAlikes(tab('red'), same, 'no')[0]).toMatchObject({ autoResolvedBy: null, recommended: 'number_label' });
+    expect(findLookAlikes(tab('red'), same, 'no')[0]).toMatchObject({
+      autoResolvedBy: null,
+      recommended: 'number_label',
+    });
     expect(findLookAlikes(tab('red'), same, 'yes')[0].recommended).toBe('say_printed_name');
+  });
+});
+
+describe('call preview names the meal like the call does', () => {
+  const med = (meal: 'breakfast' | 'dinner' | null, localTime: string) => ({
+    kind: 'tablet' as const,
+    stripName: 'Amlong',
+    spokenName: 'BP ki goli',
+    appearance: {
+      colourPrimary: 'white',
+      shape: 'round' as const,
+      size: 'small' as const,
+      keptIn: 'strip' as const,
+      packColour: 'green',
+    },
+    schedules: [{ localTime, amountText: '1 goli', food: 'after' as const, meal }],
+  });
+  it('breakfast-time doses say "Nashte ke baad", others "Khane ke baad"', () => {
+    expect(
+      buildPreviewText({
+        medicine: med('breakfast', '09:00'),
+        fullName: 'Ramesh Sharma',
+        language: 'hi',
+      }),
+    ).toContain('Nashte ke baad.');
+    expect(
+      buildPreviewText({
+        medicine: med('dinner', '21:00'),
+        fullName: 'Ramesh Sharma',
+        language: 'hi',
+      }),
+    ).toContain('Khane ke baad.');
+    // No meal saved (older medicines): the hour decides, as in the call engine.
+    expect(
+      buildPreviewText({ medicine: med(null, '08:30'), fullName: 'Ramesh Sharma', language: 'hi' }),
+    ).toContain('Nashte ke baad.');
   });
 });
