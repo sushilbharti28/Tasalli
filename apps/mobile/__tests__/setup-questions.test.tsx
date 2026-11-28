@@ -243,8 +243,14 @@ describe('setup screen', () => {
     await press('setup-next');
     expect(screen.getByText('+91')).toBeTruthy();
     expect(
-      screen.getByText('Reminder calls go to Indian mobile numbers (+91) for now.'),
+      screen.getByText(
+        "Last step: we'll take Ramesh ji's consent for the reminder calls. After that you can relax, we'll take it from here.",
+      ),
     ).toBeTruthy();
+    expect(
+      screen.queryByText('Reminder calls go to Indian mobile numbers (+91) for now.'),
+    ).toBeNull();
+    expect(screen.queryByText(/press 1/)).toBeNull();
     await fireEvent.changeText(screen.getByTestId('setup-phone'), '12345 67890');
     expect(disabled('setup-next')).toBe(true);
   });

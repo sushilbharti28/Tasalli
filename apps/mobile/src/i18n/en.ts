@@ -360,7 +360,7 @@ const en = {
     food: { before: 'Before food', after: 'After food', any: 'Any time' },
     phone: {
       prefixA11y: 'India, +91',
-      say: 'Last step: we call {{label}} once to ask if they agree.',
+      say: "Last step: we'll take {{label}}'s consent for the reminder calls. After that you can relax, we'll take it from here.",
       q: "What is {{label}}'s mobile number?",
       submit: 'Call {{label}} for consent',
     },
