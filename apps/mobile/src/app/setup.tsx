@@ -322,9 +322,7 @@ export default function Setup() {
                   testID="setup-phone"
                 />
               </View>
-              <Text style={s.hint}>{t('person.indiaOnly')}</Text>
             </View>
-            <Text style={s.hint}>{t('person.consentNote', { name: label })}</Text>
           </>
         ) : null}
       </ScrollView>
