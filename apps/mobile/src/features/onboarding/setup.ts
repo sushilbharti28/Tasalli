@@ -60,8 +60,10 @@ export type Relation = (typeof RELATIONS)[number] | 'other';
 /** Longest family word the family can type with "Other" (e.g. Chacha, Bua, Mausi). */
 export const CUSTOM_RELATION_MAX = 20;
 
-export const QUESTIONS = ['who', 'name', 'lang', 'when'] as const;
-export type Question = (typeof QUESTIONS)[number] | 'phone';
+/** Setup asks who, name and language (and a loved one's number). Times are asked per medicine (flow v2, 29 Nov 2026). */
+export const QUESTIONS = ['who', 'name', 'lang'] as const;
+/** 'when' is kept only so drafts saved by older builds still load (they restart at 'who'). */
+export type Question = (typeof QUESTIONS)[number] | 'phone' | 'when';
 
 export interface SetupDraft {
   step: Question;

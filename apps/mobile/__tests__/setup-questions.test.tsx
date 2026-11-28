@@ -11,7 +11,6 @@ import {
   personBody,
   takeAfterSetup,
   timeProblems,
-  timesFor,
   type SetupDraft,
 } from '@/features/onboarding/setup';
 import { canStep, inWindow, MEAL_WINDOWS, stepTime } from '@/lib/meals';
@@ -124,7 +123,7 @@ describe('setup screen', () => {
     await signInNewAccount();
   });
 
-  it('for yourself: name, Hindi only, meal times in order, then saves and opens your medicines', async () => {
+  it('for yourself: name and Hindi only, then saves and opens your first medicine (no times question)', async () => {
     await mount();
     expect(screen.getByText('Who should we remind?')).toBeTruthy();
     expect(screen.getByText(/We always take their consent before any reminder call/)).toBeTruthy();
@@ -140,20 +139,7 @@ describe('setup screen', () => {
     expect(screen.getByTestId('lang-ta').props.accessibilityState).toMatchObject({
       disabled: true,
     });
-    await press('setup-next');
-
-    expect(screen.getByText('When do you take medicines?')).toBeTruthy();
-    expect(disabled('setup-next')).toBe(true);
-    await press('slot-ab');
-    expect(screen.getByTestId('time-ab').props.children).toBe('9:00 AM');
-    await press('slot-bb');
-    for (let i = 0; i < 4; i++) await press('time-bb-up'); // 8:00 -> 9:00, same as "after"
-    expect(screen.getByTestId('time-problem').props.children).toBe(
-      'The before-breakfast time has to be earlier than the after-breakfast time.',
-    );
-    expect(disabled('setup-next')).toBe(true);
-    await press('time-bb-down');
-    expect(screen.queryByTestId('time-problem')).toBeNull();
+    // Language is the last question for "Me": its button saves.
     expect(screen.getByText('Save and add medicines')).toBeTruthy();
     await press('setup-next');
     await act(async () => {});
@@ -167,11 +153,11 @@ describe('setup screen', () => {
       language: 'hi',
       consent: 'consented',
     });
-    expect(await timesFor(people[0]!.id)).toEqual({
-      slots: { ab: '09:00', bb: '08:45' },
-      extra: [],
+    expect(screen.queryByText('When do you take medicines?')).toBeNull();
+    expect(takeAfterSetup()).toEqual({
+      pathname: '/person/[id]/medicine/new',
+      params: { id: people[0]!.id },
     });
-    expect(takeAfterSetup()).toEqual({ pathname: '/person/[id]', params: { id: people[0]!.id } });
     expect(mockReload).toHaveBeenCalled();
   });
 
@@ -183,10 +169,6 @@ describe('setup screen', () => {
     await press('rel-papa');
     await press('setup-next');
     expect(screen.getByText("Which language should Papa's calls be in?")).toBeTruthy();
-    await press('setup-next');
-    expect(screen.getByText('When does Papa take medicines?')).toBeTruthy();
-    await press('slot-bt');
-    expect(screen.getByTestId('time-bt').props.children).toBe('10:30 PM');
     await press('setup-next');
 
     expect(screen.getByText("What is Papa's mobile number?")).toBeTruthy();
@@ -204,7 +186,7 @@ describe('setup screen', () => {
       phone: '+919876543210',
       consent: 'pending',
     });
-    expect(takeAfterSetup()).toEqual({ pathname: '/person/[id]/consent', params: { id: p.id } });
+    expect(takeAfterSetup()).toEqual({ pathname: '/person/[id]/calling', params: { id: p.id } });
   });
 
   it('takes their own family word with "Other", and falls back to the name when it is left empty', async () => {
@@ -219,8 +201,6 @@ describe('setup screen', () => {
     await fireEvent.changeText(screen.getByTestId('rel-custom'), '  Chacha ');
     await press('setup-next');
     expect(screen.getByText("Which language should Chacha's calls be in?")).toBeTruthy();
-    await press('setup-next');
-    await press('slot-ab');
     await press('setup-next');
     await fireEvent.changeText(screen.getByTestId('setup-phone'), '9876543210');
     await press('setup-next');
@@ -239,13 +219,9 @@ describe('setup screen', () => {
     await fireEvent.changeText(screen.getByTestId('setup-name'), 'Ramesh');
     await press('setup-next');
     await press('setup-next');
-    await press('slot-ab');
-    await press('setup-next');
     expect(screen.getByText('+91')).toBeTruthy();
     expect(
-      screen.getByText(
-        "Last step: we'll take Ramesh ji's consent for the reminder calls. After that you can relax, we'll take it from here.",
-      ),
+      screen.getByText("We'll call Ramesh ji once on this number to ask for their consent."),
     ).toBeTruthy();
     expect(
       screen.queryByText('Reminder calls go to Indian mobile numbers (+91) for now.'),
@@ -267,22 +243,6 @@ describe('setup screen', () => {
     expect(screen.getByTestId('who-loved').props.accessibilityState).toMatchObject({
       checked: true,
     });
-  });
-
-  it('stops at 6 times a day', async () => {
-    await mount();
-    await press('who-me');
-    await fireEvent.changeText(screen.getByTestId('setup-name'), 'Rahul');
-    await press('setup-next');
-    await press('setup-next');
-    for (const k of ['bb', 'ab', 'bl', 'al', 'bd']) await press(`slot-${k}`);
-    expect(screen.queryByTestId('time-cap')).toBeNull();
-    await press('add-time');
-    expect(screen.getByTestId('time-cap')).toBeTruthy();
-    expect(disabled('add-time')).toBe(true);
-    expect(disabled('slot-ad')).toBe(true);
-    expect(disabled('slot-bb')).toBe(false); // a picked slot can still be removed
-    expect(disabled('setup-next')).toBe(false);
   });
 
   it('uses Hindi when the app is in Hindi', async () => {

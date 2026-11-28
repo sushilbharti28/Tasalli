@@ -14,36 +14,21 @@ import type { CallLanguage, CallLanguageInfo } from '@/api/types';
 import { noteConsentCall } from '@/features/consent/state';
 import { onboarding as c } from '@/features/onboarding/palette';
 import {
-  ANY_TIME,
-  badSlots,
   canContinue,
   clearDraft,
   loadDraft,
-  MAX_TIMES,
-  nextExtraId,
-  PAIRS,
   personBody,
   CUSTOM_RELATION_MAX,
   RELATIONS,
   relationLabel,
-  rememberTimes,
   saveDraft,
   setAfterSetup,
-  slotOf,
-  STEP_MINUTES,
   stepsFor,
-  timeCount,
-  timeProblems,
-  windowOf,
-  type Food,
   type Question,
   type SetupDraft,
-  type SlotKey,
 } from '@/features/onboarding/setup';
-import { canStep, stepTime, type MealWindow } from '@/lib/meals';
 import { CALL_COUNTRY_CODE, toCallableE164 } from '@/lib/phone';
 import { rememberPhone } from '@/lib/storage';
-import { displayHhmm } from '@/lib/time';
 import { usePeople } from '@/people/PeopleContext';
 import { Guide, Title } from '@/components/dark';
 import { radius, space, touch } from '@/theme';
@@ -92,7 +77,7 @@ export default function Setup() {
   };
   const back = () => index > 0 && goTo(steps[index - 1]!);
   const phone = toCallableE164(local);
-  const lastForSelf = !loved && step === 'when';
+  const lastForSelf = !loved && step === 'lang';
 
   async function save() {
     if (!draft) return;
@@ -103,7 +88,6 @@ export default function Setup() {
       const { data, response } = await api.POST('/people', { body });
       if (response.status === 409) return setError(t('person.blocked'));
       if (!response.ok || !data?.id) return setError(t('common.error'));
-      await rememberTimes(data.id, draft);
       if (body.phone) {
         await rememberPhone(data.id, body.phone);
         noteConsentCall(data.id); // the API places the consent call on create
@@ -111,8 +95,8 @@ export default function Setup() {
       await clearDraft();
       setAfterSetup(
         body.isSelf
-          ? { pathname: '/person/[id]', params: { id: data.id } }
-          : { pathname: '/person/[id]/consent', params: { id: data.id } },
+          ? { pathname: '/person/[id]/medicine/new', params: { id: data.id } }
+          : { pathname: '/person/[id]/calling', params: { id: data.id } },
       );
       select(data.id);
       await reload(); // the account now has someone: the navigator leaves setup
@@ -298,10 +282,6 @@ export default function Setup() {
           </>
         ) : null}
 
-        {step === 'when' ? (
-          <When draft={draft} label={label} loved={loved} update={update} />
-        ) : null}
-
         {step === 'phone' ? (
           <>
             <Guide text={t('setup.phone.say', { label })} />
@@ -351,210 +331,6 @@ export default function Setup() {
         ) : null}
       </View>
     </SafeAreaView>
-  );
-}
-
-function When({
-  draft,
-  label,
-  loved,
-  update,
-}: {
-  draft: SetupDraft;
-  label: string;
-  loved: boolean;
-  update: (p: Partial<SetupDraft>) => void;
-}) {
-  const { t } = useTranslation();
-  const full = timeCount(draft) >= MAX_TIMES;
-  const bad = badSlots(draft);
-  const problems = timeProblems(draft);
-  const toggle = (k: SlotKey) => {
-    const slots = { ...draft.slots };
-    if (slots[k] !== undefined) delete slots[k];
-    else slots[k] = slotOf(k).defaultTime;
-    update({ slots });
-  };
-  const setSlot = (k: SlotKey, v: string) => update({ slots: { ...draft.slots, [k]: v } });
-  const meals: { meal: 'breakfast' | 'lunch' | 'dinner' | 'bedtime'; keys: SlotKey[] }[] = [
-    ...PAIRS.map(([b, a, meal]) => ({ meal, keys: [b, a] })),
-    { meal: 'bedtime', keys: ['bt'] },
-  ];
-
-  return (
-    <>
-      <Guide text={t('setup.when.say')} />
-      <Title text={loved ? t('setup.when.qLoved', { label }) : t('setup.when.qSelf')} />
-      {meals.map(({ meal, keys }) => (
-        <View key={meal} style={s.meal}>
-          <Text style={s.mealName}>{t(`setup.meal.${meal}`)}</Text>
-          <View style={s.mealBtns}>
-            {keys.map((k) => {
-              const on = draft.slots[k] !== undefined;
-              const text =
-                meal === 'bedtime'
-                  ? t('setup.when.atBedtime')
-                  : t(slotOf(k).food === 'before' ? 'setup.when.before' : 'setup.when.after');
-              return (
-                <Pressable
-                  key={k}
-                  onPress={() => toggle(k)}
-                  disabled={full && !on}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on, disabled: full && !on }}
-                  accessibilityLabel={t(`setup.slot.${k}`)}
-                  style={[s.slotBtn, on && s.picked, full && !on && { opacity: 0.35 }]}
-                  testID={`slot-${k}`}
-                >
-                  <Text style={s.slotText}>
-                    {on ? '✓ ' : ''}
-                    {text}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {keys
-            .filter((k) => draft.slots[k] !== undefined)
-            .map((k) => (
-              <TimeStepper
-                key={k}
-                what={t(`setup.slot.${k}`)}
-                value={draft.slots[k]!}
-                window={windowOf(k)}
-                bad={bad.has(k)}
-                onChange={(v) => setSlot(k, v)}
-                testID={`time-${k}`}
-              />
-            ))}
-        </View>
-      ))}
-
-      {draft.extra.map((x) => (
-        <View key={x.id} style={s.meal}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={[s.mealName, { flex: 1 }]}>{t('setup.when.other')}</Text>
-            <Pressable
-              onPress={() => update({ extra: draft.extra.filter((y) => y.id !== x.id) })}
-              accessibilityRole="button"
-              accessibilityLabel={t('setup.when.remove', { time: displayHhmm(x.time) })}
-              style={s.remove}
-              testID={`extra-remove-${x.id}`}
-            >
-              <Text style={s.removeText}>✕</Text>
-            </Pressable>
-          </View>
-          <TimeStepper
-            what={t('setup.when.other')}
-            value={x.time}
-            window={ANY_TIME}
-            onChange={(v) =>
-              update({ extra: draft.extra.map((y) => (y.id === x.id ? { ...y, time: v } : y)) })
-            }
-            testID={`extra-time-${x.id}`}
-          />
-          <View
-            style={s.chips}
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t('setup.when.foodLabel', { time: displayHhmm(x.time) })}
-          >
-            {(['before', 'after', 'any'] as Food[]).map((f) => (
-              <Pill
-                key={f}
-                text={t(`setup.food.${f}`)}
-                picked={x.food === f}
-                role="radio"
-                onPress={() =>
-                  update({ extra: draft.extra.map((y) => (y.id === x.id ? { ...y, food: f } : y)) })
-                }
-                testID={`extra-food-${x.id}-${f}`}
-              />
-            ))}
-          </View>
-        </View>
-      ))}
-
-      <Pressable
-        onPress={() =>
-          update({
-            extra: [
-              ...draft.extra,
-              { id: nextExtraId(draft.extra), time: '06:00', food: 'before' },
-            ],
-          })
-        }
-        disabled={full}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: full }}
-        style={[s.addTime, full && { opacity: 0.35 }]}
-        testID="add-time"
-      >
-        <Text style={s.addTimeText}>{t('setup.when.addTime')}</Text>
-      </Pressable>
-      {problems[0] ? (
-        <Text style={s.warn} accessibilityRole="alert" testID="time-problem">
-          {t(`setup.when.${problems[0].kind}.${problems[0].meal}`)}
-        </Text>
-      ) : null}
-      {full ? (
-        <Text style={s.warn} testID="time-cap">
-          {t('setup.when.cap')}
-        </Text>
-      ) : null}
-    </>
-  );
-}
-
-/** Earlier / later in 15-minute steps; never leaves its window, so the picked time is always one the API accepts. */
-function TimeStepper({
-  what,
-  value,
-  window,
-  bad,
-  onChange,
-  testID,
-}: {
-  what: string;
-  value: string;
-  window: MealWindow;
-  bad?: boolean;
-  onChange: (v: string) => void;
-  testID?: string;
-}) {
-  const { t } = useTranslation();
-  const btn = (delta: number, sign: string, key: 'setup.when.earlier' | 'setup.when.later') => {
-    const ok = canStep(window, value, delta);
-    return (
-      <Pressable
-        onPress={() => onChange(stepTime(window, value, delta))}
-        disabled={!ok}
-        accessibilityRole="button"
-        accessibilityLabel={t(key, { what })}
-        accessibilityState={{ disabled: !ok }}
-        style={[s.stepBtn, !ok && { opacity: 0.35 }]}
-        hitSlop={4}
-        testID={testID ? `${testID}-${delta < 0 ? 'down' : 'up'}` : undefined}
-      >
-        <Text style={s.stepText}>{sign}</Text>
-      </Pressable>
-    );
-  };
-  return (
-    <View style={[s.stepper, bad && s.stepperBad]}>
-      <Text style={s.stepWhat} numberOfLines={1}>
-        {what}
-      </Text>
-      {btn(-STEP_MINUTES, '−', 'setup.when.earlier')}
-      <Text
-        style={s.stepTime}
-        accessibilityLabel={`${what}, ${displayHhmm(value)}`}
-        accessibilityLiveRegion="polite"
-        testID={testID}
-      >
-        {displayHhmm(value)}
-      </Text>
-      {btn(STEP_MINUTES, '+', 'setup.when.later')}
-    </View>
   );
 }
 
@@ -716,58 +492,6 @@ const s = StyleSheet.create({
   },
   langName: { color: c.ink, fontSize: 19, fontWeight: '600' },
   langSub: { color: c.soft, fontSize: 13 },
-  meal: { gap: space.sm, paddingVertical: space.xs },
-  mealName: { color: c.ink, fontSize: 16, fontWeight: '600' },
-  mealBtns: { flexDirection: 'row', gap: space.sm },
-  slotBtn: {
-    flex: 1,
-    minHeight: touch,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: c.line,
-    backgroundColor: c.surface,
-    borderRadius: radius.md,
-    paddingHorizontal: 6,
-  },
-  slotText: { color: c.ink, fontSize: 15, fontWeight: '600' },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    borderWidth: 1.5,
-    borderColor: c.hi,
-    backgroundColor: 'rgba(255,209,102,0.08)',
-    borderRadius: radius.md,
-    paddingLeft: 12,
-    paddingRight: 4,
-  },
-  stepperBad: { borderColor: c.warn, backgroundColor: 'rgba(255,176,84,0.12)' },
-  stepWhat: { flex: 1, color: c.soft, fontSize: 14 },
-  stepBtn: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
-  stepText: { color: c.hi, fontSize: 24, fontWeight: '700' },
-  stepTime: {
-    minWidth: 82,
-    textAlign: 'center',
-    color: c.ink,
-    fontSize: 17,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  remove: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
-  removeText: { color: c.soft, fontSize: 18 },
-  addTime: {
-    alignSelf: 'flex-start',
-    minHeight: touch,
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: c.line,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-  },
-  addTimeText: { color: c.ink, fontSize: 15, fontWeight: '500' },
-  warn: { color: c.warn, fontSize: 14, lineHeight: 20 },
   foot: { paddingHorizontal: 22, paddingTop: space.md, paddingBottom: space.xl, gap: space.sm },
   error: { color: c.warn, fontSize: 14 },
   btn: {
