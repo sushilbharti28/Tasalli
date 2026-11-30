@@ -31,13 +31,14 @@ const LOOK: Record<ConsentView, { icon: string; fg: string; bg: string }> = {
 };
 
 export default function ConsentStatus() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // change=1: opened from Today's "Change number" / "Use another number", so the number form is open already.
+  const { id, change } = useLocalSearchParams<{ id: string; change?: string }>();
   const { t } = useTranslation();
   const { user } = useAuth();
   const { reload: reloadPeople, select } = usePeople();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [changing, setChanging] = useState(false);
+  const [changing, setChanging] = useState(change === '1');
   const [local, setLocal] = useState('');
 
   const {

@@ -1,4 +1,5 @@
 import type { Person } from '@/api/types';
+import { getJson, KEYS, setJson } from '@/lib/storage';
 
 export type ConsentView = 'calling' | 'waiting' | 'confirmed' | 'declined' | 'opted_out';
 
@@ -10,6 +11,30 @@ const requestedAt = new Map<string, number>();
 
 export function noteConsentCall(personId: string, at = Date.now()) {
   requestedAt.set(personId, at);
+  // Remember it on the phone too, so Today can show "said yes" on the day of the yes (features/consent/today.ts).
+  void markAwaitingYes(personId);
+}
+
+/** Per person, kept on this phone: see features/consent/today.ts. */
+export interface ConsentDays {
+  /** A consent call was placed from this phone and no yes has been seen yet. */
+  awaiting?: boolean;
+  /** "YYYY-MM-DD" (person's time zone) when the yes was first seen. */
+  yes?: string;
+  /** "YYYY-MM-DD" of the last "Ask again". */
+  asked?: string;
+}
+
+export async function patchConsentDays(personId: string, change: (d: ConsentDays) => ConsentDays) {
+  const all = await getJson<Record<string, ConsentDays>>(KEYS.consentDays, {});
+  all[personId] = change(all[personId] ?? {});
+  await setJson(KEYS.consentDays, all);
+  return all;
+}
+
+/** Called whenever this phone places a consent call. */
+export function markAwaitingYes(personId: string) {
+  return patchConsentDays(personId, (d) => ({ ...d, awaiting: true }));
 }
 
 /**
