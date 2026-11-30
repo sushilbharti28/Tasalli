@@ -237,7 +237,8 @@ async function reminderStep(d: Deps, call: CallRow, s: CallSession, person: Pers
       return advance('confirmed', t.step_ack_next);
     case 'snooze': // "baad mein": v1.6 has no snooze; like "nahi" it is not taken now and the family is told
     case 'decline':
-      return advance('declined', t.step_ack_not_now);
+      // "Me": the calls are for the account holder, so there is no family to tell.
+      return advance('declined', person.isSelf ? (t.step_ack_not_now_self ?? t.step_ack_not_now) : t.step_ack_not_now);
     case 'repeat':
       if (overLimit()) return advance('none', '', true);
       if (s.repeats >= MAX_REPEATS_PER_MEDICINE) return advance('none', notRecorded()); // heard 3 times: leave it, move on

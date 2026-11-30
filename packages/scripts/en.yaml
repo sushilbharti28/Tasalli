@@ -88,6 +88,7 @@ reminder_steps:
   count_words: ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
   ack_next: 'All right.'
   ack_not_now: 'No problem, we will remind you again in a little while.'
+  ack_not_now_self: 'All right. Please take it when you can.'
   ack_silence: 'No problem.'
   unclear: 'Sorry, I did not understand. If you have taken it, press 1.'
   all_done: 'Very good. All the medicines have been taken. Thank you.'

@@ -118,6 +118,8 @@ export interface ReminderSteps {
   relations: Partial<Record<'son' | 'daughter' | 'grandson' | 'granddaughter' | 'daughter_in_law' | 'son_in_law', string>>;
   count_words: string[];
   ack_next: string; ack_not_now: string; ack_silence: string; unclear: string;
+  /** After "nahi" when the calls are for the account holder themselves. Optional: falls back to ack_not_now. */
+  ack_not_now_self?: string;
   all_done: string; all_done_one: string; some_left: string; some_left_one: string;
   /** Optional: a medicine heard 3 times moves on; soft call time limit reached. */
   repeat_limit?: string; time_up?: string;

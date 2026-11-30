@@ -125,6 +125,8 @@ reminder_steps:
   count_words: ['एक', 'दो', 'तीन', 'चार', 'पाँच', 'छह', 'सात', 'आठ', 'नौ', 'दस']
   ack_next: 'ठीक है।'
   ack_not_now: 'ठीक है, हम आपके घर वालों को बता देंगे।'
+  # After "nahi" on your own calls ("Me"): there is no family to tell (founder, agreed wording).
+  ack_not_now_self: 'ठीक है। जब हो सके, दवाई ले लीजिए।'
   ack_silence: 'कोई बात नहीं।'
   silence_repeat: 'हम फिर से बताते हैं।'
   # No answer or unclear after a medicine's question, first time (v1.6 workflow): said before the same summary and question again.
