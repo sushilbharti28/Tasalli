@@ -185,7 +185,7 @@ export default function AddMedicine() {
       </View>
       {!person.isSelf && step !== 'check' ? <ConsentStrip personId={id} /> : null}
       <ScrollView key={step} contentContainerStyle={d.body} keyboardShouldPersistTaps="handled">
-        {step === 'name' ? <NameStep {...props} onPicked={() => setStep('looks')} /> : null}
+        {step === 'name' ? <NameStep {...props} /> : null}
         {step === 'looks' ? <LooksStep {...props} /> : null}
         {step === 'kept' ? <KeptStep {...props} /> : null}
         {step === 'when' ? <WhenStep {...props} known={known} /> : null}

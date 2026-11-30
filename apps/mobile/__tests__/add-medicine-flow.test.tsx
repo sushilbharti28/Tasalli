@@ -40,13 +40,19 @@ describe('add a medicine (flow v2)', () => {
     expect(screen.getByText('+ Add "Amlo" as a name')).toBeTruthy();
     await press('name-Amlong');
     await settle();
+    // Step 1 also asks what Papa calls it; Next waits for it.
+    expect(screen.getByTestId('add-med-name')).toBeTruthy();
+    expect(screen.getByTestId('med-next').props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    await fireEvent.changeText(screen.getByTestId('spoken-name'), 'BP ki goli');
+    await press('med-next');
 
     expect(screen.getByTestId('add-med-looks')).toBeTruthy();
     expect(screen.getByText('Amlong · step 2 of 6')).toBeTruthy();
     expect(screen.getByTestId('med-next').props.accessibilityState).toMatchObject({
       disabled: true,
     });
-    await fireEvent.changeText(screen.getByTestId('spoken-name'), 'BP ki goli');
     await press('kind-tablet');
     await press('colour-white');
     await press('shape-round');
@@ -62,7 +68,17 @@ describe('add a medicine (flow v2)', () => {
     await press('slot-ab');
     expect(screen.getByTestId('time-ab').props.children).toBe('9:00 AM');
     await press('time-ab-up');
-    await press('amount-1 goli');
+    // Dosage starts at 0 (nothing suggested); − / + only, no free text, no unit word on screen.
+    expect(screen.getByLabelText('Dosage, 0')).toBeTruthy();
+    expect(screen.queryByTestId('amount-text')).toBeNull();
+    expect(screen.getByTestId('med-next').props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    await press('dose-up');
+    expect(screen.getByLabelText('Dosage, ½')).toBeTruthy();
+    await press('dose-up');
+    expect(screen.getByLabelText('Dosage, 1')).toBeTruthy();
+    expect(screen.queryByText(/goli/)).toBeNull();
     await press('med-next');
 
     expect(screen.getByTestId('often-daily')).toBeTruthy();
@@ -111,13 +127,14 @@ describe('add a medicine (flow v2)', () => {
     await press('name-add-as');
     await settle();
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'vitamin');
-    await press('kind-other');
-    await fireEvent.changeText(screen.getByTestId('describe'), 'sachet');
+    await press('med-next');
+    await press('kind-sachet');
+    await fireEvent.changeText(screen.getByTestId('describe'), 'white powder');
     await press('med-next');
     await press('kept-loose');
     await press('med-next');
     await press('add-other');
-    await fireEvent.changeText(screen.getByTestId('amount-text'), '1 sachet');
+    await press('dose-up');
     await press('med-next');
     await press('until-days');
     await press('med-next');
@@ -126,12 +143,15 @@ describe('add a medicine (flow v2)', () => {
 
     expect(screen.getByTestId('add-med-name')).toBeTruthy();
     expect(screen.getByTestId('med-name').props.value).toBe('');
+    const vitamin = mockControl.db.medicines.find((m) => m.stripName === 'Vitamin D');
+    expect(vitamin?.schedules?.[0]?.amountText).toBe('1 sachet');
     await fireEvent.changeText(screen.getByTestId('med-name'), 'Calcium');
     await settle(300);
     await press('name-add-as');
     await settle();
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'calcium');
-    await press('kind-other');
+    await press('med-next');
+    await press('kind-drops');
     await fireEvent.changeText(screen.getByTestId('describe'), 'big white tablet');
     await press('med-next');
     await press('kept-loose');
