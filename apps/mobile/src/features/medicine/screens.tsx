@@ -1153,6 +1153,13 @@ export function CheckStep({
           onPress={play}
           testID="play-preview"
         />
+        {/* What happens on the call (founder 1 Dec 2026: moved here from the removed "hear the call" screen). */}
+        <Text style={s.previewPoint}>
+          ✓ {person.isSelf ? t('addMed.check.ifYesSelf') : t('addMed.check.ifYes', { name: person.nickname })}
+        </Text>
+        <Text style={s.previewPoint}>
+          ! {person.isSelf ? t('addMed.check.ifNoSelf') : t('addMed.check.ifNo', { name: person.nickname })}
+        </Text>
       </View>
       {conflicts
         .filter((x) => x.autoResolvedBy)
@@ -1167,6 +1174,7 @@ export function CheckStep({
 }
 
 const s = StyleSheet.create({
+  previewPoint: { color: c.ink, fontSize: 14, lineHeight: 20 },
   strip: {
     flexDirection: 'row',
     alignItems: 'center',
