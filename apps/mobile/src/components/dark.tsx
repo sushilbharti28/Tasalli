@@ -4,7 +4,18 @@
  * No decorative motion (founder, 27 Nov 2026).
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type TextInputProps,
+} from 'react-native';
 import { dark as c, radius, space } from '@/theme';
 
 /** Tasalli speaking: a short "why we ask" line. */
@@ -80,8 +91,8 @@ export function LinkButton({
 }
 
 /**
- * A control with an (i) button beside it (founder 1 Dec 2026). Tapping (i) opens a small card with the explanation
- * and "Got it" to close it; phones have no hover, so it opens on tap.
+ * A control with an (i) button beside it (founder 1 Dec 2026). Tapping (i) floats a tooltip over the screen, with an
+ * arrow pointing at the (i); "Got it" or a tap anywhere else closes it. Phones have no hover, so it opens on tap.
  */
 export function WithInfo({
   children,
@@ -96,13 +107,34 @@ export function WithInfo({
   closeLabel: string;
   testID?: string;
 }) {
+  const btn = React.useRef<React.ComponentRef<typeof Pressable>>(null);
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const [anchor, setAnchor] = React.useState<{ x: number; y: number; w: number; h: number } | null>(
+    null,
+  );
   const [open, setOpen] = React.useState(false);
+  const show = () => {
+    setOpen(true);
+    // Android: window coordinates start below the status bar, the full-screen tooltip layer above it.
+    const top = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0;
+    btn.current?.measureInWindow((x, y, w, h) => setAnchor({ x, y: y + top, w, h }));
+  };
+  const close = () => setOpen(false);
+
+  // Below the (i) if there's room, otherwise above it. The arrow points at the middle of the (i).
+  const a = anchor ?? { x: screenW - 60, y: screenH / 3, w: 44, h: 44 };
+  const below = a.y + a.h + 180 < screenH;
+  const arrowX = Math.min(
+    Math.max(a.x + a.w / 2 - TIP_SIDE - ARROW / 2, 16),
+    screenW - 2 * TIP_SIDE - 16 - ARROW,
+  );
   return (
-    <View style={{ gap: 6 }}>
+    <>
       <View style={s.infoRow}>
         <View style={{ flexShrink: 1 }}>{children}</View>
         <Pressable
-          onPress={() => setOpen((o) => !o)}
+          ref={btn}
+          onPress={show}
           accessibilityRole="button"
           accessibilityLabel={infoLabel}
           accessibilityState={{ expanded: open }}
@@ -115,22 +147,51 @@ export function WithInfo({
           </View>
         </Pressable>
       </View>
-      {open ? (
-        <View style={s.infoCard} accessibilityLiveRegion="polite" testID={testID ? `${testID}-tip` : undefined}>
-          <Text style={s.infoText}>{text}</Text>
-          <Pressable
-            onPress={() => setOpen(false)}
-            accessibilityRole="button"
-            style={s.infoClose}
-            testID={testID ? `${testID}-close` : undefined}
+      <Modal
+        visible={open}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={close}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={closeLabel}>
+          <View
+            style={[
+              s.tip,
+              below
+                ? { top: a.y + a.h + ARROW / 2 + 2 }
+                : { bottom: screenH - a.y + ARROW / 2 + 2 },
+            ]}
+            onStartShouldSetResponder={() => true}
+            accessibilityViewIsModal
+            testID={testID ? `${testID}-tip` : undefined}
           >
-            <Text style={s.infoCloseText}>{closeLabel}</Text>
-          </Pressable>
-        </View>
-      ) : null}
-    </View>
+            <View
+              style={[
+                s.tipArrow,
+                below ? { top: -ARROW / 2 } : { bottom: -ARROW / 2 },
+                { left: arrowX },
+              ]}
+            />
+            <Text style={s.infoText}>{text}</Text>
+            <Pressable
+              onPress={close}
+              accessibilityRole="button"
+              style={s.infoClose}
+              testID={testID ? `${testID}-close` : undefined}
+            >
+              <Text style={s.infoCloseText}>{closeLabel}</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+    </>
   );
 }
+
+const TIP_SIDE = 16;
+const ARROW = 14;
 
 export function Hint({ text, warn }: { text: string; warn?: boolean }) {
   return (
@@ -328,9 +389,34 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   infoI: { color: c.soft, fontSize: 14, fontWeight: '700', lineHeight: 17 },
-  infoCard: { backgroundColor: c.card, borderRadius: 14, padding: 14, gap: 10 },
+  tip: {
+    position: 'absolute',
+    left: TIP_SIDE,
+    right: TIP_SIDE,
+    backgroundColor: c.card,
+    borderRadius: 14,
+    padding: 14,
+    gap: 6,
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  tipArrow: {
+    position: 'absolute',
+    width: ARROW,
+    height: ARROW,
+    backgroundColor: c.card,
+    transform: [{ rotate: '45deg' }],
+  },
   infoText: { color: c.cardInk, fontSize: 15, lineHeight: 22 },
-  infoClose: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  infoClose: {
+    alignSelf: 'flex-end',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
   infoCloseText: { color: '#0F5F55', fontSize: 15, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {
