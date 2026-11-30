@@ -40,6 +40,8 @@ export interface TimeDraft {
 
 export type Often =
   | { kind: 'daily' }
+  /** Every X hours from the one time picked (founder 1 Dec 2026): saved as one daily schedule per call time. */
+  | { kind: 'hours'; every: number }
   | { kind: 'weekdays'; days: number[] } // ISO 1 = Mon … 7 = Sun
   | { kind: 'every'; every: number; unit: RepeatUnit; start: string };
 
@@ -60,6 +62,36 @@ export interface WhenDraft {
 export type ScheduleOut = ScheduleInput & { repeat?: Repeat };
 
 export const MAX_CALLS_PER_DAY = 6;
+/** "Every X hours" choices: 2 or 3 hours would be more than MAX_CALLS_PER_DAY calls. */
+export const HOUR_STEPS = [4, 6, 8, 12] as const;
+
+const toMin = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+const toHhmm = (min: number) => {
+  const m = ((min % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
+/** The call times of "every X hours" starting at `first`: 9:00 every 8 h -> 09:00, 17:00, 01:00. */
+export function hourlyTimes(first: string, every: number): string[] {
+  const n = Math.max(1, Math.floor(24 / every));
+  return Array.from({ length: n }, (_, k) => toHhmm(toMin(first) + k * every * 60));
+}
+
+/** Night calls (between 11:30 PM and 5:00 AM): shown with a note, never dropped (the prescription stays as given). */
+export function isNight(hhmm: string): boolean {
+  const m = toMin(hhmm);
+  return m >= 23 * 60 + 30 || m < 5 * 60;
+}
+
+/** Every call time this medicine makes in a day: its times, or the hourly ones. */
+export function callTimesOf(w: WhenDraft): string[] {
+  if (w.often.kind === 'hours' && w.times.length === 1)
+    return hourlyTimes(w.times[0]!.time, w.often.every);
+  return w.times.map((t) => t.time);
+}
 export const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 export const DEFAULT_TIME: Record<Meal, Record<'before' | 'after', string>> = {
@@ -152,10 +184,17 @@ export function whenProblems(w: WhenDraft, amountText: string): WhenProblem[] {
 }
 
 export type OftenProblem =
-  { kind: 'noDays' } | { kind: 'every' } | { kind: 'until' } | { kind: 'amount'; timeId: number };
+  | { kind: 'noDays' }
+  | { kind: 'every' }
+  | { kind: 'until' }
+  | { kind: 'amount'; timeId: number }
+  /** "Every X hours" needs exactly one time picked (the first call of the day). */
+  | { kind: 'hoursNeedsOne' };
 
 function checkOften(o: Often, start: string): OftenProblem[] {
   if (o.kind === 'weekdays' && o.days.length === 0) return [{ kind: 'noDays' }];
+  if (o.kind === 'hours' && !(HOUR_STEPS as readonly number[]).includes(o.every))
+    return [{ kind: 'every' }];
   if (o.kind === 'every' && (!(o.every >= 1) || !o.start || o.start < start))
     return [{ kind: 'every' }];
   return [];
@@ -169,7 +208,10 @@ export function oftenProblems(w: WhenDraft): OftenProblem[] {
       out.push(...checkOften(t.often ?? w.often, w.startDate));
       if (!(t.amountText ?? '').trim()) out.push({ kind: 'amount', timeId: t.id });
     }
-  } else out.push(...checkOften(w.often, w.startDate));
+  } else {
+    out.push(...checkOften(w.often, w.startDate));
+    if (w.often.kind === 'hours' && w.times.length !== 1) out.push({ kind: 'hoursNeedsOne' });
+  }
   if (w.until.kind === 'date' && (!w.until.date || w.until.date < w.startDate))
     out.push({ kind: 'until' });
   if (w.until.kind === 'days' && !(w.until.days >= 1)) out.push({ kind: 'until' });
@@ -204,6 +246,20 @@ export function setPerTime(w: WhenDraft, on: boolean, amountText: string, dose =
 /** The schedules to send, one per time, in the order of the day. */
 export function toSchedules(w: WhenDraft, amountText: string): ScheduleOut[] {
   const endDate = endDateOf(w);
+  if (w.often.kind === 'hours' && w.times.length === 1) {
+    // One daily schedule per call time; only the first keeps its meal and food rule.
+    const first = w.times[0]!;
+    return hourlyTimes(first.time, w.often.every)
+      .map((time, k) => ({
+        localTime: time,
+        amountText: amountText.trim(),
+        food: k === 0 ? first.food : ('any' as const),
+        meal: k === 0 ? first.meal : null,
+        startDate: w.startDate,
+        endDate,
+      }))
+      .sort((a, b) => dayOrder(a.localTime) - dayOrder(b.localTime));
+  }
   return [...w.times]
     .sort((a, b) => dayOrder(a.time) - dayOrder(b.time))
     .map((t) => {
@@ -253,7 +309,7 @@ export function knownTimes(
 
 /** Distinct call times in a day once this medicine is added (same time = one call). */
 export function callTimesWith(existing: KnownTime[], w: WhenDraft): string[] {
-  return [...new Set([...existing.map((k) => k.time), ...w.times.map((t) => t.time)])].sort(
+  return [...new Set([...existing.map((k) => k.time), ...callTimesOf(w)])].sort(
     (a, b) => dayOrder(a) - dayOrder(b),
   );
 }
