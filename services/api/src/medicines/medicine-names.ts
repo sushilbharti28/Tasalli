@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { AppConfig, CONFIG } from '../config';
+import { Db } from '../db/db.service';
 import { MedicineKind } from './look-alike';
 
 export const MEDICINE_NAME_SOURCE = Symbol('MEDICINE_NAME_SOURCE');
@@ -42,5 +44,35 @@ export class SeedMedicineNameSource implements MedicineNameSource {
       return pa - pb || a.name.localeCompare(b.name);
     });
     return matches.slice(0, limit);
+  }
+}
+
+/**
+ * v1.9 (founder 1 Dec 2026): names from the medicine_names table (imported with `pnpm --filter @tasalli/api
+ * import:medicine-names <csv>`), behind MEDICINE_NAMES_ENABLED. Off = no suggestions. While the table is empty
+ * (local development) the seed list above is used. Prefix match on the lowercased name; shorter names first.
+ */
+@Injectable()
+export class DbMedicineNameSource implements MedicineNameSource {
+  private readonly seed = new SeedMedicineNameSource();
+  constructor(
+    private readonly db: Db,
+    @Inject(CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  async search(q: string, kind: MedicineKind | undefined, limit: number): Promise<MedicineName[]> {
+    if (!this.config.medicineNamesEnabled) return [];
+    const needle = q.trim().toLowerCase();
+    if (!needle) return [];
+    const any = await this.db.one(this.db, 'select 1 from medicine_names limit 1');
+    if (!any) return this.seed.search(q, kind, limit);
+    const like = needle.replace(/[\\%_]/g, (c) => `\\${c}`) + '%';
+    const { rows } = await this.db.query<MedicineName>(
+      `select name, kind::text as kind from medicine_names
+        where lower(name) like $1 and ($2::medicine_kind is null or kind = $2::medicine_kind)
+        order by length(name), name limit $3`,
+      [like, kind ?? null, limit],
+    );
+    return rows;
   }
 }

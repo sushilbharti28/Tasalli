@@ -21,7 +21,7 @@ import { DosesController } from './doses/doses.controller';
 import { DosesService } from './doses/doses.service';
 import { CallLanguagesController } from './health/call-languages.controller';
 import { HealthController } from './health/health.controller';
-import { MEDICINE_NAME_SOURCE, SeedMedicineNameSource } from './medicines/medicine-names';
+import { DbMedicineNameSource, MEDICINE_NAME_SOURCE } from './medicines/medicine-names';
 import { MedicinesController } from './medicines/medicines.controller';
 import { MedicinesService } from './medicines/medicines.service';
 import { FakeScriptPreviewer, SCRIPT_PREVIEWER } from './medicines/script-previewer';
@@ -44,7 +44,7 @@ export class AppModule {
       { provide: OTP_SENDER, useClass: FakeOtpSender },
       { provide: BILLING_PROVIDER, useClass: FakeBillingProvider },
       { provide: SCRIPT_PREVIEWER, useClass: FakeScriptPreviewer },
-      { provide: MEDICINE_NAME_SOURCE, useClass: SeedMedicineNameSource },
+      { provide: MEDICINE_NAME_SOURCE, useClass: DbMedicineNameSource },
       { provide: APP_GUARD, useClass: AuthGuard },
       Db, AuditService, OtpStore, SessionService, UsersService, EventsService,
       PeopleService, MedicinesService, DoseGenerator, DosesService, ApiEventsWorker, AlertsWorker,

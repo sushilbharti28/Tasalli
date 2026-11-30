@@ -1,9 +1,12 @@
 import { DateTime } from 'luxon';
+import { isRepeatDue, type Repeat } from './repeat';
 
 export interface ScheduleForGeneration {
   id: string;
   localTime: string; // 'HH:MM' or 'HH:MM:SS' wall-clock time in the person's zone
   daysOfWeek: number[]; // ISO 1=Mon..7=Sun
+  /** v1.9: every N days/weeks/months from startDate; when set, daysOfWeek is all seven days. */
+  repeat?: Repeat | null;
   startDate: string; // 'YYYY-MM-DD'
   endDate: string | null;
 }
@@ -33,7 +36,7 @@ export function computeDueTimes(
     for (const s of schedules) {
       if (iso < s.startDate) continue;
       if (s.endDate && iso > s.endDate) continue;
-      if (!s.daysOfWeek.includes(day.weekday)) continue;
+      if (s.repeat ? !isRepeatDue(s.repeat, s.startDate, iso) : !s.daysOfWeek.includes(day.weekday)) continue;
       const [h, m] = s.localTime.split(':').map(Number);
       // Luxon moves a time that falls in a DST gap forward, and picks the earlier
       // instant for an ambiguous time; India has no DST.
