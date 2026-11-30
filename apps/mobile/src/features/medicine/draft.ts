@@ -242,6 +242,23 @@ export function amountFor(
   return `${formatDose(dose)} ${hi ? w.hi : w.en[dose > 1 ? 1 : 0]}`;
 }
 
+/**
+ * How a saved amount is shown in the app (founder 1 Dec 2026): "Dosage 1½", never the call word ("goli" is only for
+ * Hindi calls). Syrup keeps the unit the family picked ("5 ml", "2 chammach"). An amount that doesn't start with a
+ * number (typed by an older build) is shown exactly as saved. The number itself is never changed (safety rule 1).
+ */
+export function dosageLabel(
+  amountText: string,
+  words: { dosage: string; chammach: string; ml: string },
+): string {
+  const m = amountText.trim().match(/^(\d+(?:\.\d+)?½?|½)\s*(.*)$/);
+  if (!m) return amountText.trim();
+  const [, n, rest] = m;
+  const unit = (rest ?? '').trim().toLowerCase();
+  if (unit === 'ml' || unit === 'chammach') return `${n} ${words[unit]}`;
+  return `${words.dosage} ${n}`;
+}
+
 // Stopgap until the contract has fields for these (requested in the PR): spoken via extraInstruction.
 const MEASURED_PHRASE: Record<MeasuredWith, string> = {
   spoon: 'ghar ke chammach se',
