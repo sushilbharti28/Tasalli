@@ -193,6 +193,18 @@ const hi: Messages = {
     green: 'हरा', blue: 'नीला', purple: 'बैंगनी', black: 'काला', silver: 'चाँदी जैसा', gold: 'सुनहरा', clear: 'पारदर्शी',
   },
   today: {
+    calls: '{{total}} में से {{done}} कॉल पूरी',
+    missedCount: '{{count}} छूटी',
+    call: {
+      taken: 'ली गई',
+      takenAt: '{{time}} पर ली गई ({{via}})',
+      missed: 'छूट गई: कोशिशों के बाद भी जवाब नहीं',
+      calling: 'अभी कॉल हो रही है',
+      upcoming: 'आने वाली · हम {{time}} पर कॉल करेंगे',
+      off: 'रुकी हुई',
+      whatToDo: 'क्या करें',
+      markAll: 'सब ली गईं, मार्क करें',
+    },
     consent: {
       calling: 'हम अभी {{name}} को कॉल कर रहे हैं',
       callingSub: 'उनके हाँ कहने के बाद ही रिमाइंडर कॉल शुरू होंगी।',

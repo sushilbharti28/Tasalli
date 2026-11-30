@@ -4,13 +4,16 @@ import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '@/api/client';
 import type { Dose } from '@/api/types';
-import { DoseCard } from '@/components/DoseCard';
+import { CallCard } from '@/components/CallCard';
 import { ConsentCard } from '@/components/ConsentCard';
 import { MAX_PEOPLE, PersonTabs } from '@/components/PersonTabs';
 import { useAuth } from '@/auth/AuthContext';
 import { consentCard, noticeYes, type ConsentDays } from '@/features/consent/today';
 import { AppText, Button, Card, ErrorText, Field, LoadError, Loading, Screen } from '@/components/ui';
-import { doseDetail, todayCounts, weekSummary } from '@/features/doses/summary';
+import { callCounts, todayCalls } from '@/features/doses/calls';
+import { todayCounts } from '@/features/doses/summary';
+import { timeLabel } from '@/features/medicine/screens';
+import type { Meal } from '@/lib/meals';
 import { dosageLabel } from '@/features/medicine/draft';
 import { useAsync } from '@/hooks/useAsync';
 import { addDays, dateInZone, DEFAULT_TIME_ZONE, displayHhmm, hhmmInZone } from '@/lib/time';
@@ -69,9 +72,10 @@ export default function Today() {
     }, [reloadPeople, reload]),
   );
 
-  async function markTaken(dose: Dose) {
-    if (!dose.id) return;
-    await api.POST('/doses/{doseId}/mark-taken', { params: { path: { doseId: dose.id } } });
+  async function markAll(doses: Dose[]) {
+    for (const dose of doses) {
+      if (dose.id) await api.POST('/doses/{doseId}/mark-taken', { params: { path: { doseId: dose.id } } });
+    }
     await reload();
   }
 
@@ -99,7 +103,32 @@ export default function Today() {
     );
   }
 
-  const summary = data ? weekSummary(data.week) : null;
+  // One card per call time (medicines at the same time share a call).
+  const calls = data ? todayCalls(data.todays, tz) : [];
+  const counts = data ? callCounts(calls) : null;
+  const words = {
+    dosage: t('addMed.when.dosage'),
+    chammach: t('med.unit.chammach'),
+    ml: t('med.unit.ml'),
+  };
+  const scheduleAt = (medicineId: string | undefined, time: string) => {
+    const m = data?.meds.find((x) => x.id === medicineId);
+    return { m, s: m?.schedules.find((x) => (x.localTime ?? '').slice(0, 5) === time) };
+  };
+  const rowText = (d: Dose) => {
+    const time = d.dueAt ? hhmmInZone(new Date(d.dueAt), tz) : '';
+    const { m, s } = scheduleAt(d.medicineId, time);
+    return [m?.stripName ?? d.spokenName, s?.amountText ? dosageLabel(s.amountText, words) : '']
+      .filter(Boolean)
+      .join(' · ');
+  };
+  const labelFor = (time: string) => {
+    const d = calls.find((c) => c.time === time)?.doses[0];
+    const { s } = scheduleAt(d?.medicineId, time);
+    if (!s) return undefined;
+    const food = s.food === 'before' || s.food === 'after' ? s.food : 'any';
+    return timeLabel(t, { meal: (s.meal ?? null) as Meal | null, food });
+  };
   const todayHere = dateInZone(new Date(), tz);
   const card = selected ? consentCard(selected, todayHere, days[selected.id ?? '']) : null;
   const next = data?.todays
@@ -123,29 +152,34 @@ export default function Today() {
           }}
         />
       ) : null}
-      {summary && summary.total > 0 ? (
-        <Card testID="week-summary">
-          <AppText variant="label">{t('today.week', { done: summary.done, total: summary.total })}</AppText>
+      {selected && counts && counts.total > 0 ? (
+        <Card testID="today-summary">
+          <AppText variant="label">
+            {[
+              selected.nickname,
+              t('today.calls', { done: counts.done, total: counts.total }),
+              counts.missed ? t('today.missedCount', { count: counts.missed }) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </AppText>
         </Card>
       ) : null}
       {loading && !data ? <Loading /> : null}
       {error ? <LoadError onRetry={reload} /> : null}
       {data && data.todays.length === 0 ? <AppText variant="muted">{t('today.empty')}</AppText> : null}
       <View style={{ gap: space.md }}>
-        {data?.todays.map((d) => (
-          <DoseCard
-            key={d.id}
-            dose={d}
+        {calls.map((c) => (
+          <CallCard
+            key={c.time}
+            call={c}
             timeZone={tz}
-            detail={doseDetail(d, data.meds, tz, (a) =>
-              dosageLabel(a, {
-                dosage: t('addMed.when.dosage'),
-                chammach: t('med.unit.chammach'),
-                ml: t('med.unit.ml'),
-              }),
-            )}
-            onMarkTaken={() => void markTaken(d)}
-            onOpen={() => router.push({ pathname: '/dose/[id]', params: { id: d.id!, personId: personId! } })}
+            label={labelFor(c.time)}
+            rowText={rowText}
+            onOpenDose={(d) =>
+              router.push({ pathname: '/dose/[id]', params: { id: d.id!, personId: personId! } })
+            }
+            onMarkTaken={(ds) => void markAll(ds)}
           />
         ))}
       </View>
