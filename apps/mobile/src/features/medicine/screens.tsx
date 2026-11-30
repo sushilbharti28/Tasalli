@@ -24,6 +24,7 @@ import {
   RadioCard,
   Stepper,
   Title,
+  WithInfo,
 } from '@/components/dark';
 import { consentView } from '@/features/consent/state';
 import { canStep, stepTime, type Meal } from '@/lib/meals';
@@ -876,12 +877,18 @@ export function OftenStep({ draft: d, update, person }: MedStepProps) {
                   times: w.times.map((x) => displayHhmm(x.time)).join(', '),
                 })}
               />
-              <LinkButton
-                title={t('addMed.often.perTime')}
-                onPress={() => setWhen(setPerTime(w, true, amount, d.dose))}
-                testID="per-time-on"
-              />
-              <Hint text={t('addMed.often.perTimeHint')} />
+              <WithInfo
+                text={t('addMed.often.perTimeHint')}
+                infoLabel={t('common.moreInfo')}
+                closeLabel={t('common.gotIt')}
+                testID="per-time"
+              >
+                <LinkButton
+                  title={t('addMed.often.perTime')}
+                  onPress={() => setWhen(setPerTime(w, true, amount, d.dose))}
+                  testID="per-time-on"
+                />
+              </WithInfo>
             </>
           ) : null}
         </>
