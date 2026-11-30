@@ -5,14 +5,20 @@ import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '@/api/client';
 import type { Dose } from '@/api/types';
 import { DoseCard } from '@/components/DoseCard';
+import { ConsentCard } from '@/components/ConsentCard';
 import { MAX_PEOPLE, PersonTabs } from '@/components/PersonTabs';
-import { AppText, Button, Card, LoadError, Loading, Screen } from '@/components/ui';
+import { useAuth } from '@/auth/AuthContext';
+import { consentCard, noticeYes, type ConsentDays } from '@/features/consent/today';
+import { AppText, Button, Card, ErrorText, Field, LoadError, Loading, Screen } from '@/components/ui';
 import { doseDetail, todayCounts, weekSummary } from '@/features/doses/summary';
 import { dosageLabel } from '@/features/medicine/draft';
 import { useAsync } from '@/hooks/useAsync';
-import { addDays, dateInZone, DEFAULT_TIME_ZONE } from '@/lib/time';
+import { addDays, dateInZone, DEFAULT_TIME_ZONE, displayHhmm, hhmmInZone } from '@/lib/time';
 import { usePeople } from '@/people/PeopleContext';
 import { colors, space } from '@/theme';
+
+/** How often Today refreshes a person whose consent answer is pending. */
+const CONSENT_POLL_MS = 5000;
 
 export default function Today() {
   const { t } = useTranslation();
@@ -25,6 +31,20 @@ export default function Today() {
     reload: reloadPeople,
   } = usePeople();
   const addSomeone = () => router.push('/person/add');
+  const [days, setDays] = React.useState<Record<string, ConsentDays>>({});
+  const refreshDays = React.useCallback(async () => {
+    setDays(await noticeYes(people, (p) => dateInZone(new Date(), p.timeZone ?? DEFAULT_TIME_ZONE)));
+  }, [people]);
+  React.useEffect(() => {
+    void refreshDays();
+  }, [refreshDays]);
+  // While we wait for an answer to a consent call, check every few seconds so the card changes by itself.
+  const waitingOnAnswer = !!selected && !selected.isSelf && selected.consent === 'pending';
+  React.useEffect(() => {
+    if (!waitingOnAnswer) return;
+    const timer = setInterval(() => void reloadPeople(), CONSENT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [waitingOnAnswer, reloadPeople]);
   const tz = selected?.timeZone ?? DEFAULT_TIME_ZONE;
   const personId = selected?.id;
 
@@ -72,6 +92,7 @@ export default function Today() {
   if (everyone) {
     return (
       <Screen testID="today">
+        <NameCard />
         <PersonTabs onAdd={addSomeone} allowDeselect />
         <Everyone onAdd={addSomeone} />
       </Screen>
@@ -79,19 +100,28 @@ export default function Today() {
   }
 
   const summary = data ? weekSummary(data.week) : null;
+  const todayHere = dateInZone(new Date(), tz);
+  const card = selected ? consentCard(selected, todayHere, days[selected.id ?? '']) : null;
+  const next = data?.todays
+    .filter((d) => d.status === 'upcoming' && d.dueAt && new Date(d.dueAt).getTime() > Date.now())
+    .sort((a, b) => (a.dueAt! < b.dueAt! ? -1 : 1))[0];
+  const firstCall = next?.dueAt ? displayHhmm(hhmmInZone(new Date(next.dueAt), tz)) : undefined;
 
   return (
     <Screen testID="today">
+      <NameCard />
       <PersonTabs onAdd={addSomeone} allowDeselect />
-      {selected && selected.consent !== 'consented' ? (
-        <Card style={{ backgroundColor: colors.callingSoft }}>
-          <AppText>{t('today.consentPending', { name: selected.nickname })}</AppText>
-          <Button
-            kind="secondary"
-            title={t('consent.title', { name: selected.nickname })}
-            onPress={() => router.push({ pathname: '/person/[id]/consent', params: { id: selected.id! } })}
-          />
-        </Card>
+      {selected && card ? (
+        <ConsentCard
+          person={selected}
+          card={card}
+          today={todayHere}
+          firstCall={firstCall}
+          onChanged={async () => {
+            await reloadPeople();
+            await refreshDays();
+          }}
+        />
       ) : null}
       {summary && summary.total > 0 ? (
         <Card testID="week-summary">
@@ -183,5 +213,41 @@ function Everyone({ onAdd }: { onAdd: () => void }) {
         <Button kind="secondary" title={t('people.addSomeone')} onPress={onAdd} testID="add-someone" />
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Accounts made before setup asked your name (founder 1 Dec 2026): ask once, because the consent call says who asked
+ * for it ("Rahul aapko…"). Hidden once the account has a name.
+ */
+function NameCard() {
+  const { t } = useTranslation();
+  const { user, setUser } = useAuth();
+  const [name, setName] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState(false);
+  if (!user || user.name?.trim()) return null;
+  async function save() {
+    const clean = name.trim().replace(/\s+/g, ' ');
+    if (!clean) return;
+    setBusy(true);
+    setError(false);
+    try {
+      const updated = await unwrap(api.PATCH('/me', { body: { name: clean } }));
+      if (updated) setUser(updated);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card testID="name-card">
+      <AppText variant="title">{t('setup.you.q')}</AppText>
+      <AppText variant="muted">{t('today.nameCard.why')}</AppText>
+      <Field label={t('setup.you.label')} value={name} onChangeText={setName} maxLength={80} testID="name-card-input" />
+      {error ? <ErrorText>{t('common.error')}</ErrorText> : null}
+      <Button title={t('common.save')} onPress={() => void save()} loading={busy} disabled={!name.trim()} testID="name-card-save" />
+    </Card>
   );
 }

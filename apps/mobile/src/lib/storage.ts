@@ -36,6 +36,8 @@ export const KEYS = {
   setupDraft: 'tasalli.setupDraft',
   /** Meal times picked during setup, per person id, offered when adding a medicine. */
   mealTimes: 'tasalli.mealTimes',
+  /** Per person: the day they said yes (seen on this phone) and the day we last asked again after a no. */
+  consentDays: 'tasalli.consentDays',
 } as const;
 
 export async function getJson<T>(key: string, fallback: T): Promise<T> {
