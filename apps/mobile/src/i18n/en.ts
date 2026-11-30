@@ -189,6 +189,18 @@ const en = {
     green: 'Green', blue: 'Blue', purple: 'Purple', black: 'Black', silver: 'Silver', gold: 'Gold', clear: 'Clear',
   },
   today: {
+    calls: '{{done}} of {{total}} calls done',
+    missedCount: '{{count}} missed',
+    call: {
+      taken: 'Taken',
+      takenAt: 'Taken at {{time}} ({{via}})',
+      missed: 'Missed: no answer after our tries',
+      calling: 'Calling now',
+      upcoming: 'Upcoming · we call at {{time}}',
+      off: 'Paused',
+      whatToDo: 'What to do',
+      markAll: 'Mark all as taken',
+    },
     consent: {
       calling: "We're calling {{name}} now",
       callingSub: 'Reminder calls start only after they say yes.',
