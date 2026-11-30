@@ -1,13 +1,13 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '@/api/client';
 import type { Dose } from '@/api/types';
 import { DoseCard } from '@/components/DoseCard';
-import { PersonTabs } from '@/components/PersonTabs';
+import { MAX_PEOPLE, PersonTabs } from '@/components/PersonTabs';
 import { AppText, Button, Card, LoadError, Loading, Screen } from '@/components/ui';
-import { doseDetail, weekSummary } from '@/features/doses/summary';
+import { doseDetail, todayCounts, weekSummary } from '@/features/doses/summary';
 import { dosageLabel } from '@/features/medicine/draft';
 import { useAsync } from '@/hooks/useAsync';
 import { addDays, dateInZone, DEFAULT_TIME_ZONE } from '@/lib/time';
@@ -16,7 +16,15 @@ import { colors, space } from '@/theme';
 
 export default function Today() {
   const { t } = useTranslation();
-  const { people, selected, loading: peopleLoading, error: peopleError, reload: reloadPeople } = usePeople();
+  const {
+    people,
+    selected,
+    everyone,
+    loading: peopleLoading,
+    error: peopleError,
+    reload: reloadPeople,
+  } = usePeople();
+  const addSomeone = () => router.push('/person/add');
   const tz = selected?.timeZone ?? DEFAULT_TIME_ZONE;
   const personId = selected?.id;
 
@@ -55,8 +63,17 @@ export default function Today() {
       <Screen testID="today">
         <Card>
           <AppText variant="title">{t('today.noPeople')}</AppText>
-          <Button title={t('person.addPerson')} onPress={() => router.push('/person/new')} testID="add-person" />
+          <Button title={t('person.addPerson')} onPress={addSomeone} testID="add-person" />
         </Card>
+      </Screen>
+    );
+  }
+
+  if (everyone) {
+    return (
+      <Screen testID="today">
+        <PersonTabs onAdd={addSomeone} allowDeselect />
+        <Everyone onAdd={addSomeone} />
       </Screen>
     );
   }
@@ -65,7 +82,7 @@ export default function Today() {
 
   return (
     <Screen testID="today">
-      <PersonTabs />
+      <PersonTabs onAdd={addSomeone} allowDeselect />
       {selected && selected.consent !== 'consented' ? (
         <Card style={{ backgroundColor: colors.callingSoft }}>
           <AppText>{t('today.consentPending', { name: selected.nickname })}</AppText>
@@ -110,9 +127,61 @@ export default function Today() {
             onPress={() => router.push({ pathname: '/person/[id]', params: { id: selected.id! } })}
             testID="open-person"
           />
-          {people.length < 4 ? <Button kind="link" title={t('person.addPerson')} onPress={() => router.push('/person/new')} /> : null}
+
         </View>
       ) : null}
     </Screen>
+  );
+}
+
+/** Nobody selected: one card per person with today's progress, missed first, then "+ Add someone". */
+function Everyone({ onAdd }: { onAdd: () => void }) {
+  const { t } = useTranslation();
+  const { people, select } = usePeople();
+  const { data, error, reload } = useAsync(
+    async () =>
+      Promise.all(
+        people.map(async (p) => {
+          const tz = p.timeZone ?? DEFAULT_TIME_ZONE;
+          const today = dateInZone(new Date(), tz);
+          const doses = await unwrap(
+            api.GET('/people/{personId}/doses', {
+              params: { path: { personId: p.id! }, query: { from: today, to: today } },
+            }),
+          );
+          return { person: p, ...todayCounts(doses) };
+        }),
+      ),
+    [people],
+  );
+  if (error) return <LoadError onRetry={reload} />;
+  if (!data) return <Loading />;
+  const rows = [...data].sort((a, b) => b.missed - a.missed);
+  return (
+    <View style={{ gap: space.md }} testID="everyone">
+      {rows.map(({ person: p, done, total, missed }) => (
+        <Pressable
+          key={p.id}
+          onPress={() => p.id && select(p.id)}
+          accessibilityRole="button"
+          testID={`everyone-${p.nickname}`}
+        >
+          <Card style={missed ? { borderColor: colors.missed, borderWidth: 2 } : undefined}>
+            <AppText variant="title">{p.nickname}</AppText>
+            <AppText variant="muted">
+              {missed
+                ? t('people.missed', { count: missed })
+                : total
+                  ? t('people.done', { done, total })
+                  : t('people.noneToday')}
+            </AppText>
+          </Card>
+        </Pressable>
+      ))}
+      <AppText variant="muted">{t('people.count', { n: people.length, max: MAX_PEOPLE })}</AppText>
+      {people.length < MAX_PEOPLE ? (
+        <Button kind="secondary" title={t('people.addSomeone')} onPress={onAdd} testID="add-someone" />
+      ) : null}
+    </View>
   );
 }

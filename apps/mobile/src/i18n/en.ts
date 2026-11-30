@@ -314,6 +314,7 @@ const en = {
       me: 'Me',
       meSub: 'The calls come to my phone',
       hint: 'You can add more people later. We always take their consent before any reminder call.',
+      hintAdd: 'We always take their consent before any reminder call.',
     },
     name: {
       sayLoved: 'We greet them by name on every call.',
@@ -384,6 +385,15 @@ const en = {
       submit: 'Call {{label}} for consent',
     },
     saveSelf: 'Save and add medicines',
+  },
+  people: {
+    add: '+ Add',
+    addSomeone: '+ Add someone',
+    count: '{{n}} of {{max}} people added',
+    done: '{{done}} of {{total}} done today',
+    missed: '{{count}} missed today',
+    noneToday: 'No calls today',
+    limit: 'You can add up to {{max}} people. {{n}} added so far.',
   },
   day: {
     step: 'Setup · last step',
