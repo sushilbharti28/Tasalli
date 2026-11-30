@@ -2,6 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { dosageLabel } from '@/features/medicine/draft';
 import { api, unwrap } from '@/api/client';
 import { AppText, Button, Card, LoadError, Loading, Screen } from '@/components/ui';
 import { consentView } from '@/features/consent/state';
@@ -53,7 +54,12 @@ export default function PersonDetail() {
             </AppText>
             {m.schedules.map((s, i) => (
               <AppText key={i}>
-                {displayHhmm(s.localTime)} · {s.amountText} · {t(`med.foods.${s.food}`)}
+                {displayHhmm(s.localTime)} · {dosageLabel(s.amountText ?? '', {
+                  dosage: t('addMed.when.dosage'),
+                  chammach: t('med.unit.chammach'),
+                  ml: t('med.unit.ml'),
+                })}{' '}
+                · {t(`med.foods.${s.food}`)}
               </AppText>
             ))}
           </Card>

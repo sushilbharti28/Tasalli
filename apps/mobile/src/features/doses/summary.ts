@@ -57,12 +57,17 @@ export function canMarkTaken(d: Dose, nowMs = Date.now()): boolean {
   return true;
 }
 
-/** The amount and food text the family entered for this dose's schedule (shown verbatim). */
-export function doseDetail(dose: Dose, medicines: Medicine[], timeZone: string): string | undefined {
+/** The dosage and medicine name for this dose's schedule. `amount` formats the saved amount for the screen (dosageLabel). */
+export function doseDetail(
+  dose: Dose,
+  medicines: Medicine[],
+  timeZone: string,
+  amount: (amountText: string) => string = (x) => x,
+): string | undefined {
   const m = medicines.find((x) => x.id === dose.medicineId);
   if (!m || !dose.dueAt) return undefined;
   const hhmm = hhmmInZone(new Date(dose.dueAt), timeZone);
   const s = m.schedules.find((x) => x.localTime === hhmm) ?? m.schedules[0];
-  return [s?.amountText, m.stripName].filter(Boolean).join(' · ');
+  return [s?.amountText ? amount(s.amountText) : undefined, m.stripName].filter(Boolean).join(' · ');
 }
 

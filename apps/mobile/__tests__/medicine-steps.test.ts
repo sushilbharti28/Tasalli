@@ -2,6 +2,7 @@ import {
   amountFor,
   emptyDraft,
   nextStep,
+  dosageLabel,
   doseSteps,
   formatDose,
   progress,
@@ -153,5 +154,18 @@ describe('dosage with − / +, the word comes from the kind (founder 29 Nov 2026
     expect(d).toMatchObject({ kind: 'other', form: 'drops' });
     expect(Object.keys(validateStep('looks', d))).toEqual(['description']);
     expect(Object.keys(validateStep('when', d))).toContain('amountText'); // dosage still 0
+  });
+});
+
+describe('dosage on screens (founder 1 Dec 2026)', () => {
+  const words = { dosage: 'Dosage', chammach: 'chammach', ml: 'ml' };
+  it('shows "Dosage n", never the call word; syrup keeps its unit; old free text stays as saved', () => {
+    expect(dosageLabel('1½ goli', words)).toBe('Dosage 1½');
+    expect(dosageLabel('2 tablets', words)).toBe('Dosage 2');
+    expect(dosageLabel('½ goli', words)).toBe('Dosage ½');
+    expect(dosageLabel('2 boond', words)).toBe('Dosage 2');
+    expect(dosageLabel('7.5 ml', words)).toBe('7.5 ml');
+    expect(dosageLabel('1½ chammach', words)).toBe('1½ chammach');
+    expect(dosageLabel('aadhi goli', words)).toBe('aadhi goli');
   });
 });

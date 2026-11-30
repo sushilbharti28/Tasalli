@@ -8,6 +8,7 @@ import { DoseCard } from '@/components/DoseCard';
 import { PersonTabs } from '@/components/PersonTabs';
 import { AppText, Button, Card, LoadError, Loading, Screen } from '@/components/ui';
 import { doseDetail, weekSummary } from '@/features/doses/summary';
+import { dosageLabel } from '@/features/medicine/draft';
 import { useAsync } from '@/hooks/useAsync';
 import { addDays, dateInZone, DEFAULT_TIME_ZONE } from '@/lib/time';
 import { usePeople } from '@/people/PeopleContext';
@@ -89,7 +90,13 @@ export default function Today() {
             key={d.id}
             dose={d}
             timeZone={tz}
-            detail={doseDetail(d, data.meds, tz)}
+            detail={doseDetail(d, data.meds, tz, (a) =>
+              dosageLabel(a, {
+                dosage: t('addMed.when.dosage'),
+                chammach: t('med.unit.chammach'),
+                ml: t('med.unit.ml'),
+              }),
+            )}
             onMarkTaken={() => void markTaken(d)}
             onOpen={() => router.push({ pathname: '/dose/[id]', params: { id: d.id!, personId: personId! } })}
           />
