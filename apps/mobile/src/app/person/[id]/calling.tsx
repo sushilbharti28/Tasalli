@@ -54,7 +54,10 @@ export default function Calling() {
   }[view];
 
   const addMedicines = () =>
-    router.replace({ pathname: '/person/[id]/medicine/new', params: { id: id ?? '' } });
+    router.replace({
+      pathname: '/person/[id]/medicine/new',
+      params: { id: id ?? '', setup: '1' },
+    });
   const later = () => router.replace('/');
 
   return (

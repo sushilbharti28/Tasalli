@@ -165,7 +165,7 @@ describe('setup screen', () => {
     expect(screen.queryByText('When do you take medicines?')).toBeNull();
     expect(takeAfterSetup()).toEqual({
       pathname: '/person/[id]/medicine/new',
-      params: { id: people[0]!.id },
+      params: { id: people[0]!.id, setup: '1' },
     });
     expect(mockReload).toHaveBeenCalled();
   });

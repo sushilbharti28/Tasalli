@@ -12,7 +12,7 @@ const settle = async (ms = 0) => {
   for (let i = 0; i < 5; i++) await act(async () => {});
 };
 
-async function openAddMedicine() {
+async function openAddMedicine(query = '') {
   mockControl.reset();
   const session = await unwrap(
     api.POST('/auth/otp/verify', { body: { phone: '+919876543210', code: '123456' } }),
@@ -20,7 +20,7 @@ async function openAddMedicine() {
   await setItem(KEYS.token, session.token!);
   await setItem(KEYS.storySeen, '1');
   const papa = mockControl.db.people[0]!;
-  await renderRouter('./src/app', { initialUrl: `/person/${papa.id}/medicine/new` });
+  await renderRouter('./src/app', { initialUrl: `/person/${papa.id}/medicine/new${query}` });
   await settle();
   return papa;
 }
@@ -157,5 +157,84 @@ describe('add a medicine (flow v2)', () => {
     await press('kept-loose');
     await press('med-next');
     expect(screen.getByTestId('known-06:00')).toBeTruthy(); // the vitamin's 6:00 AM, one tap to reuse
+  });
+
+  it(`during setup, "Save, that's all for now" opens Papa's day, then his call on the speaker, then All set`, async () => {
+    const Speech = jest.requireMock('expo-speech') as { speak: jest.Mock };
+    Speech.speak.mockClear();
+    const papa = await openAddMedicine('?setup=1');
+    await fireEvent.changeText(screen.getByTestId('med-name'), 'Shelcal 500');
+    await settle(300);
+    await press('name-add-as');
+    await settle();
+    await fireEvent.changeText(screen.getByTestId('spoken-name'), 'calcium');
+    await press('med-next');
+    await press('kind-tablet');
+    await press('colour-white');
+    await press('shape-oval');
+    await press('size-large');
+    await press('med-next');
+    await press('kept-loose');
+    await press('med-next');
+    await press('known-08:00'); // same call as the demo Papa's 8:00 AM medicine
+    await press('dose-up');
+    await press('dose-up');
+    await press('med-next');
+    await press('med-next');
+    await press('save-done');
+    await settle();
+
+    // a. Papa's day: one card per call time; medicines at the same time share it; dosage, not "goli".
+    expect(screen).toHavePathname(`/person/${papa.id}/day`);
+    expect(screen.getByText("Papa's day")).toBeTruthy();
+    expect(screen.getByTestId('day-call-08:00')).toBeTruthy();
+    expect(screen.getByText('Shelcal 500 · Dosage 1')).toBeTruthy();
+    expect(screen.queryByText(/goli/)).toBeNull();
+
+    // b. Hear his first call: the real call text, played with the phone's voice until the server has audio.
+    await press('day-hear');
+    await settle();
+    expect(screen).toHavePathname(`/person/${papa.id}/hear`);
+    expect(screen.getByTestId('hear-text').props.children).toContain('Namaste Ramesh ji');
+    expect(screen.getByTestId('hear-sample')).toBeTruthy();
+    await press('hear-play');
+    expect(Speech.speak).toHaveBeenCalledWith(
+      expect.stringContaining('Namaste Ramesh ji'),
+      expect.objectContaining({ language: 'hi-IN' }),
+    );
+
+    // c. All set, with Papa's consent status, then Today.
+    await press('hear-finish');
+    await settle();
+    expect(screen).toHavePathname(`/person/${papa.id}/all-set`);
+    expect(screen.getByText('All set. You can relax now.')).toBeTruthy();
+    expect(screen.getByTestId('all-set-status')).toBeTruthy();
+    await press('all-set-today');
+    await settle();
+    expect(screen).toHavePathname('/');
+  });
+
+  it('outside setup, "Save, that\'s all for now" goes back to the person page as before', async () => {
+    const papa = await openAddMedicine();
+    await fireEvent.changeText(screen.getByTestId('med-name'), 'Shelcal 500');
+    await settle(300);
+    await press('name-add-as');
+    await settle();
+    await fireEvent.changeText(screen.getByTestId('spoken-name'), 'calcium');
+    await press('med-next');
+    await press('kind-capsule');
+    await press('colour-white');
+    await press('colour2-white');
+    await press('size-small');
+    await press('med-next');
+    await press('kept-loose');
+    await press('med-next');
+    await press('known-08:00');
+    await press('dose-up');
+    await press('med-next');
+    await press('med-next');
+    await press('save-done');
+    await settle();
+    expect(screen).toHavePathname(`/person/${papa.id}`);
   });
 });
