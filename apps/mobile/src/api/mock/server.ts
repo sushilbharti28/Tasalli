@@ -40,7 +40,14 @@ export const MOCK_CALL_LANGUAGES: CallLanguageInfo[] = [
   { code: 'te', nativeName: 'తెలుగు', englishName: 'Telugu', status: 'coming_soon' },
 ];
 
-type MockPerson = Person & { id: string; phone: string; consentRequestedAt: number; createdAt: string };
+type MockPerson = Person & {
+  id: string;
+  phone: string;
+  consentRequestedAt: number;
+  createdAt: string;
+  /** Day of the last "ask again" after a no (once a day, contracts v1.9). */
+  askedAgainOn?: string;
+};
 type MockMedicine = Medicine & { id: string; personId: string; createdAt: string };
 type DoseOverride = Pick<Dose, 'status' | 'confirmedAt' | 'confirmedVia'>;
 
@@ -162,12 +169,15 @@ function refreshConsent(p: MockPerson) {
   if (now() - p.consentRequestedAt < CONSENT_DELAY_MS) return;
   if (p.phone.endsWith('0000')) p.consent = 'declined';
   else if (p.phone.endsWith('9999')) p.consent = 'opted_out';
-  else p.consent = 'consented';
+  else {
+    p.consent = 'consented';
+    p.consentedAt = new Date(now()).toISOString();
+  }
 }
 
 function publicPerson(p: MockPerson): Person {
   refreshConsent(p);
-  const { phone: _phone, consentRequestedAt: _c, createdAt: _d, ...rest } = p;
+  const { phone: _phone, consentRequestedAt: _c, createdAt: _d, askedAgainOn: _a, ...rest } = p;
   return rest;
 }
 
@@ -286,7 +296,12 @@ route('POST', '/auth/otp/verify', ({ body }) => {
 });
 route('GET', '/me', () => json(200, db.user));
 route('PATCH', '/me', ({ body }) => {
-  db.user = { ...db.user!, ...body };
+  const { acceptTerms, ...rest } = (body ?? {}) as { acceptTerms?: string };
+  db.user = {
+    ...db.user!,
+    ...rest,
+    ...(acceptTerms ? { termsVersion: acceptTerms, termsAcceptedAt: new Date(now()).toISOString() } : {}),
+  };
   return json(200, db.user);
 });
 route('GET', '/call-languages', () => json(200, MOCK_CALL_LANGUAGES));
@@ -337,6 +352,12 @@ route('POST', '/people/:id/consent-call', ({ params }) => {
   if (!p) return empty(404);
   refreshConsent(p);
   if (p.consent === 'consented' || p.consent === 'opted_out') return json(409, { message: p.consent });
+  if (p.consent === 'declined') {
+    // Contracts v1.9: after a no, ask again at most once a day.
+    const day = new Date(now()).toISOString().slice(0, 10);
+    if (p.askedAgainOn === day) return json(429, { code: 'asked_today', message: 'Already asked again today' });
+    p.askedAgainOn = day;
+  }
   p.consent = 'pending';
   p.consentRequestedAt = now();
   return empty(202);

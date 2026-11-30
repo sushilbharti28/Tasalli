@@ -8,7 +8,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
-import { api, isMockApi } from '@/api/client';
+import { api, isMockApi, setAuthToken } from '@/api/client';
+import { TERMS_VERSION } from '@/lib/terms';
 import { useAuth } from '@/auth/AuthContext';
 import {
   darkStyles as d,
@@ -82,7 +83,13 @@ export default function SignIn() {
         setCode('');
         return setError(t('signIn.wrongCode'));
       }
-      await signIn(data.token, data.user);
+      // Contracts v1.9: record the acceptance shown on the number step (18 or older + Terms). Never blocks sign-in.
+      setAuthToken(data.token);
+      const accepted = await api
+        .PATCH('/me', { body: { acceptTerms: TERMS_VERSION } })
+        .then((r) => r.data)
+        .catch(() => undefined);
+      await signIn(data.token, accepted ?? data.user);
     } catch {
       setError(t('common.error'));
     } finally {

@@ -51,6 +51,12 @@ export function ConsentCard({
       const { response } = await api.POST('/people/{personId}/consent-call', {
         params: { path: { personId: id } },
       });
+      if (response.status === 429) {
+        // Already asked again today (the server enforces once a day): show "You can ask again tomorrow".
+        await markAskedAgain(id, today);
+        await onChanged();
+        return;
+      }
       if (!response.ok && response.status !== 409) return setError(true);
       noteConsentCall(id);
       if (askAgain) await markAskedAgain(id, today);

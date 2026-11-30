@@ -9,6 +9,7 @@
  */
 import type { Person } from '@/api/types';
 import { getJson, KEYS } from '@/lib/storage';
+import { dateInZone, DEFAULT_TIME_ZONE } from '@/lib/time';
 import { consentView, patchConsentDays, type ConsentDays } from './state';
 
 export type { ConsentDays };
@@ -33,7 +34,11 @@ export function consentCard(
   if (v === 'waiting') return { kind: 'waiting' };
   if (v === 'declined') return { kind: 'declined', canAskAgain: days.asked !== today };
   if (v === 'opted_out') return { kind: 'optedOut' };
-  return days.yes === today ? { kind: 'yesToday' } : null;
+  // Contracts v1.9: the server says when they said yes; this phone's memory covers older servers.
+  const yesDay = p.consentedAt
+    ? dateInZone(new Date(p.consentedAt), p.timeZone ?? DEFAULT_TIME_ZONE)
+    : days.yes;
+  return yesDay === today ? { kind: 'yesToday' } : null;
 }
 
 type Map = Record<string, ConsentDays>;
