@@ -105,7 +105,8 @@ const SLOT_KEY: Record<Meal, Record<'before' | 'after', string>> = {
 /** "After breakfast" / "Bedtime" / "Another time · before food". */
 export function timeLabel(t: TFunction, x: { meal: Meal | null; food: TimeFood }): string {
   if (x.meal) return t(`setup.slot.${SLOT_KEY[x.meal][x.food === 'after' ? 'after' : 'before']}`);
-  return `${t('addMed.when.anotherLabel')} · ${t(`setup.food.${x.food}`)}`;
+  // A time without a meal (founder 1 Dec 2026): just the food rule ("After food"), or nothing when food doesn't matter.
+  return x.food === 'any' ? '' : t(`setup.food.${x.food}`);
 }
 
 /** "Mon, 1 Dec" in the app language; falls back to the ISO date. */
@@ -448,7 +449,7 @@ function TimeStepper({
 }) {
   const { t } = useTranslation();
   const w = windowOf(time);
-  const what = timeLabel(t, time);
+  const what = timeLabel(t, time) || t('addMed.when.anotherLabel');
   return (
     <Stepper
       label={what}
@@ -897,7 +898,7 @@ export function OftenStep({ draft: d, update, person }: MedStepProps) {
           {w.times.map((x) => (
             <View key={x.id} style={s.otherCard}>
               <Text style={s.mealName}>
-                {displayHhmm(x.time)} · {timeLabel(t, x)}
+                {[displayHhmm(x.time), timeLabel(t, x)].filter(Boolean).join(' · ')}
               </Text>
               <OftenEditor
                 often={x.often ?? w.often}
@@ -1075,7 +1076,7 @@ export function CheckStep({
   const whenText = w.times
     .map(
       (x) =>
-        `${timeLabel(t, x)}, ${displayHhmm(x.time)} · ${doseLabel(t, d, w.perTime ? (x.dose ?? 0) : d.dose)}`,
+        `${[timeLabel(t, x), displayHhmm(x.time)].filter(Boolean).join(', ')} · ${doseLabel(t, d, w.perTime ? (x.dose ?? 0) : d.dose)}`,
     )
     .join('\n');
   const until =

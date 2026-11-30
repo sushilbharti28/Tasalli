@@ -127,7 +127,7 @@ export default function Today() {
     const { s } = scheduleAt(d?.medicineId, time);
     if (!s) return undefined;
     const food = s.food === 'before' || s.food === 'after' ? s.food : 'any';
-    return timeLabel(t, { meal: (s.meal ?? null) as Meal | null, food });
+    return timeLabel(t, { meal: (s.meal ?? null) as Meal | null, food }) || undefined;
   };
   const todayHere = dateInZone(new Date(), tz);
   const card = selected ? consentCard(selected, todayHere, days[selected.id ?? '']) : null;
