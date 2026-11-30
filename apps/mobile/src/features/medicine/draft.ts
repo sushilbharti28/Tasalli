@@ -23,7 +23,7 @@ export const HIDDEN_KINDS = ['drops', 'inhaler', 'injection', 'cream'] as const;
 
 /**
  * Fixed choices instead of a free "something else" (founder 29 Nov 2026), each with its own dose word on the call.
- * PENDING CONTRACT: sent as kind `other` (the API enum has no drops / inhaler / sachet / injection yet).
+ * Drafted as kind `other` + form; sent as the kind itself (contracts v1.9).
  */
 export type OtherForm = 'drops' | 'inhaler' | 'sachet' | 'injection';
 export const OTHER_FORMS: OtherForm[] = ['drops', 'inhaler', 'sachet', 'injection'];
@@ -294,11 +294,12 @@ export function toMedicineCreate(d: MedicineDraft): MedicineCreate {
   if (kind === 'syrup' && d.shakeFirst) extras.push('Pehle bottle hilaiye.');
   if (d.extraInstruction.trim()) extras.push(d.extraInstruction.trim());
 
-  // PENDING CONTRACT: schedules may carry `repeat` (every N days/weeks/months); only offered in demo mode for now.
+  // Contracts v1.9: schedules may carry `repeat` (every N days/weeks/months).
   const schedules = toSchedules(d.when, amountTextOf(d)) as ScheduleInput[];
 
   return {
-    kind,
+    // Contracts v1.9: drops / inhaler / sachet / injection are kinds of their own.
+    kind: kind === 'other' && d.form ? d.form : kind,
     stripName: d.stripName.trim(),
     ...(d.strengthText.trim() ? { strengthText: d.strengthText.trim() } : {}),
     spokenName: d.spokenName.trim(),

@@ -11,7 +11,7 @@ import * as Speech from 'expo-speech';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { api, isMockApi } from '@/api/client';
+import { api } from '@/api/client';
 import type { CallLanguage, LookAlikeConflict, Medicine, Person } from '@/api/types';
 import {
   Chip,
@@ -614,7 +614,10 @@ export function DoseStepper({
   const ml = d.kind === 'syrup' && d.syrupUnit === 'ml';
   const set = (n: number) => {
     const v = Math.min(max, Math.max(0, Math.round(n / step) * step));
-    onChange(v, v > 0 ? amountFor(d.kind, v, language, { syrupUnit: d.syrupUnit, form: d.form }) : '');
+    onChange(
+      v,
+      v > 0 ? amountFor(d.kind, v, language, { syrupUnit: d.syrupUnit, form: d.form }) : '',
+    );
   };
   return (
     <Stepper
@@ -776,111 +779,109 @@ function OftenEditor({
         </ChipRow>
         {days.length === 0 ? <Hint text={t('addMed.often.noDays')} warn /> : null}
       </RadioCard>
-      {offerHours || isMockApi ? (
-        <RadioCard
-          title={t(isMockApi ? (offerHours ? 'addMed.often.everyAll' : 'addMed.often.every') : 'addMed.often.everyHours')}
-          sub={t(offerHours ? 'addMed.often.everyAllSub' : 'addMed.often.everySub')}
-          picked={often.kind === 'every' || often.kind === 'hours'}
-          onPress={() =>
-            onChange(often.kind === 'every' || often.kind === 'hours' ? often : offerHours ? hours : every)
-          }
-          testID={`${prefix}-every`}
-        >
-          <ChipRow>
-            {offerHours ? (
-              <Chip
-                label={t('addMed.often.unitsMany.hour')}
-                picked={often.kind === 'hours'}
-                role="radio"
-                onPress={() => onChange(hours)}
-                testID={`${prefix}-unit-hour`}
-              />
-            ) : null}
-            {isMockApi
-              ? (['day', 'week', 'month'] as RepeatUnit[]).map((u) => (
-                  <Chip
-                    key={u}
-                    label={unitWord(u)}
-                    picked={often.kind === 'every' && every.unit === u}
-                    role="radio"
-                    onPress={() => onChange({ ...every, unit: u })}
-                    testID={`${prefix}-unit-${u}`}
-                  />
-                ))
-              : null}
-          </ChipRow>
-          {often.kind === 'hours' ? (
-            <>
-              <Stepper
-                label={t('addMed.often.everyLabel')}
-                value={t('addMed.often.hoursN', { n: hours.every })}
-                onLess={() => onChange({ kind: 'hours', every: stepHours(hours.every, -1) })}
-                onMore={() => onChange({ kind: 'hours', every: stepHours(hours.every, 1) })}
-                canLess={hours.every > HOUR_STEPS[0]}
-                canMore={hours.every < HOUR_STEPS[HOUR_STEPS.length - 1]!}
-                lessLabel={t('addMed.often.fewerHours')}
-                moreLabel={t('addMed.often.moreHours')}
-                testID={`${prefix}-hours-n`}
-              />
-              {hoursFrom ? (
-                <>
+      {/* Contracts v1.9: every few hours (from one time), days, weeks or months, on the real server too. */}
+      <RadioCard
+        title={t(offerHours ? 'addMed.often.everyAll' : 'addMed.often.every')}
+        sub={t(offerHours ? 'addMed.often.everyAllSub' : 'addMed.often.everySub')}
+        picked={often.kind === 'every' || often.kind === 'hours'}
+        onPress={() =>
+          onChange(
+            often.kind === 'every' || often.kind === 'hours' ? often : offerHours ? hours : every,
+          )
+        }
+        testID={`${prefix}-every`}
+      >
+        <ChipRow>
+          {offerHours ? (
+            <Chip
+              label={t('addMed.often.unitsMany.hour')}
+              picked={often.kind === 'hours'}
+              role="radio"
+              onPress={() => onChange(hours)}
+              testID={`${prefix}-unit-hour`}
+            />
+          ) : null}
+          {(['day', 'week', 'month'] as RepeatUnit[]).map((u) => (
+            <Chip
+              key={u}
+              label={unitWord(u)}
+              picked={often.kind === 'every' && every.unit === u}
+              role="radio"
+              onPress={() => onChange({ ...every, unit: u })}
+              testID={`${prefix}-unit-${u}`}
+            />
+          ))}
+        </ChipRow>
+        {often.kind === 'hours' ? (
+          <>
+            <Stepper
+              label={t('addMed.often.everyLabel')}
+              value={t('addMed.often.hoursN', { n: hours.every })}
+              onLess={() => onChange({ kind: 'hours', every: stepHours(hours.every, -1) })}
+              onMore={() => onChange({ kind: 'hours', every: stepHours(hours.every, 1) })}
+              canLess={hours.every > HOUR_STEPS[0]}
+              canMore={hours.every < HOUR_STEPS[HOUR_STEPS.length - 1]!}
+              lessLabel={t('addMed.often.fewerHours')}
+              moreLabel={t('addMed.often.moreHours')}
+              testID={`${prefix}-hours-n`}
+            />
+            {hoursFrom ? (
+              <>
+                <Hint
+                  text={t('addMed.often.callsAt', {
+                    times: hourlyTimes(hoursFrom, hours.every).map(displayHhmm).join(' · '),
+                  })}
+                />
+                {hourlyTimes(hoursFrom, hours.every).some(isNight) ? (
                   <Hint
-                    text={t('addMed.often.callsAt', {
-                      times: hourlyTimes(hoursFrom, hours.every).map(displayHhmm).join(' · '),
+                    warn
+                    text={t('addMed.often.night', {
+                      name: name ?? '',
+                      times: hourlyTimes(hoursFrom, hours.every)
+                        .filter(isNight)
+                        .map(displayHhmm)
+                        .join(', '),
                     })}
                   />
-                  {hourlyTimes(hoursFrom, hours.every).some(isNight) ? (
-                    <Hint
-                      warn
-                      text={t('addMed.often.night', {
-                        name: name ?? '',
-                        times: hourlyTimes(hoursFrom, hours.every)
-                          .filter(isNight)
-                          .map(displayHhmm)
-                          .join(', '),
-                      })}
-                    />
-                  ) : null}
-                </>
-              ) : (
-                <Hint warn text={t('addMed.often.hoursNeedsOne')} />
-              )}
-            </>
-          ) : often.kind === 'every' ? (
-            <>
-          <Stepper
-            label={t('addMed.often.everyLabel')}
-            value={`${every.every} ${unitWord(every.unit, every.every)}`}
-            onLess={() => onChange({ ...every, every: Math.max(1, every.every - 1) })}
-            onMore={() => onChange({ ...every, every: Math.min(12, every.every + 1) })}
-            canLess={every.every > 1}
-            canMore={every.every < 12}
-            lessLabel="−1"
-            moreLabel="+1"
-            testID={`${prefix}-every-n`}
-          />
-          <Stepper
-            label={t('addMed.often.starting')}
-            value={displayDate(every.start, i18n.language)}
-            onLess={() => onChange({ ...every, start: addDays(every.start, -1) })}
-            onMore={() => onChange({ ...every, start: addDays(every.start, 1) })}
-            canLess={every.start > startDate}
-            lessLabel={t('addMed.often.earlier', { what: t('addMed.often.starting') })}
-            moreLabel={t('addMed.often.later', { what: t('addMed.often.starting') })}
-            testID={`${prefix}-start`}
-          />
-          <Hint
-            text={t('addMed.often.next', {
-              dates: nextDueDates(every, every.start, every.start, 3)
-                .map((x) => displayDate(x, i18n.language))
-                .join(' · '),
-            })}
-          />
-          <Hint text={t('addMed.often.demoOnly')} />
-            </>
-          ) : null}
-        </RadioCard>
-      ) : null}
+                ) : null}
+              </>
+            ) : (
+              <Hint warn text={t('addMed.often.hoursNeedsOne')} />
+            )}
+          </>
+        ) : often.kind === 'every' ? (
+          <>
+            <Stepper
+              label={t('addMed.often.everyLabel')}
+              value={`${every.every} ${unitWord(every.unit, every.every)}`}
+              onLess={() => onChange({ ...every, every: Math.max(1, every.every - 1) })}
+              onMore={() => onChange({ ...every, every: Math.min(12, every.every + 1) })}
+              canLess={every.every > 1}
+              canMore={every.every < 12}
+              lessLabel="−1"
+              moreLabel="+1"
+              testID={`${prefix}-every-n`}
+            />
+            <Stepper
+              label={t('addMed.often.starting')}
+              value={displayDate(every.start, i18n.language)}
+              onLess={() => onChange({ ...every, start: addDays(every.start, -1) })}
+              onMore={() => onChange({ ...every, start: addDays(every.start, 1) })}
+              canLess={every.start > startDate}
+              lessLabel={t('addMed.often.earlier', { what: t('addMed.often.starting') })}
+              moreLabel={t('addMed.often.later', { what: t('addMed.often.starting') })}
+              testID={`${prefix}-start`}
+            />
+            <Hint
+              text={t('addMed.often.next', {
+                dates: nextDueDates(every, every.start, every.start, 3)
+                  .map((x) => displayDate(x, i18n.language))
+                  .join(' · '),
+              })}
+            />
+          </>
+        ) : null}
+      </RadioCard>
     </View>
   );
 }
@@ -1192,10 +1193,16 @@ export function CheckStep({
         />
         {/* What happens on the call (founder 1 Dec 2026: moved here from the removed "hear the call" screen). */}
         <Text style={s.previewPoint}>
-          ✓ {person.isSelf ? t('addMed.check.ifYesSelf') : t('addMed.check.ifYes', { name: person.nickname })}
+          ✓{' '}
+          {person.isSelf
+            ? t('addMed.check.ifYesSelf')
+            : t('addMed.check.ifYes', { name: person.nickname })}
         </Text>
         <Text style={s.previewPoint}>
-          ! {person.isSelf ? t('addMed.check.ifNoSelf') : t('addMed.check.ifNo', { name: person.nickname })}
+          !{' '}
+          {person.isSelf
+            ? t('addMed.check.ifNoSelf')
+            : t('addMed.check.ifNo', { name: person.nickname })}
         </Text>
       </View>
       {conflicts

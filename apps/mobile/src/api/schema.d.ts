@@ -248,7 +248,7 @@ export interface paths {
                         "application/json": components["schemas"]["Person"];
                     };
                 };
-                /** @description Invalid fields, or a call language that is not available yet (see /call-languages) */
+                /** @description Invalid fields, a call language that is not available yet (see /call-languages), or (v1.9) code number_not_india: a loved one's number must be an Indian mobile number (+91). Sign-in numbers can be international. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -365,7 +365,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Retry the consent call */
+        /**
+         * Retry the consent call
+         * @description v1.9: after the person said no (declined), at most once per calendar day in the person time zone.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -386,6 +389,13 @@ export interface paths {
                 };
                 /** @description Already consented or blocked */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description code asked_today: already asked again today after a no; try tomorrow */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -579,7 +589,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Autocomplete medicine names, filtered by kind */
+        /**
+         * Autocomplete medicine names, filtered by kind
+         * @description v1.9: served from the medicine_names table behind the server switch MEDICINE_NAMES_ENABLED; when off, the list is empty and the app offers only "Add as a name". Names only (safety rule 2).
+         */
         get: {
             parameters: {
                 query: {
@@ -1115,12 +1128,18 @@ export interface components {
             timeZone?: string;
             /** @enum {string} */
             locale?: "en" | "hi";
+            /** @description v1.9: the Terms version the account holder accepted (they confirm they are 18 or older) */
+            termsVersion?: string | null;
+            /** Format: date-time */
+            termsAcceptedAt?: string | null;
         };
         UserUpdate: {
             name?: string;
             timeZone?: string;
             /** @enum {string} */
             locale?: "en" | "hi";
+            /** @description v1.9: the Terms version being accepted (TERMS_VERSION in packages/contracts). Records termsVersion + termsAcceptedAt; 400 for an unknown version. */
+            acceptTerms?: string;
         };
         /** @enum {string} */
         CallLanguage: "hi" | "en" | "bn" | "mr" | "ta" | "te";
@@ -1152,6 +1171,11 @@ export interface components {
             /** @enum {string} */
             canReadStrip?: "yes" | "no" | "not_sure";
             consent?: components["schemas"]["ConsentState"];
+            /**
+             * Format: date-time
+             * @description v1.9: when they said yes (people.consent_at); null unless consented
+             */
+            consentedAt?: string | null;
             paused?: boolean;
         };
         PersonCreate: {
@@ -1177,8 +1201,17 @@ export interface components {
             /** @enum {string} */
             canReadStrip?: "yes" | "no" | "not_sure";
         };
-        /** @enum {string} */
-        MedicineKind: "tablet" | "capsule" | "syrup" | "other";
+        /**
+         * @description v1.9 adds drops, inhaler, sachet, injection (look fields as for other: none required). The call says the dose word for the kind in the call language.
+         * @enum {string}
+         */
+        MedicineKind: "tablet" | "capsule" | "syrup" | "drops" | "inhaler" | "sachet" | "injection" | "other";
+        /** @description v1.9: every N days, weeks or months, counted from the schedule startDate (safety rule 7: dates in the person time zone). Months keep the day of the month, or the last day in a shorter month. Not combined with daysOfWeek. */
+        Repeat: {
+            every: number;
+            /** @enum {string} */
+            unit: "day" | "week" | "month";
+        };
         Appearance: {
             colourPrimary?: string;
             colourSecondary?: string;
@@ -1207,6 +1240,8 @@ export interface components {
             /** @description The meal the family picked; the call names it ("nashte se pehle"). 400 when localTime is outside the meal window. Null or missing = a custom time; the call then names the meal from the hour. */
             meal?: components["schemas"]["Meal"] | null;
             daysOfWeek?: number[];
+            /** @description v1.9. Null or missing = every day or the daysOfWeek. 400 when sent together with daysOfWeek other than all seven days. */
+            repeat?: components["schemas"]["Repeat"] | null;
             /** Format: date */
             startDate?: string;
             /** Format: date */
