@@ -3,7 +3,7 @@
  * The input types below deliberately have no name, strength or composition fields,
  * so this module cannot compare what is inside a medicine.
  */
-export type MedicineKind = 'tablet' | 'capsule' | 'syrup' | 'other';
+export type MedicineKind = 'tablet' | 'capsule' | 'syrup' | 'drops' | 'inhaler' | 'sachet' | 'injection' | 'other';
 
 export interface AppearanceOnly {
   kind: MedicineKind;

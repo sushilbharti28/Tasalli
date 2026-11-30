@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CALL_LANGUAGES, RULES } from '@tasalli/contracts';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/decorators';
@@ -7,6 +7,7 @@ import { conflict } from '../common/http-errors';
 import { maskPhoneForDisplay, maskPhoneForLog, normalizeE164 } from '../common/phone';
 import { Db, Queryable } from '../db/db.service';
 import { DoseGenerator } from '../doses/dose-generator.service';
+import { localToday } from '../doses/dose-times';
 import { EventsService } from '../queues/events.service';
 import { PersonCreateDto, PersonUpdateDto, SUPPORTED_NEW_LANGUAGES } from './people.dto';
 
@@ -36,6 +37,8 @@ export function personToApi(p: PersonRow) {
     timeZone: p.time_zone,
     canReadStrip: p.can_read_strip,
     consent: p.consent,
+    // v1.9: when they said yes (the app shows "said yes" on that day only).
+    consentedAt: p.consent === 'consented' && p.consent_at ? p.consent_at.toISOString() : null,
     paused: p.paused,
   };
 }
@@ -95,6 +98,10 @@ export class PeopleService {
   async create(user: AuthUser, dto: PersonCreateDto): Promise<PersonRow> {
     assertLanguageSupported(dto.language);
     const phone = dto.isSelf ? user.phone : normalizeE164(dto.phone!)!;
+    // v1.9: reminder calls go to Indian mobile numbers only (sign-in can be international).
+    if (!dto.isSelf && !phone.startsWith('+91')) {
+      throw new BadRequestException({ statusCode: 400, code: 'number_not_india', message: "A loved one's number must be an Indian mobile number (+91)" });
+    }
     const person = await this.db.tx(async (c) => {
       // Lock the account row so two concurrent adds cannot both pass the limit check.
       await c.query('select id from users where id = $1 for update', [user.id]);
@@ -193,9 +200,23 @@ export class PeopleService {
     if (p.consent === 'opted_out' || (await this.isBlocked(this.db, p.phone_e164))) {
       throw conflict('number_blocked', 'This number has asked not to be called');
     }
-    if (p.consent === 'declined') throw conflict('declined', 'This person said no to reminder calls');
+    if (p.consent === 'declined') {
+      // v1.9: after a no, the family can ask again at most once a calendar day (in the person's time zone).
+      const asked = await this.db.one(
+        this.db,
+        `select 1 from audit_log where entity = 'person' and entity_id = $1 and action = 'consent_call_asked_again' and after->>'day' = $2`,
+        [personId, localToday(this.clock.now(), p.time_zone)],
+      );
+      if (asked) {
+        throw new HttpException({ statusCode: 429, code: 'asked_today', message: 'Already asked again today; try tomorrow' }, 429);
+      }
+    }
     await this.db.tx((c) =>
-      this.audit.record(c, { actorUserId: user.id, actorKind: 'user', entity: 'person', entityId: personId, action: 'consent_call_requested' }),
+      this.audit.record(c, {
+        actorUserId: user.id, actorKind: 'user', entity: 'person', entityId: personId,
+        action: p.consent === 'declined' ? 'consent_call_asked_again' : 'consent_call_requested',
+        after: { day: localToday(this.clock.now(), p.time_zone) },
+      }),
     );
     await this.events.consentCallRequested(personId, user.id, 'manual_retry');
   }

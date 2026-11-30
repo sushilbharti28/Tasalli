@@ -3,10 +3,11 @@ import {
   ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches,
   Max, MaxLength, Min, MinLength, ValidateNested,
 } from 'class-validator';
-import { MEALS, type Meal } from '@tasalli/contracts';
+import { MAX_REPEAT_EVERY, MEALS, MEDICINE_KINDS, REPEAT_UNITS, type Meal, type RepeatUnitValue } from '@tasalli/contracts';
 import { IsNotBlank } from '../common/validators';
 
-export const KINDS = ['tablet', 'capsule', 'syrup', 'other'] as const;
+/** v1.9 adds drops, inhaler, sachet, injection (look fields as for other). */
+export const KINDS = MEDICINE_KINDS;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class AppearanceDto {
@@ -21,6 +22,12 @@ export class AppearanceDto {
   @IsOptional() @IsString() @MaxLength(30) capColour?: string;
 }
 
+/** v1.9: every N days / weeks / months from startDate. */
+export class RepeatDto {
+  @IsInt() @Min(1) @Max(MAX_REPEAT_EVERY) every: number;
+  @IsIn(REPEAT_UNITS as unknown as string[]) unit: RepeatUnitValue;
+}
+
 export class ScheduleInputDto {
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'localTime must be HH:MM (24 hour)' }) localTime: string;
   /** Verbatim as the family entered it (safety rule 1): never parsed or changed. */
@@ -30,6 +37,7 @@ export class ScheduleInputDto {
   @IsOptional() @IsIn(MEALS as Meal[]) meal?: Meal | null;
   @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayUnique() @IsInt({ each: true }) @Min(1, { each: true }) @Max(7, { each: true })
   daysOfWeek?: number[];
+  @IsOptional() @ValidateNested() @Type(() => RepeatDto) repeat?: RepeatDto | null;
   @IsOptional() @Matches(DATE, { message: 'startDate must be YYYY-MM-DD' }) startDate?: string;
   @IsOptional() @Matches(DATE, { message: 'endDate must be YYYY-MM-DD' }) endDate?: string | null;
 }
@@ -57,6 +65,10 @@ export const REQUIRED_FOR_KIND: Record<(typeof KINDS)[number], (keyof Appearance
   tablet: ['colourPrimary', 'shape', 'size', 'keptIn'],
   capsule: ['colourPrimary', 'size', 'keptIn'],
   syrup: ['keptIn', 'packColour'],
+  drops: [],
+  inhaler: [],
+  sachet: [],
+  injection: [],
   other: [],
 };
 
@@ -65,5 +77,9 @@ export const NOT_FOR_KIND: Record<(typeof KINDS)[number], (keyof AppearanceDto)[
   capsule: ['capColour'],
   // colourPrimary is allowed for a syrup: the app sends the bottle's label colour there (appearance only, rule 2).
   syrup: ['colourSecondary', 'shape', 'size', 'marking'],
+  drops: [],
+  inhaler: [],
+  sachet: [],
+  injection: [],
   other: [],
 };

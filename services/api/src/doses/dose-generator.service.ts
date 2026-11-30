@@ -36,14 +36,21 @@ export class DoseGenerator {
       [personId],
     );
     if (!person) return 0;
-    const { rows } = await q.query<{ id: string; local_time: string; days_of_week: number[]; start_date: string; end_date: string | null }>(
-      `select s.id, s.local_time::text, s.days_of_week, s.start_date::text, s.end_date::text
+    const { rows } = await q.query<{
+      id: string; local_time: string; days_of_week: number[]; repeat_every: number | null; repeat_unit: 'day' | 'week' | 'month' | null;
+      start_date: string; end_date: string | null;
+    }>(
+      `select s.id, s.local_time::text, s.days_of_week, s.repeat_every, s.repeat_unit, s.start_date::text, s.end_date::text
          from schedules s join medicines m on m.id = s.medicine_id
         where m.person_id = $1 and m.active`,
       [personId],
     );
     const due = computeDueTimes(
-      rows.map((r) => ({ id: r.id, localTime: r.local_time, daysOfWeek: r.days_of_week, startDate: r.start_date, endDate: r.end_date })),
+      rows.map((r) => ({
+        id: r.id, localTime: r.local_time, daysOfWeek: r.days_of_week,
+        repeat: r.repeat_every && r.repeat_unit ? { every: r.repeat_every, unit: r.repeat_unit } : null,
+        startDate: r.start_date, endDate: r.end_date,
+      })),
       person.time_zone,
       this.clock.now(),
       this.config.doseHorizonDays,

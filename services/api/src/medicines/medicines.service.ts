@@ -43,11 +43,13 @@ export interface ScheduleRow {
   food: 'before' | 'after' | 'with' | 'any';
   meal: Meal | null;
   days_of_week: number[];
+  repeat_every: number | null;
+  repeat_unit: 'day' | 'week' | 'month' | null;
   start_date: string;
   end_date: string | null;
 }
 
-const SCHEDULE_COLUMNS = `id, medicine_id, local_time::text, amount_text, food, meal, days_of_week, start_date::text, end_date::text`;
+const SCHEDULE_COLUMNS = `id, medicine_id, local_time::text, amount_text, food, meal, days_of_week, repeat_every, repeat_unit, start_date::text, end_date::text`;
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 export function medicineToApi(m: MedicineRow, schedules: ScheduleRow[]) {
@@ -78,6 +80,7 @@ export function medicineToApi(m: MedicineRow, schedules: ScheduleRow[]) {
       food: s.food,
       meal: s.meal,
       daysOfWeek: s.days_of_week,
+      repeat: s.repeat_every && s.repeat_unit ? { every: s.repeat_every, unit: s.repeat_unit } : null,
       startDate: s.start_date,
       endDate: s.end_date,
     })),
@@ -111,6 +114,7 @@ interface NormalisedSchedule {
   food: string;
   meal: Meal | null;
   daysOfWeek: number[];
+  repeat: { every: number; unit: 'day' | 'week' | 'month' } | null;
   startDate: string;
   /** False when the app left startDate out (then it defaults to the person's today). */
   startDateGiven: boolean;
@@ -180,12 +184,17 @@ export class MedicinesService {
       if (meal && !isInMealWindow(meal, s.localTime)) {
         throw new BadRequestException({ statusCode: 400, code: 'outside_meal_window', message: `${s.localTime} is outside the ${meal} times` });
       }
+      const repeat = s.repeat ? { every: s.repeat.every, unit: s.repeat.unit } : null;
+      if (repeat && s.daysOfWeek && s.daysOfWeek.length < 7) {
+        throw new BadRequestException({ statusCode: 400, code: 'repeat_with_days', message: 'Use either repeat or daysOfWeek, not both' });
+      }
       return {
         localTime: s.localTime,
         amountText: s.amountText,
         food: s.food,
         meal,
-        daysOfWeek: [...(s.daysOfWeek ?? ALL_DAYS)].sort(),
+        daysOfWeek: repeat ? ALL_DAYS : [...(s.daysOfWeek ?? ALL_DAYS)].sort(),
+        repeat,
         startDate,
         startDateGiven: s.startDate !== undefined,
         endDate: s.endDate ?? null,
@@ -216,9 +225,9 @@ export class MedicinesService {
   private async insertSchedules(q: Queryable, medicineId: string, schedules: NormalisedSchedule[]) {
     for (const s of schedules) {
       await q.query(
-        `insert into schedules (medicine_id, local_time, amount_text, food, meal, days_of_week, start_date, end_date)
-         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [medicineId, s.localTime, s.amountText, s.food, s.meal, s.daysOfWeek, s.startDate, s.endDate],
+        `insert into schedules (medicine_id, local_time, amount_text, food, meal, days_of_week, repeat_every, repeat_unit, start_date, end_date)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [medicineId, s.localTime, s.amountText, s.food, s.meal, s.daysOfWeek, s.repeat?.every ?? null, s.repeat?.unit ?? null, s.startDate, s.endDate],
       );
     }
   }
@@ -271,6 +280,8 @@ export class MedicinesService {
         e.food === w.food &&
         (e.meal ?? null) === w.meal &&
         JSON.stringify([...e.days_of_week].sort()) === JSON.stringify(w.daysOfWeek) &&
+        (e.repeat_every ?? null) === (w.repeat?.every ?? null) &&
+        (e.repeat_unit ?? null) === (w.repeat?.unit ?? null) &&
         (e.end_date ?? null) === w.endDate &&
         (!w.startDateGiven || e.start_date === w.startDate);
       const keep = new Set<string>();

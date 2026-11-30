@@ -10,6 +10,8 @@ export interface UserRow {
   name: string | null;
   time_zone: string;
   locale: string;
+  terms_version: string | null;
+  terms_accepted_at: Date | null;
   deleted_at: Date | null;
 }
 
@@ -23,7 +25,11 @@ export class UsersService {
 
   toApi(u: UserRow) {
     // The user's own number, verified by OTP; returned to them only.
-    return { id: u.id, phone: u.phone_e164, name: u.name ?? '', timeZone: u.time_zone, locale: u.locale };
+    return {
+      id: u.id, phone: u.phone_e164, name: u.name ?? '', timeZone: u.time_zone, locale: u.locale,
+      termsVersion: u.terms_version ?? null,
+      termsAcceptedAt: u.terms_accepted_at ? u.terms_accepted_at.toISOString() : null,
+    };
   }
 
   findByPhone(phone: string) {
@@ -59,19 +65,24 @@ export class UsersService {
     });
   }
 
-  async update(id: string, patch: { name?: string; timeZone?: string; locale?: string }): Promise<UserRow> {
+  async update(
+    id: string,
+    patch: { name?: string; timeZone?: string; locale?: string; acceptTerms?: string },
+  ): Promise<UserRow> {
     return this.db.tx(async (c) => {
       const before = (await this.db.one<UserRow>(c, 'select * from users where id = $1 for update', [id]))!;
       const after = (await this.db.one<UserRow>(
         c,
-        `update users set name = coalesce($2, name), time_zone = coalesce($3, time_zone), locale = coalesce($4, locale)
+        `update users set name = coalesce($2, name), time_zone = coalesce($3, time_zone), locale = coalesce($4, locale),
+                terms_version = coalesce($5, terms_version),
+                terms_accepted_at = case when $5::text is null then terms_accepted_at else $6 end
          where id = $1 returning *`,
-        [id, patch.name ?? null, patch.timeZone ?? null, patch.locale ?? null],
+        [id, patch.name ?? null, patch.timeZone ?? null, patch.locale ?? null, patch.acceptTerms ?? null, this.clock.now()],
       ))!;
       await this.audit.record(c, {
         actorUserId: id, actorKind: 'user', entity: 'user', entityId: id, action: 'updated',
         before: { name: before.name, time_zone: before.time_zone, locale: before.locale },
-        after: { name: after.name, time_zone: after.time_zone, locale: after.locale },
+        after: { name: after.name, time_zone: after.time_zone, locale: after.locale, terms_version: after.terms_version },
       });
       return after;
     });

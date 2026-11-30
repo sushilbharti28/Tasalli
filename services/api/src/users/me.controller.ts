@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { TERMS_VERSION } from '@tasalli/contracts';
 import { AuthUser, CurrentUser } from '../common/decorators';
 import { IsIanaTimeZone, IsNotBlank } from '../common/validators';
 import { Db } from '../db/db.service';
@@ -9,6 +10,8 @@ export class UserUpdateDto {
   @IsOptional() @IsString() @IsNotBlank() @MaxLength(80) name?: string;
   @IsOptional() @IsString() @IsIanaTimeZone() timeZone?: string;
   @IsOptional() @IsIn(['en', 'hi']) locale?: 'en' | 'hi';
+  /** v1.9: the Terms version being accepted (the account holder confirms they are 18 or older). */
+  @IsOptional() @IsIn([TERMS_VERSION]) acceptTerms?: string;
 }
 
 export class DeviceDto {

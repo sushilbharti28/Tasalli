@@ -6,6 +6,7 @@
     "dev": "node -r @swc-node/register src/main.ts",
     "start": "node -r @swc-node/register src/main.ts",
     "migrate": "node -r @swc-node/register src/db/migrate-cli.ts",
+    "import:medicine-names": "node -r @swc-node/register src/db/medicine-names-cli.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "tsc --noEmit -p tsconfig.json && eslint src test",
     "test": "jest --runInBand",

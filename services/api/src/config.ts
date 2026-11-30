@@ -17,6 +17,8 @@ export interface AppConfig {
   runWorkers: boolean;
   /** HMAC secret for POST /webhooks/billing. Empty means every billing webhook is rejected (fail closed). */
   billingWebhookSecret: string;
+  /** v1.9: serve medicine names (GET /medicine-names). Off = an empty list; the app then offers only "Add as a name". */
+  medicineNamesEnabled: boolean;
 }
 
 /** Reads configuration from environment variables by name only (safety rule 8). */
@@ -50,5 +52,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     doseHorizonDays: Number(env.DOSE_HORIZON_DAYS ?? 7),
     runWorkers: env.RUN_WORKERS !== 'false',
     billingWebhookSecret: env.BILLING_WEBHOOK_SECRET ?? '',
+    medicineNamesEnabled: env.MEDICINE_NAMES_ENABLED !== 'false',
   };
 }
