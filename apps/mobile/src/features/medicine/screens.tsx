@@ -54,6 +54,9 @@ import {
   ALL_DAYS,
   callTimesWith,
   findTime,
+  HOUR_STEPS,
+  hourlyTimes,
+  isNight,
   MAX_CALLS_PER_DAY,
   normaliseOften,
   oftenProblems,
@@ -575,42 +578,7 @@ export function WhenStep({
           testID="time-bt"
         />
       ) : null}
-      {w.times
-        .filter((x) => x.meal === null)
-        .map((x) => (
-          <View key={x.id} style={s.otherCard}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={[s.mealName, { flex: 1 }]}>{t('addMed.when.anotherLabel')}</Text>
-              <LinkButton
-                title={t('addMed.when.remove', { time: displayHhmm(x.time) })}
-                onPress={() => setWhen(removeTime(w, x.id))}
-                testID={`other-remove-${x.id}`}
-              />
-            </View>
-            <TimeStepper
-              time={x}
-              onChange={(v) => setWhen(updateTime(w, x.id, { time: v }))}
-              testID={`other-time-${x.id}`}
-            />
-            <ChipRow>
-              {(['before', 'after', 'any'] as const).map((f) => (
-                <Chip
-                  key={f}
-                  label={t(`setup.food.${f}`)}
-                  picked={x.food === f}
-                  role="radio"
-                  onPress={() => setWhen(updateTime(w, x.id, { food: f }))}
-                  testID={`other-food-${x.id}-${f}`}
-                />
-              ))}
-            </ChipRow>
-          </View>
-        ))}
-      <LinkButton
-        title={t('addMed.when.another')}
-        onPress={() => setWhen(addTime(w, null, 'before'))}
-        testID="add-other"
-      />
+      {/* No "Another time" (founder 1 Dec 2026): meal rows cover the day; fixed hours are "Every X hours" on the next step. */}
       {!w.perTime || d.kind === 'syrup' ? (
         <AmountField
           draft={d}
@@ -747,11 +715,16 @@ function OftenEditor({
   onChange,
   startDate,
   prefix,
+  hoursFrom,
+  name,
 }: {
   often: Often;
   onChange: (o: Often) => void;
   startDate: string;
   prefix: string;
+  /** "Every X hours" is offered (not per time). The one time picked, or null when there are several. */
+  hoursFrom?: string | null;
+  name?: string;
 }) {
   const { t, i18n } = useTranslation();
   const days = often.kind === 'weekdays' ? often.days : [];
@@ -759,6 +732,12 @@ function OftenEditor({
     often.kind === 'every'
       ? often
       : { kind: 'every' as const, every: 1, unit: 'month' as RepeatUnit, start: startDate };
+  const offerHours = hoursFrom !== undefined;
+  const hours = often.kind === 'hours' ? often : { kind: 'hours' as const, every: 8 };
+  const stepHours = (n: number, dir: 1 | -1) => {
+    const i = HOUR_STEPS.indexOf(n as (typeof HOUR_STEPS)[number]);
+    return HOUR_STEPS[Math.min(HOUR_STEPS.length - 1, Math.max(0, i + dir))]!;
+  };
   const unitWord = (u: RepeatUnit, n = 1) =>
     t(`addMed.often.${n > 1 ? 'unitsMany' : 'units'}.${u}`);
   return (
@@ -797,14 +776,78 @@ function OftenEditor({
         </ChipRow>
         {days.length === 0 ? <Hint text={t('addMed.often.noDays')} warn /> : null}
       </RadioCard>
-      {isMockApi ? (
+      {offerHours || isMockApi ? (
         <RadioCard
-          title={t('addMed.often.every')}
-          sub={t('addMed.often.everySub')}
-          picked={often.kind === 'every'}
-          onPress={() => onChange(every)}
+          title={t(isMockApi ? (offerHours ? 'addMed.often.everyAll' : 'addMed.often.every') : 'addMed.often.everyHours')}
+          sub={t(offerHours ? 'addMed.often.everyAllSub' : 'addMed.often.everySub')}
+          picked={often.kind === 'every' || often.kind === 'hours'}
+          onPress={() =>
+            onChange(often.kind === 'every' || often.kind === 'hours' ? often : offerHours ? hours : every)
+          }
           testID={`${prefix}-every`}
         >
+          <ChipRow>
+            {offerHours ? (
+              <Chip
+                label={t('addMed.often.unitsMany.hour')}
+                picked={often.kind === 'hours'}
+                role="radio"
+                onPress={() => onChange(hours)}
+                testID={`${prefix}-unit-hour`}
+              />
+            ) : null}
+            {isMockApi
+              ? (['day', 'week', 'month'] as RepeatUnit[]).map((u) => (
+                  <Chip
+                    key={u}
+                    label={unitWord(u)}
+                    picked={often.kind === 'every' && every.unit === u}
+                    role="radio"
+                    onPress={() => onChange({ ...every, unit: u })}
+                    testID={`${prefix}-unit-${u}`}
+                  />
+                ))
+              : null}
+          </ChipRow>
+          {often.kind === 'hours' ? (
+            <>
+              <Stepper
+                label={t('addMed.often.everyLabel')}
+                value={t('addMed.often.hoursN', { n: hours.every })}
+                onLess={() => onChange({ kind: 'hours', every: stepHours(hours.every, -1) })}
+                onMore={() => onChange({ kind: 'hours', every: stepHours(hours.every, 1) })}
+                canLess={hours.every > HOUR_STEPS[0]}
+                canMore={hours.every < HOUR_STEPS[HOUR_STEPS.length - 1]!}
+                lessLabel={t('addMed.often.fewerHours')}
+                moreLabel={t('addMed.often.moreHours')}
+                testID={`${prefix}-hours-n`}
+              />
+              {hoursFrom ? (
+                <>
+                  <Hint
+                    text={t('addMed.often.callsAt', {
+                      times: hourlyTimes(hoursFrom, hours.every).map(displayHhmm).join(' · '),
+                    })}
+                  />
+                  {hourlyTimes(hoursFrom, hours.every).some(isNight) ? (
+                    <Hint
+                      warn
+                      text={t('addMed.often.night', {
+                        name: name ?? '',
+                        times: hourlyTimes(hoursFrom, hours.every)
+                          .filter(isNight)
+                          .map(displayHhmm)
+                          .join(', '),
+                      })}
+                    />
+                  ) : null}
+                </>
+              ) : (
+                <Hint warn text={t('addMed.often.hoursNeedsOne')} />
+              )}
+            </>
+          ) : often.kind === 'every' ? (
+            <>
           <Stepper
             label={t('addMed.often.everyLabel')}
             value={`${every.every} ${unitWord(every.unit, every.every)}`}
@@ -816,18 +859,6 @@ function OftenEditor({
             moreLabel="+1"
             testID={`${prefix}-every-n`}
           />
-          <ChipRow>
-            {(['day', 'week', 'month'] as RepeatUnit[]).map((u) => (
-              <Chip
-                key={u}
-                label={unitWord(u)}
-                picked={every.unit === u}
-                role="radio"
-                onPress={() => onChange({ ...every, unit: u })}
-                testID={`${prefix}-unit-${u}`}
-              />
-            ))}
-          </ChipRow>
           <Stepper
             label={t('addMed.often.starting')}
             value={displayDate(every.start, i18n.language)}
@@ -846,6 +877,8 @@ function OftenEditor({
             })}
           />
           <Hint text={t('addMed.often.demoOnly')} />
+            </>
+          ) : null}
         </RadioCard>
       ) : null}
     </View>
@@ -870,6 +903,8 @@ export function OftenStep({ draft: d, update, person }: MedStepProps) {
             onChange={(o) => setWhen({ ...w, often: o })}
             startDate={w.startDate}
             prefix="often"
+            hoursFrom={w.times.length === 1 ? w.times[0]!.time : null}
+            name={person.nickname}
           />
           {w.times.length > 1 ? (
             <>
@@ -980,6 +1015,7 @@ export function OftenStep({ draft: d, update, person }: MedStepProps) {
 
 export function describeOften(t: TFunction, lang: string, o: Often): string {
   if (o.kind === 'daily') return t('addMed.describe.daily');
+  if (o.kind === 'hours') return t('addMed.describe.hours', { n: o.every });
   if (o.kind === 'weekdays') return o.days.map((n) => t(`med.weekdays.${n}`)).join(', ');
   return t('addMed.describe.every', {
     n: o.every,

@@ -133,7 +133,7 @@ describe('add a medicine (flow v2)', () => {
     await press('med-next');
     await press('kept-loose');
     await press('med-next');
-    await press('add-other');
+    await press('slot-bl'); // before lunch, 1:00 PM
     await press('dose-up');
     await press('med-next');
     await press('until-days');
@@ -156,7 +156,7 @@ describe('add a medicine (flow v2)', () => {
     await press('med-next');
     await press('kept-loose');
     await press('med-next');
-    expect(screen.getByTestId('known-06:00')).toBeTruthy(); // the vitamin's 6:00 AM, one tap to reuse
+    expect(screen.getByTestId('known-13:00')).toBeTruthy(); // the vitamin's 1:00 PM, one tap to reuse
   });
 
   it(`during setup, "Save, that's all for now" opens Papa's day, then All set`, async () => {
@@ -224,5 +224,44 @@ describe('add a medicine (flow v2)', () => {
     await press('save-done');
     await settle();
     expect(screen).toHavePathname(`/person/${papa.id}`);
+  });
+
+  it('no "Another time"; "every 8 hours" from one time lists the calls, notes night ones, and saves one schedule per call', async () => {
+    const papa = await openAddMedicine();
+    await fireEvent.changeText(screen.getByTestId('med-name'), 'Augmentin 625');
+    await settle(300);
+    await press('name-add-as');
+    await settle();
+    await fireEvent.changeText(screen.getByTestId('spoken-name'), 'antibiotic');
+    await press('med-next');
+    await press('kind-tablet');
+    await press('colour-white');
+    await press('shape-oval');
+    await press('size-large');
+    await press('med-next');
+    await press('kept-strip');
+    await press('strip-silver');
+    await press('med-next');
+    expect(screen.queryByTestId('add-other')).toBeNull();
+    await press('slot-ab'); // after breakfast, 9:00 AM
+    await press('dose-up');
+    await press('dose-up');
+    await press('med-next');
+    await press('often-every');
+    await press('often-unit-hour');
+    expect(screen.getByText('Calls at: 9:00 AM · 5:00 PM · 1:00 AM')).toBeTruthy();
+    expect(screen.getByText('Papa will also get a call at night (1:00 AM).')).toBeTruthy();
+    await press('med-next');
+    expect(screen.getByText(/Every 8 hours/)).toBeTruthy();
+    await press('save-done');
+    await settle();
+    const m = mockControl.db.medicines.find(
+      (x) => x.personId === papa.id && x.stripName === 'Augmentin 625',
+    )!;
+    expect(m.schedules.map((s) => [s.localTime, s.meal ?? null, s.food])).toEqual([
+      ['09:00', 'breakfast', 'after'],
+      ['17:00', null, 'any'],
+      ['01:00', null, 'any'],
+    ]);
   });
 });

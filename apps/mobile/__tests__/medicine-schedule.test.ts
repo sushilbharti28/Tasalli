@@ -3,7 +3,10 @@ import { mockControl } from '@/api/mock/server';
 import type { MedicineCreate } from '@/api/types';
 import {
   addTime,
+  callTimesOf,
   callTimesWith,
+  hourlyTimes,
+  isNight,
   emptyWhen,
   endDateOf,
   knownTimes,
@@ -266,5 +269,19 @@ describe('demo server honours repeats', () => {
       '2026-12-29',
     ]);
     mockControl.reset();
+  });
+});
+
+describe('every X hours (founder 1 Dec 2026)', () => {
+  it('repeats the one time picked, flags night calls, and needs exactly one time', () => {
+    expect(hourlyTimes('09:00', 8)).toEqual(['09:00', '17:00', '01:00']);
+    expect(hourlyTimes('06:00', 6)).toEqual(['06:00', '12:00', '18:00', '00:00']);
+    expect(hourlyTimes('08:00', 12)).toEqual(['08:00', '20:00']);
+    expect(['23:30', '01:00', '04:59'].every(isNight)).toBe(true);
+    expect(['05:00', '23:15'].some(isNight)).toBe(false);
+    const one = { ...addTime(base(), 'breakfast', 'after'), often: { kind: 'hours' as const, every: 4 } };
+    expect(callTimesOf(one)).toHaveLength(6); // never more than 6 calls a day
+    const two = addTime(one, 'dinner', 'after');
+    expect(oftenProblems(two)).toContainEqual({ kind: 'hoursNeedsOne' });
   });
 });
