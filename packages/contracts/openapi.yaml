@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tasalli API
-  version: 0.1.0-draft
+  version: 0.1.9-draft
   description: >
     Version 1 API for the child app and admin console. DRAFT: needs founder approval
     before agents build against it. Field names mirror packages/contracts/schema.sql.
@@ -54,7 +54,7 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PersonCreate' } } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Person' } } } }
-        '400': { description: 'Invalid fields, or a call language that is not available yet (see /call-languages)' }
+        '400': { description: 'Invalid fields, a call language that is not available yet (see /call-languages), or (v1.9) code number_not_india: a loved one''s number must be an Indian mobile number (+91). Sign-in numbers can be international.' }
         '409': { description: Limit reached, or number is blocked }
   /people/{personId}:
     parameters: [ { $ref: '#/components/parameters/personId' } ]
@@ -63,7 +63,7 @@ paths:
     delete: { summary: Remove the person and their data, responses: { '204': { description: Deleted } } }
   /people/{personId}/consent-call:
     parameters: [ { $ref: '#/components/parameters/personId' } ]
-    post: { summary: Retry the consent call, responses: { '202': { description: Queued }, '409': { description: Already consented or blocked } } }
+    post: { summary: Retry the consent call, description: 'v1.9: after the person said no (declined), at most once per calendar day in the person time zone.', responses: { '202': { description: Queued }, '409': { description: Already consented or blocked }, '429': { description: 'code asked_today: already asked again today after a no; try tomorrow' } } }
   /people/{personId}/medicines:
     parameters: [ { $ref: '#/components/parameters/personId' } ]
     get: { summary: Medicines, responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Medicine' } } } } } } }
@@ -81,6 +81,7 @@ paths:
   /medicine-names:
     get:
       summary: Autocomplete medicine names, filtered by kind
+      description: 'v1.9: served from the medicine_names table behind the server switch MEDICINE_NAMES_ENABLED; when off, the list is empty and the app offers only "Add as a name". Names only (safety rule 2).'
       parameters:
         - { name: q, in: query, required: true, schema: { type: string, minLength: 2 } }
         - { name: kind, in: query, schema: { $ref: '#/components/schemas/MedicineKind' } }
@@ -139,8 +140,8 @@ components:
     personId: { name: personId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
     Session: { type: object, properties: { token: { type: string }, user: { $ref: '#/components/schemas/User' } } }
-    User: { type: object, properties: { id: { type: string }, phone: { type: string }, name: { type: string }, timeZone: { type: string }, locale: { type: string, enum: [en, hi] } } }
-    UserUpdate: { type: object, properties: { name: { type: string }, timeZone: { type: string }, locale: { type: string, enum: [en, hi] } } }
+    User: { type: object, properties: { id: { type: string }, phone: { type: string }, name: { type: string }, timeZone: { type: string }, locale: { type: string, enum: [en, hi] }, termsVersion: { type: string, nullable: true, description: 'v1.9: the Terms version the account holder accepted (they confirm they are 18 or older)' }, termsAcceptedAt: { type: string, format: date-time, nullable: true } } }
+    UserUpdate: { type: object, properties: { name: { type: string }, timeZone: { type: string }, locale: { type: string, enum: [en, hi] }, acceptTerms: { type: string, description: 'v1.9: the Terms version being accepted (TERMS_VERSION in packages/contracts). Records termsVersion + termsAcceptedAt; 400 for an unknown version.' } } }
     CallLanguage: { type: string, enum: [hi, en, bn, mr, ta, te] }
     CallLanguageInfo:
       type: object
@@ -164,6 +165,7 @@ components:
         timeZone: { type: string }
         canReadStrip: { type: string, enum: [yes, no, not_sure] }
         consent: { $ref: '#/components/schemas/ConsentState' }
+        consentedAt: { type: string, format: date-time, nullable: true, description: 'v1.9: when they said yes (people.consent_at); null unless consented' }
         paused: { type: boolean }
     PersonCreate:
       type: object
@@ -177,7 +179,14 @@ components:
         timeZone: { type: string, default: Asia/Kolkata }
         canReadStrip: { type: string, enum: [yes, no, not_sure] }
     PersonUpdate: { type: object, properties: { nickname: { type: string }, fullName: { type: string, minLength: 1, maxLength: 80 }, language: { $ref: '#/components/schemas/CallLanguage' }, timeZone: { type: string }, paused: { type: boolean }, canReadStrip: { type: string, enum: [yes, no, not_sure] } } }
-    MedicineKind: { type: string, enum: [tablet, capsule, syrup, other] }
+    MedicineKind: { type: string, enum: [tablet, capsule, syrup, drops, inhaler, sachet, injection, other], description: 'v1.9 adds drops, inhaler, sachet, injection (look fields as for other: none required). The call says the dose word for the kind in the call language.' }
+    Repeat:
+      type: object
+      required: [every, unit]
+      description: 'v1.9: every N days, weeks or months, counted from the schedule startDate (safety rule 7: dates in the person time zone). Months keep the day of the month, or the last day in a shorter month. Not combined with daysOfWeek.'
+      properties:
+        every: { type: integer, minimum: 1, maximum: 12 }
+        unit: { type: string, enum: [day, week, month] }
     Appearance:
       type: object
       properties:
@@ -202,6 +211,10 @@ components:
           nullable: true
           description: 'The meal the family picked; the call names it ("nashte se pehle"). 400 when localTime is outside the meal window. Null or missing = a custom time; the call then names the meal from the hour.'
         daysOfWeek: { type: array, items: { type: integer, minimum: 1, maximum: 7 } }
+        repeat:
+          allOf: [{ $ref: '#/components/schemas/Repeat' }]
+          nullable: true
+          description: 'v1.9. Null or missing = every day or the daysOfWeek. 400 when sent together with daysOfWeek other than all seven days.'
         startDate: { type: string, format: date }
         endDate: { type: string, format: date, nullable: true }
     MedicineCreate:
