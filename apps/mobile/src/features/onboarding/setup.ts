@@ -60,13 +60,18 @@ export type Relation = (typeof RELATIONS)[number] | 'other';
 /** Longest family word the family can type with "Other" (e.g. Chacha, Bua, Mausi). */
 export const CUSTOM_RELATION_MAX = 20;
 
-/** Setup asks who, name and language (and a loved one's number). Times are asked per medicine (flow v2, 29 Nov 2026). */
-export const QUESTIONS = ['who', 'name', 'lang'] as const;
-/** 'when' is kept only so drafts saved by older builds still load (they restart at 'who'). */
+/**
+ * Setup asks your own name first (founder 1 Dec 2026: the consent call says who asked for it), then who, their name
+ * and language (and a loved one's number). "Me" skips the second name: it is yours. Times are asked per medicine.
+ */
+export const QUESTIONS = ['you', 'who', 'name', 'lang'] as const;
+/** 'when' is kept only so drafts saved by older builds still load (they restart at 'you'). */
 export type Question = (typeof QUESTIONS)[number] | 'phone' | 'when';
 
 export interface SetupDraft {
   step: Question;
+  /** The account holder's own name (saved to the account with PATCH /me). */
+  myName: string;
   who: Who | null;
   name: string;
   rel: Relation | null;
@@ -79,7 +84,8 @@ export interface SetupDraft {
 }
 
 export const EMPTY_DRAFT: SetupDraft = {
-  step: 'who',
+  step: 'you',
+  myName: '',
   who: null,
   name: '',
   rel: null,
@@ -91,7 +97,7 @@ export const EMPTY_DRAFT: SetupDraft = {
 
 /** Screens in order for this person; a loved one also needs a number. */
 export function stepsFor(who: Who | null): Question[] {
-  return who === 'me' ? [...QUESTIONS] : [...QUESTIONS, 'phone'];
+  return who === 'me' ? ['you', 'who', 'lang'] : [...QUESTIONS, 'phone'];
 }
 
 export function windowOf(k: SlotKey): MealWindow {
@@ -140,6 +146,7 @@ export function badSlots(d: Pick<SetupDraft, 'slots'>): Set<SlotKey> {
 }
 
 export function canContinue(d: SetupDraft, step: Question): boolean {
+  if (step === 'you') return d.myName.trim().length > 0;
   if (step === 'who') return d.who !== null;
   if (step === 'name') return d.name.trim().length > 0;
   if (step === 'when')
@@ -183,7 +190,7 @@ export function personBody(
   relationLabel: string | null,
   phone?: string,
 ): PersonCreate {
-  const name = d.name.trim().replace(/\s+/g, ' ');
+  const name = (d.who === 'me' ? d.myName : d.name).trim().replace(/\s+/g, ' ');
   return {
     isSelf: d.who === 'me',
     nickname: d.who === 'loved' && relationLabel ? relationLabel : name.split(' ')[0]!,
@@ -193,6 +200,16 @@ export function personBody(
     // Times are kept in the person's time zone (safety rule 7). Setup assumes India; the old Add person form still offers others.
     timeZone: DEFAULT_TIME_ZONE,
   };
+}
+
+/**
+ * The opening of the consent call with the account holder's name, as the call engine says it in Hindi (the only
+ * call language today; services/call-engine templates consent.prompt). No relation phrase: the app never asks it.
+ */
+export function consentPreview(personFullName: string, myName: string): string {
+  const first = personFullName.trim().split(/\s+/)[0] ?? '';
+  const me = myName.trim().replace(/\s+/g, ' ') || 'Aapke parivaar';
+  return `"Namaste ${first} ji. Yeh Tasalli app ki taraf se phone hai. ${me} aapko dawai ki yaad dilane ke liye phone karwana chahte hain…"`;
 }
 
 /** Next id for an extra time. */

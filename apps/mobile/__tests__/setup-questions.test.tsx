@@ -91,7 +91,7 @@ describe('meal windows and time steps', () => {
       fullName: 'Ramesh Sharma',
       phone: '+919876543210',
     });
-    const me = personBody(draft({ who: 'me', name: 'Rahul Verma' }), null, '+919876543210');
+    const me = personBody(draft({ who: 'me', myName: 'Rahul Verma' }), null, '+919876543210');
     expect(me).toMatchObject({ isSelf: true, nickname: 'Rahul', fullName: 'Rahul Verma' });
     expect(me.phone).toBeUndefined();
   });
@@ -111,6 +111,12 @@ async function mount() {
   await act(async () => {});
 }
 const press = (id: string) => fireEvent.press(screen.getByTestId(id));
+/** The first question: your own name, saved to the account before "Who should we remind?". */
+async function you(name = 'Rahul Verma') {
+  await fireEvent.changeText(screen.getByTestId('setup-my-name'), name);
+  await press('setup-next');
+  await act(async () => {});
+}
 const disabled = (id: string) => screen.getByTestId(id).props.accessibilityState?.disabled === true;
 
 describe('setup screen', () => {
@@ -125,14 +131,17 @@ describe('setup screen', () => {
 
   it('for yourself: name and Hindi only, then saves and opens your first medicine (no times question)', async () => {
     await mount();
+    // Your name comes first, for everyone, and is saved to the account.
+    expect(screen.getByText('What is your name?')).toBeTruthy();
+    expect(screen.getByText("Let's start with you.")).toBeTruthy();
+    expect(disabled('setup-next')).toBe(true);
+    await you('Rahul Verma');
+    expect(mockControl.db.user?.name).toBe('Rahul Verma');
     expect(screen.getByText('Who should we remind?')).toBeTruthy();
     expect(screen.getByText(/We always take their consent before any reminder call/)).toBeTruthy();
     await press('who-me');
-    expect(screen.getByText('What is your name?')).toBeTruthy();
-    expect(screen.queryByTestId('rel-papa')).toBeNull();
-    expect(disabled('setup-next')).toBe(true);
-    await fireEvent.changeText(screen.getByTestId('setup-name'), 'Rahul Verma');
-    await press('setup-next');
+    // "Me" doesn't ask your name a second time.
+    expect(screen.queryByTestId('setup-name')).toBeNull();
 
     expect(screen.getByText('Which language should your calls be in?')).toBeTruthy();
     expect(screen.getByTestId('lang-hi').props.accessibilityState).toMatchObject({ checked: true });
@@ -163,6 +172,7 @@ describe('setup screen', () => {
 
   it('for a loved one: relation label in the questions, then their number places the consent call', async () => {
     await mount();
+    await you();
     await press('who-loved');
     expect(screen.getByText('What is their name?')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('setup-name'), 'Ramesh Sharma');
@@ -191,6 +201,7 @@ describe('setup screen', () => {
 
   it('takes their own family word with "Other", and falls back to the name when it is left empty', async () => {
     await mount();
+    await you();
     await press('who-loved');
     await fireEvent.changeText(screen.getByTestId('setup-name'), 'Suresh Kumar');
     expect(screen.queryByTestId('rel-custom')).toBeNull();
@@ -215,14 +226,19 @@ describe('setup screen', () => {
     expect(toCallableE164('98765 43210')).toBe('+919876543210');
     expect(toCallableE164('+44 7911 123456')).toBeNull(); // a pasted UK number is refused
     await mount();
+    await you();
     await press('who-loved');
     await fireEvent.changeText(screen.getByTestId('setup-name'), 'Ramesh');
     await press('setup-next');
     await press('setup-next');
     expect(screen.getByText('+91')).toBeTruthy();
     expect(
-      screen.getByText("We'll call Ramesh ji once on this number to ask for their consent."),
+      screen.getByText("We'll call Ramesh ji on your behalf to ask if they want reminder calls."),
     ).toBeTruthy();
+    // The line Ramesh hears carries your name (no relation word: the app never asks it).
+    expect(screen.getByTestId('consent-preview').props.children).toBe(
+      '"Namaste Ramesh ji. Yeh Tasalli app ki taraf se phone hai. Rahul Verma aapko dawai ki yaad dilane ke liye phone karwana chahte hain…"',
+    );
     expect(
       screen.queryByText('Reminder calls go to Indian mobile numbers (+91) for now.'),
     ).toBeNull();
@@ -233,6 +249,7 @@ describe('setup screen', () => {
 
   it('keeps the answers when the app is closed and reopened', async () => {
     await mount();
+    await you();
     await press('who-loved');
     await fireEvent.changeText(screen.getByTestId('setup-name'), 'Sunita');
     await act(async () => {});
@@ -248,6 +265,8 @@ describe('setup screen', () => {
   it('uses Hindi when the app is in Hindi', async () => {
     await i18n.changeLanguage('hi');
     await mount();
+    expect(screen.getByText('आपका नाम क्या है?')).toBeTruthy();
+    await you();
     expect(screen.getByText('किसे याद दिलाएँ?')).toBeTruthy();
     await press('who-loved');
     await fireEvent.changeText(screen.getByTestId('setup-name'), 'Ramesh');

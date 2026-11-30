@@ -29,9 +29,10 @@ describe('signed-in routing', () => {
     expect(screen.getByTestId('setup')).toBeTruthy();
     expect(screen).toHavePathname('/setup');
 
-    await fireEvent.press(screen.getByTestId('who-me'));
-    await fireEvent.changeText(screen.getByTestId('setup-name'), 'Rahul');
+    await fireEvent.changeText(screen.getByTestId('setup-my-name'), 'Rahul');
     await fireEvent.press(screen.getByTestId('setup-next'));
+    for (let i = 0; i < 3; i++) await act(async () => {});
+    await fireEvent.press(screen.getByTestId('who-me'));
     await fireEvent.press(screen.getByTestId('setup-next'));
     for (let i = 0; i < 5; i++) await act(async () => {});
     await act(async () => jest.advanceTimersByTime(50));
@@ -43,6 +44,9 @@ describe('signed-in routing', () => {
   it('a loved one: after their number, opens "We\'re calling" and shows their answer when it comes', async () => {
     await signedInAs('+919876541111');
     await open();
+    await fireEvent.changeText(screen.getByTestId('setup-my-name'), 'Rahul');
+    await fireEvent.press(screen.getByTestId('setup-next'));
+    for (let i = 0; i < 3; i++) await act(async () => {});
     await fireEvent.press(screen.getByTestId('who-loved'));
     await fireEvent.changeText(screen.getByTestId('setup-name'), 'Ramesh Sharma');
     await fireEvent.press(screen.getByTestId('rel-papa'));

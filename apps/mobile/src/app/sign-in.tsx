@@ -244,12 +244,19 @@ export default function SignIn() {
       </ScrollView>
       <View style={d.foot}>
         {!phone ? (
-          <MainButton
-            title={t('signIn.sendCode')}
-            onPress={requestCode}
-            busy={busy}
-            testID="send-code"
-          />
+          <>
+            {/* Founder 1 Dec 2026: the account holder confirms they are an adult (18+). PENDING CONTRACT: the API
+                will record the acceptance (date + terms version) in the backend round. */}
+            <Text style={s.adult} testID="adult-line">
+              {t('signIn.adult')}
+            </Text>
+            <MainButton
+              title={t('signIn.sendCode')}
+              onPress={requestCode}
+              busy={busy}
+              testID="send-code"
+            />
+          </>
         ) : null}
         <Text style={d.trust}>{t('story.trust')}</Text>
       </View>
@@ -258,6 +265,7 @@ export default function SignIn() {
 }
 
 const s = StyleSheet.create({
+  adult: { color: c.soft, fontSize: 13, lineHeight: 19, textAlign: 'center' },
   top: { paddingHorizontal: 10, paddingTop: space.md },
   back: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
   backText: { color: c.ink, fontSize: 22 },

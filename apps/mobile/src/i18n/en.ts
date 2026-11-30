@@ -39,6 +39,7 @@ const en = {
     tooMany: 'Too many tries. Please wait a few minutes.',
     invalidPhone: 'Please enter a valid mobile number.',
     mockHint: 'Demo mode: any 6 digits work.',
+    adult: 'By continuing you confirm you are 18 or older and agree to the Terms and Privacy Policy.',
   },
   person: {
     addTitle: 'Who should get the calls?',
@@ -297,6 +298,12 @@ const en = {
     back: 'Back',
     next: 'Next',
     loadError: "We couldn't load your setup. Please try again.",
+    you: {
+      say: "Let's start with you.",
+      q: 'What is your name?',
+      label: 'Your name',
+      placeholder: 'Type your name',
+    },
     who: {
       say: 'A few quick questions and your reminder calls will be ready.',
       q: 'Who should we remind?',
@@ -369,7 +376,8 @@ const en = {
     food: { before: 'Before food', after: 'After food', any: 'Any time' },
     phone: {
       prefixA11y: 'India, +91',
-      say: "We'll call {{label}} once on this number to ask for their consent.",
+      say: "We'll call {{label}} on your behalf to ask if they want reminder calls.",
+      hears: 'What {{label}} will hear',
       q: "What is {{label}}'s mobile number?",
       submit: 'Call {{label}} for consent',
     },

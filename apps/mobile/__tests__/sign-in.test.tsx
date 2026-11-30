@@ -93,3 +93,16 @@ describe('sign-in', () => {
     expect(screen.getByText('Your mobile number')).toBeTruthy();
   });
 });
+
+it('asks the account holder to confirm they are 18 or older before sending the code', async () => {
+  await mount();
+  expect(
+    screen.getByText(
+      'By continuing you confirm you are 18 or older and agree to the Terms and Privacy Policy.',
+    ),
+  ).toBeTruthy();
+  await fireEvent.changeText(screen.getByTestId('phone-input'), '98765 43210');
+  await press('send-code');
+  await act(async () => {});
+  expect(screen.queryByTestId('adult-line')).toBeNull(); // only on the number step
+});

@@ -94,7 +94,14 @@ function uuid(): string {
 
 function seed(phone: string) {
   const t = now();
-  db.user = { id: uuid(), phone, name: 'Rahul', timeZone: 'Asia/Kolkata', locale: 'en' };
+  // A brand-new account (number ending 1111) has no name yet, like a real sign-up; setup asks for it.
+  db.user = {
+    id: uuid(),
+    phone,
+    ...(phone.endsWith('1111') ? {} : { name: 'Rahul' }),
+    timeZone: 'Asia/Kolkata',
+    locale: 'en',
+  };
   db.subscription = {
     plan: 'trial',
     status: 'trialing',
