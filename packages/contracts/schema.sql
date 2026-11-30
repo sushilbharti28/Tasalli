@@ -11,6 +11,8 @@ create table users (
   name            text,
   time_zone       text not null default 'Asia/Kolkata',
   locale          text not null default 'en',      -- app language: en | hi
+  terms_version   text,                            -- v1.9: Terms accepted (account holder confirms 18 or older)
+  terms_accepted_at timestamptz,
   created_at      timestamptz not null default now(),
   deleted_at      timestamptz
 );
@@ -57,7 +59,7 @@ create table consent_events (
 );
 
 -- Medicines, entered by the family only (safety rules 1 and 2)
-create type medicine_kind as enum ('tablet', 'capsule', 'syrup', 'other');
+create type medicine_kind as enum ('tablet', 'capsule', 'syrup', 'other', 'drops', 'inhaler', 'sachet', 'injection');
 
 create table medicines (
   id                 uuid primary key default gen_random_uuid(),
@@ -99,6 +101,8 @@ create table schedules (
   food           text not null check (food in ('before','after','with','any')),
   meal           text check (meal in ('breakfast','lunch','dinner','bedtime')),  -- the meal the family picked; null = a custom time (meal is then read from the hour)
   days_of_week   int[] not null default '{1,2,3,4,5,6,7}',  -- ISO 1=Mon
+  repeat_every   int check (repeat_every between 1 and 12),      -- v1.9: every N units from start_date; null = days_of_week
+  repeat_unit    text check (repeat_unit in ('day','week','month')),
   start_date     date not null,
   end_date       date,                            -- null = ongoing
   created_at     timestamptz not null default now()
@@ -195,3 +199,13 @@ create table support_notes (
   created_at  timestamptz not null default now()
 );
 create index on support_notes (person_id, created_at);
+
+-- v1.9: medicine names for autocomplete (names only, safety rule 2). Imported from a dev source for now
+-- (docs/research/medicine-name-sources.md); served only while MEDICINE_NAMES_ENABLED is on.
+create table medicine_names (
+  name         text primary key,
+  kind         medicine_kind not null,
+  source       text not null,
+  created_at   timestamptz not null default now()
+);
+create index medicine_names_prefix on medicine_names (lower(name) text_pattern_ops);
