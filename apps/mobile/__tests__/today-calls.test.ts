@@ -1,4 +1,6 @@
 import type { Dose } from '@/api/types';
+import i18n from '@/i18n';
+import { timeLabel } from '@/features/medicine/screens';
 import { callCounts, callStatus, todayCalls } from '@/features/doses/calls';
 
 const dose = (id: string, dueAt: string, status: Dose['status']): Dose => ({
@@ -33,5 +35,15 @@ describe('Today as calls (founder 1 Dec 2026)', () => {
       ['21:00', ['c'], 'upcoming'],
     ]);
     expect(callCounts(calls)).toEqual({ done: 0, missed: 1, total: 2 });
+  });
+});
+
+describe('time labels without a meal (founder 1 Dec 2026)', () => {
+  it('show only the food rule, or nothing when food does not matter', async () => {
+    await i18n.changeLanguage('en');
+    const t = i18n.t.bind(i18n);
+    expect(timeLabel(t, { meal: null, food: 'after' })).toBe('After food');
+    expect(timeLabel(t, { meal: null, food: 'any' })).toBe('');
+    expect(timeLabel(t, { meal: 'breakfast', food: 'after' })).toBe('After breakfast');
   });
 });

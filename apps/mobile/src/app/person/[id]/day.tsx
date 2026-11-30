@@ -65,7 +65,7 @@ export default function Day() {
             <View style={s.cardTop}>
               <Text style={s.time}>{displayHhmm(call.time)}</Text>
               <Text style={s.muted}>
-                {timeLabel(t, call)} · {t('day.oneCall')}
+                {[timeLabel(t, call), t('day.oneCall')].filter(Boolean).join(' · ')}
               </Text>
             </View>
             {call.items.map((x) => (
