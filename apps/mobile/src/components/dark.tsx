@@ -79,6 +79,59 @@ export function LinkButton({
   );
 }
 
+/**
+ * A control with an (i) button beside it (founder 1 Dec 2026). Tapping (i) opens a small card with the explanation
+ * and "Got it" to close it; phones have no hover, so it opens on tap.
+ */
+export function WithInfo({
+  children,
+  text,
+  infoLabel,
+  closeLabel,
+  testID,
+}: {
+  children: React.ReactNode;
+  text: string;
+  infoLabel: string;
+  closeLabel: string;
+  testID?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={s.infoRow}>
+        <View style={{ flexShrink: 1 }}>{children}</View>
+        <Pressable
+          onPress={() => setOpen((o) => !o)}
+          accessibilityRole="button"
+          accessibilityLabel={infoLabel}
+          accessibilityState={{ expanded: open }}
+          style={s.infoBtn}
+          hitSlop={4}
+          testID={testID ? `${testID}-info` : undefined}
+        >
+          <View style={s.infoCircle}>
+            <Text style={s.infoI}>i</Text>
+          </View>
+        </Pressable>
+      </View>
+      {open ? (
+        <View style={s.infoCard} accessibilityLiveRegion="polite" testID={testID ? `${testID}-tip` : undefined}>
+          <Text style={s.infoText}>{text}</Text>
+          <Pressable
+            onPress={() => setOpen(false)}
+            accessibilityRole="button"
+            style={s.infoClose}
+            testID={testID ? `${testID}-close` : undefined}
+          >
+            <Text style={s.infoCloseText}>{closeLabel}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function Hint({ text, warn }: { text: string; warn?: boolean }) {
   return (
     <Text
@@ -263,6 +316,22 @@ export const darkStyles = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  infoBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  infoCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: c.soft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoI: { color: c.soft, fontSize: 14, fontWeight: '700', lineHeight: 17 },
+  infoCard: { backgroundColor: c.card, borderRadius: 14, padding: 14, gap: 10 },
+  infoText: { color: c.cardInk, fontSize: 15, lineHeight: 22 },
+  infoClose: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  infoCloseText: { color: '#0F5F55', fontSize: 15, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {
     minHeight: 44,

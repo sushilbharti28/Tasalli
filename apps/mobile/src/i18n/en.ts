@@ -1,5 +1,7 @@
 const en = {
   common: {
+    moreInfo: 'More info',
+    gotIt: 'Got it',
     next: 'Next',
     back: 'Back',
     save: 'Save',

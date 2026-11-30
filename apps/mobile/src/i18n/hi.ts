@@ -3,6 +3,8 @@ import type { Messages } from './en';
 // DRAFT Hindi copy: needs native-speaker review before launch (docs/quality-gates.md).
 const hi: Messages = {
   common: {
+    moreInfo: 'और जानकारी',
+    gotIt: 'समझ गया',
     next: 'आगे',
     back: 'पीछे',
     save: 'सेव करें',
