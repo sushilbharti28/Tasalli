@@ -106,7 +106,7 @@ export default function Setup() {
       await clearDraft();
       setAfterSetup(
         body.isSelf
-          ? { pathname: '/person/[id]/medicine/new', params: { id: data.id } }
+          ? { pathname: '/person/[id]/medicine/new', params: { id: data.id, setup: '1' } }
           : { pathname: '/person/[id]/calling', params: { id: data.id } },
       );
       select(data.id);

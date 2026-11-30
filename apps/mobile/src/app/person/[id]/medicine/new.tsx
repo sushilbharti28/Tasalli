@@ -39,7 +39,8 @@ import { dateInZone, DEFAULT_TIME_ZONE } from '@/lib/time';
 import { dark as c, space, touch } from '@/theme';
 
 export default function AddMedicine() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // setup=1: opened during setup, so "Save, that's all for now" continues to the person's day (step 3).
+  const { id, setup } = useLocalSearchParams<{ id: string; setup?: string }>();
   const { t } = useTranslation();
   const { data, error, reload } = useAsync(async () => {
     const [person, meds] = await Promise.all([
@@ -128,6 +129,8 @@ export default function AddMedicine() {
         await reload();
         setDraft(emptyDraft(draftNow.when.startDate));
         setStep('name');
+      } else if (setup === '1') {
+        router.replace({ pathname: '/person/[id]/day', params: { id } });
       } else {
         router.replace({ pathname: '/person/[id]', params: { id } });
       }
