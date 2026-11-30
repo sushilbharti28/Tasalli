@@ -9,6 +9,16 @@ export function weekSummary(doses: Dose[]) {
   return { done: s.filter((d) => d.status === 'confirmed').length, total: s.length };
 }
 
+/** Today's calls for one person: confirmed, missed, and how many count (paused or stopped ones don't). */
+export function todayCounts(doses: Dose[]): { done: number; missed: number; total: number } {
+  const counted = doses.filter((d) => d.status !== 'skipped_paused' && d.status !== 'cancelled');
+  return {
+    done: counted.filter((d) => d.status === 'confirmed').length,
+    missed: counted.filter((d) => d.status === 'missed').length,
+    total: counted.length,
+  };
+}
+
 export type DayState = 'all' | 'some_missed' | 'none' | 'pending';
 
 /** Per calendar day in the parent's time zone. */

@@ -8,6 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { CallLanguage, CallLanguageInfo } from '@/api/types';
@@ -16,6 +17,7 @@ import { onboarding as c } from '@/features/onboarding/palette';
 import {
   canContinue,
   clearDraft,
+  EMPTY_DRAFT,
   consentPreview,
   loadDraft,
   personBody,
@@ -30,6 +32,7 @@ import {
 } from '@/features/onboarding/setup';
 import { CALL_COUNTRY_CODE, toCallableE164 } from '@/lib/phone';
 import { rememberPhone } from '@/lib/storage';
+import { MAX_PEOPLE } from '@/components/PersonTabs';
 import { usePeople } from '@/people/PeopleContext';
 import { Guide, Title } from '@/components/dark';
 import { radius, space, touch } from '@/theme';
@@ -40,8 +43,20 @@ const FALLBACK_LANGUAGES: CallLanguageInfo[] = [
 ];
 
 export default function Setup() {
+  return <SetupFlow mode="first" />;
+}
+
+/**
+ * mode "first": the questions after sign-in (draft kept on the phone). mode "add" (founder 1 Dec 2026, "Add someone"
+ * on Today): the same screens for one more person, starting at "Who should we remind?" (your name is already known),
+ * "Me" only if you aren't added yet, and no saved draft.
+ */
+export function SetupFlow({ mode }: { mode: 'first' | 'add' }) {
+  const adding = mode === 'add';
   const { t } = useTranslation();
-  const { reload, select } = usePeople();
+  const { people, reload, select } = usePeople();
+  const hasSelf = people.some((p) => p.isSelf);
+  const [knewName, setKnewName] = useState(false);
   const [draft, setDraft] = useState<SetupDraft | null>(null);
   const [languages, setLanguages] = useState<CallLanguageInfo[]>(FALLBACK_LANGUAGES);
   const [local, setLocal] = useState('');
@@ -49,33 +64,39 @@ export default function Setup() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void loadDraft().then(async (d) => {
-      // Prefill your name if the account already has one.
-      if (!d.myName.trim()) {
-        const me = await api.GET('/me').catch(() => null);
-        const name = me?.data?.name?.trim();
-        if (name) d = { ...d, myName: name };
-      }
-      setDraft(d);
-    });
+    void (adding ? Promise.resolve({ ...EMPTY_DRAFT, step: 'who' as Question }) : loadDraft()).then(
+      async (d) => {
+        // Prefill your name if the account already has one.
+        if (!d.myName.trim()) {
+          const me = await api.GET('/me').catch(() => null);
+          const name = me?.data?.name?.trim();
+          if (name) d = { ...d, myName: name };
+        }
+        setKnewName(!!d.myName.trim());
+        setDraft(d);
+      },
+    );
     void api
       .GET('/call-languages')
       .then(({ data, response }) => {
         if (response.ok && Array.isArray(data) && data.length) setLanguages(data);
       })
       .catch(() => undefined);
-  }, []);
+  }, [adding]);
 
   useEffect(() => {
-    if (draft) void saveDraft(draft);
-  }, [draft]);
+    if (draft && !adding) void saveDraft(draft);
+  }, [draft, adding]);
 
   if (!draft) return <SafeAreaView style={s.screen} />;
 
-  const steps = stepsFor(draft.who);
+  // Adding someone later skips your name when the account already has it.
+  const steps = stepsFor(draft.who).filter((q) => !(adding && knewName && q === 'you'));
   // Drafts from older builds have no name of yours yet: start with it.
   const step: Question =
-    steps.includes(draft.step) && (draft.step === 'you' || draft.myName.trim()) ? draft.step : 'you';
+    steps.includes(draft.step) && (draft.step === 'you' || draft.myName.trim())
+      ? draft.step
+      : steps[0]!;
   const index = steps.indexOf(step);
   const loved = draft.who !== 'me';
   const firstName = draft.name.trim().split(/\s+/)[0] ?? '';
@@ -86,7 +107,7 @@ export default function Setup() {
     setError(null);
     update({ step: q });
   };
-  const back = () => index > 0 && goTo(steps[index - 1]!);
+  const back = () => (index > 0 ? goTo(steps[index - 1]!) : adding && router.back());
   const phone = toCallableE164(local);
   const lastForSelf = !loved && step === 'lang';
 
@@ -103,13 +124,17 @@ export default function Setup() {
         await rememberPhone(data.id, body.phone);
         noteConsentCall(data.id); // the API places the consent call on create
       }
-      await clearDraft();
-      setAfterSetup(
-        body.isSelf
-          ? { pathname: '/person/[id]/medicine/new', params: { id: data.id, setup: '1' } }
-          : { pathname: '/person/[id]/calling', params: { id: data.id } },
-      );
+      const next: { pathname: string; params: Record<string, string> } = body.isSelf
+        ? { pathname: '/person/[id]/medicine/new', params: { id: data.id, setup: '1' } }
+        : { pathname: '/person/[id]/calling', params: { id: data.id } };
       select(data.id);
+      if (adding) {
+        await reload();
+        router.replace(next as Parameters<typeof router.replace>[0]);
+        return;
+      }
+      await clearDraft();
+      setAfterSetup(next);
       await reload(); // the account now has someone: the navigator leaves setup
     } catch {
       setError(t('common.error'));
@@ -152,7 +177,7 @@ export default function Setup() {
     <SafeAreaView style={s.screen} testID="setup">
       <StatusBar style="light" />
       <View style={s.top}>
-        {index > 0 ? (
+        {index > 0 || adding ? (
           <Pressable
             onPress={back}
             accessibilityRole="button"
@@ -206,7 +231,13 @@ export default function Setup() {
 
         {step === 'who' ? (
           <>
-            <Guide text={t('setup.who.say')} />
+            <Guide
+              text={
+                adding
+                  ? t('people.limit', { n: people.length, max: MAX_PEOPLE })
+                  : t('setup.who.say')
+              }
+            />
             <Title text={t('setup.who.q')} />
             <Option
               icon="👵"
@@ -218,15 +249,17 @@ export default function Setup() {
               }}
               testID="who-loved"
             />
-            <Option
-              icon="🙂"
-              title={t('setup.who.me')}
-              sub={t('setup.who.meSub')}
-              picked={draft.who === 'me'}
-              onPress={() => update({ who: 'me', rel: null, step: 'lang' })}
-              testID="who-me"
-            />
-            <Text style={s.hint}>{t('setup.who.hint')}</Text>
+            {!hasSelf ? (
+              <Option
+                icon="🙂"
+                title={t('setup.who.me')}
+                sub={t('setup.who.meSub')}
+                picked={draft.who === 'me'}
+                onPress={() => update({ who: 'me', rel: null, step: 'lang' })}
+                testID="who-me"
+              />
+            ) : null}
+            <Text style={s.hint}>{t(adding ? 'setup.who.hintAdd' : 'setup.who.hint')}</Text>
           </>
         ) : null}
 

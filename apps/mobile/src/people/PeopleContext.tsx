@@ -10,6 +10,9 @@ interface PeopleState {
   selectedId: string | null;
   select: (id: string) => void;
   selected: Person | undefined;
+  /** Today with nobody selected: one summary card per person (founder 1 Dec 2026). */
+  everyone: boolean;
+  showEveryone: () => void;
 }
 
 const Ctx = createContext<PeopleState | null>(null);
@@ -19,6 +22,12 @@ export function PeopleProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [everyone, setEveryone] = useState(false);
+  const select = useCallback((id: string) => {
+    setSelectedId(id);
+    setEveryone(false);
+  }, []);
+  const showEveryone = useCallback(() => setEveryone(true), []);
 
   const reload = useCallback(async () => {
     try {
@@ -44,10 +53,12 @@ export function PeopleProvider({ children }: { children: React.ReactNode }) {
       error,
       reload,
       selectedId,
-      select: setSelectedId,
+      select,
       selected: people.find((p) => p.id === selectedId),
+      everyone,
+      showEveryone,
     }),
-    [people, loading, error, reload, selectedId],
+    [people, loading, error, reload, selectedId, select, everyone, showEveryone],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

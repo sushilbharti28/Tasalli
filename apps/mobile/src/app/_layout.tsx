@@ -120,7 +120,7 @@ function Routes({
       </Stack.Protected>
       <Stack.Protected guard={signedIn && !needsSetup}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="person/new" options={{ title: t('person.addPerson') }} />
+        <Stack.Screen name="person/add" options={{ headerShown: false }} />
         <Stack.Screen name="person/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="person/[id]/consent" options={{ title: '' }} />
         <Stack.Screen name="person/[id]/calling" options={{ headerShown: false }} />
