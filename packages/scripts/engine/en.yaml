@@ -67,6 +67,7 @@ reminder:
     - ten
   step_ack_next: All right.
   step_ack_not_now: No problem, we will remind you again in a little while.
+  step_ack_not_now_self: All right. Please take it when you can.
   step_ack_silence: No problem.
   step_unclear: Sorry, I did not understand. If you have taken it, press 1.
   step_all_done: Very good. All the medicines have been taken. Thank you.

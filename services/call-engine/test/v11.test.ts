@@ -85,6 +85,19 @@ describe('scripts from packages/scripts/engine', () => {
     expect(w.queue.alerts.map((a) => a.job.reason)).toEqual(['said_not_taken']);
   });
 
+  it('"nahi" on your own calls ("Me"): no family to tell, just "take it when you can" (founder, agreed wording)', async () => {
+    const w = world(undefined, { scripts: hindi() });
+    w.mom.isSelf = true; // the account holder's own calls
+    w.med('Amlodac', '09:00');
+    w.provider.script(PARENT, { answer: 'answered', inputs: [{ say: 'nahi li' }] });
+    await planned(w);
+    await w.advance(1);
+    const said = w.playedText(0);
+    expect(said[1]).toContain('ठीक है। जब हो सके, दवाई ले लीजिए।');
+    expect(said[1]).not.toContain('घर वालों');
+    expect(w.store.allDoses()[0]!.status).not.toBe('confirmed');
+  });
+
   it('test call: any key ends it', async () => {
     const w = world(undefined, { scripts: hindi() });
     w.provider.script(w.user.phone, { answer: 'answered', inputs: [{ key: '7' }] });

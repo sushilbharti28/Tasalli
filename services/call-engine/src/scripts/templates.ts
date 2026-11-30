@@ -62,6 +62,8 @@ export interface ScriptTemplates {
     step_count_words: string[]; // [0] is the word for 1
     step_ack_next: string;    // after "le li"
     step_ack_not_now: string; // after "nahi" / "baad mein" / 2
+    /** After "nahi" when the calls are for the account holder themselves ("Me"): nobody else to tell (founder, agreed). */
+    step_ack_not_now_self?: string;
     step_ack_silence: string; // after no usable answer
     step_unclear: string;     // asked once, then keypad only
     step_all_done: string;
@@ -185,6 +187,7 @@ export const HI_TEMPLATES: ScriptTemplates = {
     step_count_words: ['ek', 'do', 'teen', 'chaar', 'paanch', 'chhah', 'saat', 'aath', 'nau', 'das'],
     step_ack_next: 'Theek hai.',
     step_ack_not_now: 'Theek hai, hum aapke ghar walon ko bata denge.',
+    step_ack_not_now_self: 'Theek hai. Jab ho sake, dawai le lijiye.',
     step_ack_silence: 'Koi baat nahi.',
     step_unclear: 'Maaf kijiye, samajh nahi aaya. Dawai lene ke baad, "haan" boliye, ya 1 dabaiye. Dawai ka rang-roop sunna ho, ya dobara sunna ho, to "phir se" boliye, ya 0 dabaiye.',
     step_all_done: 'Bahut achha, aapne saari dawaiyan le li hain. Dhanyavaad, namaste.',
@@ -305,6 +308,7 @@ export const EN_TEMPLATES: ScriptTemplates = {
     step_count_words: ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
     step_ack_next: 'All right.',
     step_ack_not_now: 'No problem, we will remind you again in a little while.',
+    step_ack_not_now_self: 'All right. Please take it when you can.',
     step_ack_silence: 'No problem.',
     step_unclear: 'Sorry, I did not understand. If you have taken it, press 1.',
     step_all_done: 'Very good. All the medicines have been taken. Thank you.',
