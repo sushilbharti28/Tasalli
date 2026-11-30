@@ -16,6 +16,7 @@ import { onboarding as c } from '@/features/onboarding/palette';
 import {
   canContinue,
   clearDraft,
+  consentPreview,
   loadDraft,
   personBody,
   CUSTOM_RELATION_MAX,
@@ -48,7 +49,15 @@ export default function Setup() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void loadDraft().then(setDraft);
+    void loadDraft().then(async (d) => {
+      // Prefill your name if the account already has one.
+      if (!d.myName.trim()) {
+        const me = await api.GET('/me').catch(() => null);
+        const name = me?.data?.name?.trim();
+        if (name) d = { ...d, myName: name };
+      }
+      setDraft(d);
+    });
     void api
       .GET('/call-languages')
       .then(({ data, response }) => {
@@ -64,7 +73,9 @@ export default function Setup() {
   if (!draft) return <SafeAreaView style={s.screen} />;
 
   const steps = stepsFor(draft.who);
-  const step: Question = steps.includes(draft.step) ? draft.step : 'who';
+  // Drafts from older builds have no name of yours yet: start with it.
+  const step: Question =
+    steps.includes(draft.step) && (draft.step === 'you' || draft.myName.trim()) ? draft.step : 'you';
   const index = steps.indexOf(step);
   const loved = draft.who !== 'me';
   const firstName = draft.name.trim().split(/\s+/)[0] ?? '';
@@ -107,8 +118,25 @@ export default function Setup() {
     }
   }
 
+  async function saveMyName() {
+    if (!draft) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const name = draft.myName.trim().replace(/\s+/g, ' ');
+      const { response } = await api.PATCH('/me', { body: { name } });
+      if (!response.ok) return setError(t('common.error'));
+      goTo('who');
+    } catch {
+      setError(t('common.error'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function next() {
     if (!draft) return;
+    if (step === 'you') return void saveMyName();
     if (lastForSelf || step === 'phone') return void save();
     goTo(steps[index + 1]!);
   }
@@ -149,6 +177,33 @@ export default function Setup() {
       </View>
 
       <ScrollView key={step} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        {step === 'you' ? (
+          <>
+            <Guide text={t('setup.you.say')} />
+            <Title text={t('setup.you.q')} />
+            <View style={s.field}>
+              <Text style={s.label} nativeID="my-name-label">
+                {t('setup.you.label')}
+              </Text>
+              <TextInput
+                value={draft.myName}
+                onChangeText={(myName) => update({ myName })}
+                placeholder={t('setup.you.placeholder')}
+                placeholderTextColor="rgba(255,255,255,0.45)"
+                maxLength={80}
+                autoComplete="name"
+                autoCapitalize="words"
+                returnKeyType="next"
+                onSubmitEditing={() => ready && next()}
+                accessibilityLabelledBy="my-name-label"
+                accessibilityLabel={t('setup.you.label')}
+                style={s.input}
+                testID="setup-my-name"
+              />
+            </View>
+          </>
+        ) : null}
+
         {step === 'who' ? (
           <>
             <Guide text={t('setup.who.say')} />
@@ -168,7 +223,7 @@ export default function Setup() {
               title={t('setup.who.me')}
               sub={t('setup.who.meSub')}
               picked={draft.who === 'me'}
-              onPress={() => update({ who: 'me', rel: null, step: 'name' })}
+              onPress={() => update({ who: 'me', rel: null, step: 'lang' })}
               testID="who-me"
             />
             <Text style={s.hint}>{t('setup.who.hint')}</Text>
@@ -303,6 +358,12 @@ export default function Setup() {
                 />
               </View>
             </View>
+            <View style={s.hears}>
+              <Text style={s.hearsLabel}>{t('setup.phone.hears', { label })}</Text>
+              <Text style={s.hearsText} testID="consent-preview">
+                {consentPreview(draft.name, draft.myName)}
+              </Text>
+            </View>
           </>
         ) : null}
       </ScrollView>
@@ -423,6 +484,15 @@ const s = StyleSheet.create({
   fill: { height: 6, borderRadius: 3, backgroundColor: c.hi },
   body: { paddingHorizontal: 22, paddingTop: space.md, paddingBottom: space.xl, gap: space.md },
   hint: { color: c.soft, fontSize: 14, lineHeight: 20 },
+  hears: {
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 6,
+  },
+  hearsLabel: { color: c.soft, fontSize: 13, fontWeight: '600' },
+  hearsText: { color: c.ink, fontSize: 15, lineHeight: 22 },
   picked: { borderColor: c.hi, backgroundColor: c.picked },
   opt: {
     flexDirection: 'row',
