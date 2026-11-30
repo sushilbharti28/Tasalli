@@ -159,9 +159,7 @@ describe('add a medicine (flow v2)', () => {
     expect(screen.getByTestId('known-06:00')).toBeTruthy(); // the vitamin's 6:00 AM, one tap to reuse
   });
 
-  it(`during setup, "Save, that's all for now" opens Papa's day, then his call on the speaker, then All set`, async () => {
-    const Speech = jest.requireMock('expo-speech') as { speak: jest.Mock };
-    Speech.speak.mockClear();
+  it(`during setup, "Save, that's all for now" opens Papa's day, then All set`, async () => {
     const papa = await openAddMedicine('?setup=1');
     await fireEvent.changeText(screen.getByTestId('med-name'), 'Shelcal 500');
     await settle(300);
@@ -181,6 +179,8 @@ describe('add a medicine (flow v2)', () => {
     await press('dose-up');
     await press('med-next');
     await press('med-next');
+    // The check screen plays the call and says what happens on haan / nahi.
+    expect(screen.getByText(/When Papa says "haan" or presses 1/)).toBeTruthy();
     await press('save-done');
     await settle();
 
@@ -191,20 +191,8 @@ describe('add a medicine (flow v2)', () => {
     expect(screen.getByText('Shelcal 500 · Dosage 1')).toBeTruthy();
     expect(screen.queryByText(/goli/)).toBeNull();
 
-    // b. Hear his first call: the real call text, played with the phone's voice until the server has audio.
-    await press('day-hear');
-    await settle();
-    expect(screen).toHavePathname(`/person/${papa.id}/hear`);
-    expect(screen.getByTestId('hear-text').props.children).toContain('Namaste Ramesh ji');
-    expect(screen.getByTestId('hear-sample')).toBeTruthy();
-    await press('hear-play');
-    expect(Speech.speak).toHaveBeenCalledWith(
-      expect.stringContaining('Namaste Ramesh ji'),
-      expect.objectContaining({ language: 'hi-IN' }),
-    );
-
-    // c. All set, with Papa's consent status, then Today.
-    await press('hear-finish');
+    // b. "Finish setup" goes straight to All set (the call is heard on the check screen), then Today.
+    await press('day-finish');
     await settle();
     expect(screen).toHavePathname(`/person/${papa.id}/all-set`);
     expect(screen.getByText('All set. You can relax now.')).toBeTruthy();

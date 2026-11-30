@@ -1,6 +1,7 @@
 /**
- * Step 3a (flow v2, founder 1 Dec 2026): the person's day, built from the medicines just saved. Opens after
- * "Save, that's all for now" at the end of setup. Same time = one call (safety rule 5); dosage shown as saved.
+ * Step 3 (flow v2, founder 1 Dec 2026): the person's day, built from the medicines just saved. Opens after
+ * "Save, that's all for now" at the end of setup; "Finish setup" goes to All set (the speaker preview is on the
+ * check screen of each medicine, so there is no separate "hear the call" screen). Same time = one call (safety rule 5); dosage shown as saved.
  */
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -90,10 +91,10 @@ export default function Day() {
       </ScrollView>
       <View style={d.foot}>
         <MainButton
-          title={self ? t('day.hearSelf') : t('day.hear', { name })}
-          onPress={() => router.push({ pathname: '/person/[id]/hear', params: { id } })}
+          title={t('day.finish')}
+          onPress={() => router.replace({ pathname: '/person/[id]/all-set', params: { id } })}
           disabled={calls.length === 0}
-          testID="day-hear"
+          testID="day-finish"
         />
       </View>
     </SafeAreaView>
