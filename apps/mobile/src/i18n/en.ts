@@ -432,7 +432,7 @@ const en = {
       other: 'Other time',
       foodLabel: 'Food rule for {{time}}',
       remove: 'Remove {{time}}',
-      cap: 'That is the most we call in a day (6). Medicines due at the same time share one call.',
+      cap: 'That is the most we call in a day (8). Medicines due at the same time share one call.',
       window: {
         breakfast: 'Breakfast times must be between 5:00 AM and 11:30 AM.',
         lunch: 'Lunch times must be between 11:00 AM and 4:00 PM.',
@@ -555,7 +555,7 @@ const en = {
       syrupUnit: 'Measured in',
       noTimes: 'Pick at least one time.',
       duplicate: 'Two times are the same ({{time}}). Remove one.',
-      calls: 'That makes {{n}} calls a day for {{name}}. The most is 6: medicines at the same time share one call.',
+      calls: 'That makes {{n}} calls a day for {{name}} ({{times}}). The most is 8: medicines at the same time share one call.',
     },
     often: {
       everyAll: 'Every few hours, days, weeks or months',

@@ -35,7 +35,7 @@ export class TestCallController {
     const now = DateTime.fromJSDate(this.clock.now(), { zone: u.time_zone });
     const dayStart = now.startOf('day').toJSDate();
 
-    // Safety rule 5: at most 6 calls a day to this number across all accounts.
+    // Safety rule 5: at most RULES.maxCallsPerNumberPerDay calls a day to this number across all accounts.
     const placed = await this.db.one<{ n: string }>(
       this.db,
       `select count(*) as n from calls c join people p on p.id = c.person_id where p.phone_e164 = $1 and c.created_at >= $2`,

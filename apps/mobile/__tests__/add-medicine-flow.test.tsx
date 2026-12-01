@@ -264,4 +264,36 @@ describe('add a medicine (flow v2)', () => {
       ['01:00', null, 'any'],
     ]);
   });
+
+  it('"every 4 hours" counts all its calls: over 8 a day blocks Next on how often, with the times (founder 2 Dec 2026)', async () => {
+    await openAddMedicine(); // Papa already has calls at 8:00, 8:30 and 8:30 PM
+    await fireEvent.changeText(screen.getByTestId('med-name'), 'Allegra');
+    await settle(300);
+    await press('name-add-as');
+    await settle();
+    await fireEvent.changeText(screen.getByTestId('spoken-name'), 'allergy');
+    await press('med-next');
+    await press('kind-tablet');
+    await press('colour-white');
+    await press('shape-oval');
+    await press('size-small');
+    await press('med-next');
+    await press('kept-strip');
+    await press('strip-silver');
+    await press('med-next');
+    await press('slot-ab'); // 9:00 AM
+    await press('dose-up');
+    await press('med-next'); // one time: 4 calls a day, fine
+    await press('often-every');
+    await press('often-unit-hour'); // every 8 hours: 3 + 3 = 6
+    expect(screen.getByTestId('med-next').props.accessibilityState?.disabled).toBeFalsy();
+    await press('often-hours-n-down'); // every 6 hours: 4 + 3 = 7
+    await press('often-hours-n-down'); // every 4 hours: 6 + 3 = 9
+    expect(
+      screen.getByText(/That makes 9 calls a day for Papa \(.*1:00 AM.*\)\. The most is 8/),
+    ).toBeTruthy();
+    expect(screen.getByTestId('med-next').props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+  });
 });

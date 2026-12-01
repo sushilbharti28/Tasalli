@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RULES } from '../src/contracts-values.js';
 import { PARENT, world } from './helpers.js';
 
 function pendingWorld() {
@@ -137,7 +138,7 @@ describe('key 9 / stop phrase (rule 3)', () => {
 });
 
 describe('caps (rule 5)', () => {
-  it('at most 6 calls per number per day across accounts; the 7th is dropped with a daily_cap alert', async () => {
+  it('at most RULES.maxCallsPerNumberPerDay calls per number per day across accounts; the next is dropped with a daily_cap alert', async () => {
     const w = world();
     const other = w.store.addUser({ phone: '+919000000002' });
     w.store.addSubscription(other.id);
@@ -149,7 +150,7 @@ describe('caps (rule 5)', () => {
     await w.settle();
     await w.advance(60 * 6);
     const todays = w.provider.callsTo(PARENT).filter((c) => c.request.firstStep.audioUrl);
-    expect(todays).toHaveLength(6);
+    expect(todays).toHaveLength(RULES.maxCallsPerNumberPerDay);
     expect(w.queue.alerts.some((a) => a.job.reason === 'daily_cap')).toBe(true);
   });
 
@@ -157,7 +158,7 @@ describe('caps (rule 5)', () => {
     const w = world('2026-03-10T18:00:00Z'); // 23:30 IST on the 10th
     w.med('A', '23:45');
     w.med('B', '00:15');
-    for (let i = 0; i < 6; i++) await w.store.insertCall({ personId: w.mom.id, purpose: 'reminder', callGroupId: null, attempt: 0, provider: 'fake', status: 'completed' }, new Date('2026-03-10T10:00:00Z'));
+    for (let i = 0; i < RULES.maxCallsPerNumberPerDay; i++) await w.store.insertCall({ personId: w.mom.id, purpose: 'reminder', callGroupId: null, attempt: 0, provider: 'fake', status: 'completed' }, new Date('2026-03-10T10:00:00Z'));
     await w.queue.add('schedule.replan', { personId: w.mom.id });
     await w.advance(30);
     expect(w.provider.callsTo(PARENT)).toHaveLength(0); // capped for the 10th (local)

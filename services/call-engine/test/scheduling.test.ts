@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RULES } from '../src/contracts-values.js';
 import { PARENT, world, type World } from './helpers.js';
 import { acquireDialSlot, sweep } from '../src/engine/dispatch.js';
 import { defaultConfig, type Deps } from '../src/engine/deps.js';
@@ -8,20 +9,21 @@ const planned = async (w: World) => { await w.queue.add('schedule.replan', { per
 const statuses = (w: World) => w.store.allDoses().sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime()).map((d) => d.status);
 const noAnswer = { answer: 'no_answer' as const };
 
-describe('v1.7 A: the 6/day cap protects first calls (founder decision 25 Nov 2026)', () => {
+describe('v1.7 A: the daily cap protects first calls (founder decision 25 Nov 2026; cap 8 since 2 Dec 2026)', () => {
   it('a parent who never answers: morning and afternoon retries are cut so the evening dose is still called', async () => {
     const w = world('2026-03-10T03:29:00Z'); // 08:59 IST
     w.med('Morning', '09:00');
     w.med('Afternoon', '13:00');
+    w.med('Teatime', '17:00');
     w.med('Evening', '20:00');
     w.provider.script(PARENT, ...Array.from({ length: 10 }, () => noAnswer));
     await planned(w);
     await w.advance(12 * 60); // to 20:59
     const calls = w.store.allCalls().filter((c) => c.purpose === 'reminder').sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-    expect(calls).toHaveLength(6); // never more than the cap
+    expect(calls).toHaveLength(RULES.maxCallsPerNumberPerDay); // never more than the cap (8)
     const ist = (d: Date) => new Date(d.getTime() + 330 * MINUTE).toISOString().slice(11, 16);
-    // 09:00 + 2 retries, 13:00 + 1 retry (the second would leave no call for 20:00), 20:00.
-    expect(calls.map((c) => ist(c.createdAt))).toEqual(['09:00', '09:10', '09:20', '13:00', '13:10', '20:00']);
+    // 09:00 and 13:00 with 2 retries each, 17:00 with none (a retry would leave no call for 20:00), 20:00.
+    expect(calls.map((c) => ist(c.createdAt))).toEqual(['09:00', '09:10', '09:20', '13:00', '13:10', '13:20', '17:00', '20:00']);
     expect(w.queue.alerts.map((a) => a.job.reason)).toContain('daily_cap'); // the afternoon dose: retries cut, family told
   });
 

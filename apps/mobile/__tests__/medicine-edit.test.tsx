@@ -10,6 +10,7 @@ import { mockControl } from '@/api/mock/server';
 import { callState } from '@/features/doses/callState';
 import { toMedicineCreate } from '@/features/medicine/draft';
 import { doseOf, draftFromMedicine, duplicateOf } from '@/features/medicine/edit';
+import { callLimit, emptyWhen, type KnownTime } from '@/features/medicine/schedule';
 import { KEYS, setItem } from '@/lib/storage';
 import { addDays, dateInZone } from '@/lib/time';
 
@@ -42,6 +43,32 @@ async function open(url: string) {
 }
 
 describe('edit helpers', () => {
+  it('daily limit 8: every-few-hours calls count; only a change that adds calls over 8 is blocked', () => {
+    const k = (time: string): KnownTime => ({ meal: null, food: 'any', time, medicines: ['X'] });
+    const others = ['09:30', '13:15'].map(k);
+    const w = {
+      ...emptyWhen('2026-12-02'),
+      times: [{ id: 1, meal: null, food: 'any' as const, time: '01:15' }],
+      often: { kind: 'hours' as const, every: 4 },
+    };
+    // allegra every 4 hours (6 calls) + 9:30 = 7 distinct (13:15 shared): allowed
+    expect(callLimit(others, w, ['09:30', '13:15'])).toMatchObject({ over: false });
+    expect(callLimit(others, w, []).times).toHaveLength(7);
+    // a person already at 9 calls: an edit that keeps 9 is not blocked; one that adds a 10th is
+    const nine = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00'].map(k);
+    const one = {
+      ...emptyWhen('2026-12-02'),
+      times: [{ id: 1, meal: null, food: 'any' as const, time: '14:00' }],
+    };
+    const before = [...nine.map((x) => x.time), '14:00'];
+    expect(callLimit(nine, one, before).over).toBe(false);
+    const two = {
+      ...one,
+      times: [...one.times, { id: 2, meal: null, food: 'any' as const, time: '15:00' }],
+    };
+    expect(callLimit(nine, two, before).over).toBe(true);
+  });
+
   it('reads the dosage back exactly as saved', () => {
     expect(doseOf('1½ goli')).toBe(1.5);
     expect(doseOf('½')).toBe(0.5);

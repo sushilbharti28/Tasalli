@@ -173,7 +173,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         <OpsStat
           label="Numbers at the daily cap"
           value={String(ops.numbersAtDailyCap)}
-          detail="Phone numbers with 6 calls on an IST day"
+          detail="Phone numbers with 8 calls (the daily cap) on an IST day"
           ok={ops.numbersAtDailyCap <= OPS_THRESHOLDS.numbersAtDailyCap}
           trigger="any"
           action="review that family's dose times and retry policy (first calls are protected; retries are cut first)."

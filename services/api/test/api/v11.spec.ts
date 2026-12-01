@@ -1,3 +1,4 @@
+import { RULES } from '@tasalli/contracts';
 import { hmacSha256Hex } from '@tasalli/integrations';
 import { ApiEventsWorker } from '../../src/doses/api-events.worker';
 import { auth, createApp, Harness, WEBHOOK_SECRET } from './harness';
@@ -154,14 +155,14 @@ describe('v1.1: billing, remind, devices, languages', () => {
       expect(h.publisher.named('dose.remind')).toHaveLength(0);
     });
 
-    it('safety rule 5: refused with 429 once the number has had 6 calls today across all accounts', async () => {
+    it('safety rule 5: refused with 429 once the number has had the day\'s maximum calls across all accounts', async () => {
       const { token, person } = await setup('+919999900001');
       await consent(person);
       const id = await firstDose();
-      // 6 calls today to the same number, placed for another account's person
+      // the day's maximum calls to the same number, placed for another account's person
       const other = await h.login('+919999900002');
       const op = (await h.http().post('/people').set(auth(other)).send({ isSelf: false, nickname: 'Dad', fullName: 'Ramesh Sharma', phone: '+919876543211', language: 'hi' }).expect(201)).body.id;
-      for (let i = 0; i < 6; i++) await h.db.query(`insert into calls (person_id, purpose, provider, status, created_at) values ($1, 'reminder', 'fake', 'completed', $2)`, [op, h.clock.now()]);
+      for (let i = 0; i < RULES.maxCallsPerNumberPerDay; i++) await h.db.query(`insert into calls (person_id, purpose, provider, status, created_at) values ($1, 'reminder', 'fake', 'completed', $2)`, [op, h.clock.now()]);
       expect((await h.http().post(`/doses/${id}/remind`).set(auth(token)).expect(429)).body.code).toBe('daily_cap');
       expect(h.publisher.named('dose.remind')).toHaveLength(0);
     });

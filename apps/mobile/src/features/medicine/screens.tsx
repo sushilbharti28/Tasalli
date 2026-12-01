@@ -53,12 +53,10 @@ import { buildPreviewText, speechLocale } from './preview';
 import {
   addTime,
   ALL_DAYS,
-  callTimesWith,
   findTime,
   HOUR_STEPS,
   hourlyTimes,
   isNight,
-  MAX_CALLS_PER_DAY,
   normaliseOften,
   oftenProblems,
   removeTime,
@@ -96,6 +94,8 @@ export interface MedStepProps {
   person: Person;
   /** This person's other medicines. */
   meds: Medicine[];
+  /** The day's calls after this change; `over` = above the daily limit and adding calls (blocks Next). */
+  limit?: { times: string[]; over: boolean };
 }
 
 const STEP_MIN = 15;
@@ -533,11 +533,21 @@ function TimeStepper({
   );
 }
 
+/** "That makes 9 calls a day for Papa (1:15 AM, 5:15 AM, …). The most is 8: …" */
+function callsText(t: TFunction, times: string[], name: string): string {
+  return t('addMed.when.calls', {
+    n: times.length,
+    name,
+    times: times.map(displayHhmm).join(', '),
+  });
+}
+
 export function WhenStep({
   draft: d,
   update,
   person,
   known,
+  limit,
 }: MedStepProps & { known: KnownTime[] }) {
   const { t } = useTranslation();
   const w = d.when;
@@ -555,7 +565,6 @@ export function WhenStep({
     setWhen(addTime(w, meal, food, same?.time));
   };
   const problems = whenProblems(w, amountTextOf(d) || '-');
-  const calls = callTimesWith(known, w).length;
   const first = problems[0];
   const problemText = first
     ? first.kind === 'window' || first.kind === 'order'
@@ -563,8 +572,8 @@ export function WhenStep({
       : first.kind === 'duplicate'
         ? t('addMed.when.duplicate', { time: displayHhmm(first.time) })
         : null
-    : calls > MAX_CALLS_PER_DAY
-      ? t('addMed.when.calls', { n: calls, name: person.nickname })
+    : limit?.over
+      ? callsText(t, limit.times, person.nickname ?? '')
       : null;
 
   return (
@@ -948,7 +957,7 @@ function OftenEditor({
   );
 }
 
-export function OftenStep({ draft: d, update, person }: MedStepProps) {
+export function OftenStep({ draft: d, update, person, limit }: MedStepProps) {
   const { t, i18n } = useTranslation();
   const w = d.when;
   const setWhen = (next: WhenDraft) => update((x) => ({ ...x, when: next }));
@@ -1067,6 +1076,7 @@ export function OftenStep({ draft: d, update, person }: MedStepProps) {
       {oftenProblems(w).some((p) => p.kind === 'amount') ? (
         <Hint text={t('med.required')} warn />
       ) : null}
+      {limit?.over ? <Hint text={callsText(t, limit.times, person.nickname ?? '')} warn /> : null}
     </>
   );
 }
