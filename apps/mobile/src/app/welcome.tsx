@@ -222,36 +222,13 @@ function Worry({ t, reduce }: { t: number; reduce: boolean }) {
 function Call({ t, reduce }: { t: number; reduce: boolean }) {
   const { t: tr } = useTranslation();
   const display = callDisplay(t);
-  const first = speaking(CALL.tasalli, t);
-  const ring = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reduce) return;
-    const wiggle = Animated.sequence([
-      Animated.timing(ring, { toValue: 1, duration: 110, useNativeDriver: true }),
-      Animated.timing(ring, { toValue: -1, duration: 220, useNativeDriver: true }),
-      Animated.timing(ring, { toValue: 0, duration: 120, useNativeDriver: true }),
-    ]);
-    Animated.loop(wiggle, { iterations: 4 }).start();
-  }, [reduce, ring]);
 
   return (
     <View style={{ flex: 1 }} accessible accessibilityLabel={tr('story.call.a11y')}>
       <Text style={s.whose}>{tr('story.call.whose')}</Text>
       <View style={s.handsetWrap}>
-        <Waves active={first === 'talking'} reduce={reduce} />
-        <Animated.View
-          style={[
-            s.handset,
-            {
-              transform: [
-                {
-                  rotate: ring.interpolate({ inputRange: [-1, 1], outputRange: ['-8deg', '8deg'] }),
-                },
-              ],
-            },
-          ]}
-        >
+        {/* No decorative motion (founder): no wiggle, no sound waves. */}
+        <View style={s.handset}>
           <View style={s.disp}>
             <Text style={s.dispText}>
               {display.state === 'calling'
@@ -264,7 +241,7 @@ function Call({ t, reduce }: { t: number; reduce: boolean }) {
               <View key={k} style={s.key} />
             ))}
           </View>
-        </Animated.View>
+        </View>
       </View>
       <View style={{ gap: space.md }}>
         <Voice
@@ -314,15 +291,15 @@ function Voice({
   return (
     <View style={{ alignItems: align, gap: space.xs }}>
       <View style={[s.spk, them && { flexDirection: 'row-reverse' }]}>
-        <Bars active={state === 'talking'} reduce={reduce} />
         <Text style={s.spkText}>{who}</Text>
       </View>
       <View style={[s.cap, { justifyContent: align }]}>
         {words.map((w, k) => {
           const style = { opacity: k < said ? 1 : 0.18 };
+          // Founder 2 Dec 2026: an example name, highlighted, instead of a dashed blank.
           return w.startsWith(BLANK) ? (
-            <View key={k} style={[s.blank, style]}>
-              <Text style={s.blankText}>{tr('story.call.blank')}</Text>
+            <View key={k} style={[s.name, style]}>
+              <Text style={s.nameText}>{tr('story.call.exampleName')}</Text>
             </View>
           ) : (
             <Text key={k} style={[s.capText, style]}>
@@ -345,85 +322,6 @@ function Voice({
   );
 }
 
-/** Five small bars that bounce while someone is speaking. */
-function Bars({ active, reduce }: { active: boolean; reduce: boolean }) {
-  const vals = useRef([0, 1, 2, 3, 4].map(() => new Animated.Value(0))).current;
-  useEffect(() => {
-    if (!active || reduce) {
-      vals.forEach((v) => v.setValue(0));
-      return;
-    }
-    const loops = vals.map((v, k) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.delay([0, 100, 250, 50, 180][k]!),
-          Animated.timing(v, { toValue: 1, duration: 250, useNativeDriver: true }),
-          Animated.timing(v, { toValue: 0, duration: 250, useNativeDriver: true }),
-        ]),
-      ),
-    );
-    loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
-  }, [active, reduce, vals]);
-  return (
-    <View style={s.bars}>
-      {vals.map((v, k) => (
-        <Animated.View
-          key={k}
-          style={[
-            s.bar,
-            {
-              transform: [{ scaleY: v.interpolate({ inputRange: [0, 1], outputRange: [1, 3.5] }) }],
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
-/** Sound waves around the handset while Tasalli speaks. */
-function Waves({ active, reduce }: { active: boolean; reduce: boolean }) {
-  const vals = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
-  useEffect(() => {
-    vals.forEach((v) => v.setValue(0));
-    if (!active || reduce) return;
-    const loops = vals.map((v, k) =>
-      Animated.sequence([
-        Animated.delay(k * 530),
-        Animated.loop(
-          Animated.timing(v, {
-            toValue: 1,
-            duration: 1600,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: true,
-          }),
-        ),
-      ]),
-    );
-    loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
-  }, [active, reduce, vals]);
-  return (
-    <>
-      {vals.map((v, k) => (
-        <Animated.View
-          key={k}
-          pointerEvents="none"
-          style={[
-            s.wave,
-            {
-              opacity: v.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.8, 0] }),
-              transform: [
-                { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.6] }) },
-              ],
-            },
-          ]}
-        />
-      ))}
-    </>
-  );
-}
 
 function Know({ t, reduce }: { t: number; reduce: boolean }) {
   const { t: tr } = useTranslation();
@@ -551,14 +449,8 @@ const s = StyleSheet.create({
   bar: { width: 3, height: 4, borderRadius: 2, backgroundColor: c.hi },
   cap: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 5, rowGap: 2, alignItems: 'center' },
   capText: { color: c.ink, fontSize: 17, lineHeight: 26, fontWeight: '500' },
-  blank: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: c.hi,
-    borderRadius: 6,
-    paddingHorizontal: 6,
-  },
-  blankText: { color: c.hi, fontSize: 14, lineHeight: 22 },
+  name: { backgroundColor: c.hi, borderRadius: 6, paddingHorizontal: 6 },
+  nameText: { color: c.onHi, fontSize: 17, lineHeight: 26, fontWeight: '600' },
   meaning: { color: c.soft, fontSize: 13 },
   // know
   lockTime: {

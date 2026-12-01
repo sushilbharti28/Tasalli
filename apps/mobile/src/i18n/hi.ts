@@ -312,7 +312,7 @@ const hi: Messages = {
       onCall: 'कॉल पर\n{{time}}',
       tasalli: 'तसल्ली',
       papa: 'पापा',
-      blank: 'नाम',
+      exampleName: 'रमेश',
       say: 'नमस्ते {blank} जी, तसल्ली ऐप से बोल रहे हैं। नाश्ते के बाद वाली दवाई का समय हो गया है।',
       sayMeaning: '',
       reply: 'हाँ, ले ली।',
