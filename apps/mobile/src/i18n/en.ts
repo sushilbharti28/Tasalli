@@ -582,6 +582,7 @@ const en = {
       untilDate: 'Until a date',
       forDays: 'For a number of days',
       endsOn: 'Last day',
+      pickDate: 'Opens a calendar',
       days: 'Days',
       perTime: 'Different dosage or days at different times?',
       perTimeHint:

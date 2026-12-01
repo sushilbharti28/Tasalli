@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Speech from 'expo-speech';
 import { router } from 'expo-router';
@@ -113,6 +114,70 @@ export function timeLabel(t: TFunction, x: { meal: Meal | null; food: TimeFood }
 }
 
 /** "Mon, 1 Dec" in the app language; falls back to the ISO date. */
+/** "2026-12-18" <-> a local Date at midnight (the calendar works in the phone's local day). */
+export function dateFromIso(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y!, m! - 1, d!);
+}
+export function isoFromDate(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/**
+ * A date row: − and + move one day; tapping the date opens Android's calendar (founder 2 Dec 2026).
+ * Days before `min` can't be picked.
+ */
+export function DateStepper({
+  label,
+  date,
+  min,
+  onChange,
+  testID,
+}: {
+  label: string;
+  date: string;
+  min: string;
+  onChange: (date: string) => void;
+  testID?: string;
+}) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const picked = (e: DateTimePickerEvent, d?: Date) => {
+    setOpen(false);
+    if (e.type === 'set' && d) {
+      const iso = isoFromDate(d);
+      onChange(iso < min ? min : iso);
+    }
+  };
+  return (
+    <>
+      <Stepper
+        label={label}
+        value={displayDate(date, i18n.language)}
+        onValuePress={() => setOpen(true)}
+        valueHint={t('addMed.often.pickDate')}
+        onLess={() => onChange(addDays(date, -1))}
+        onMore={() => onChange(addDays(date, 1))}
+        canLess={date > min}
+        lessLabel={t('addMed.often.earlier', { what: label })}
+        moreLabel={t('addMed.often.later', { what: label })}
+        testID={testID}
+      />
+      {open ? (
+        <DateTimePicker
+          value={dateFromIso(date)}
+          mode="date"
+          display="calendar"
+          minimumDate={dateFromIso(min)}
+          onChange={picked}
+          testID={testID ? `${testID}-calendar` : undefined}
+        />
+      ) : null}
+    </>
+  );
+}
+
 export function displayDate(date: string, lang: string): string {
   try {
     const [y, m, d] = date.split('-').map(Number);
@@ -862,14 +927,11 @@ function OftenEditor({
               moreLabel="+1"
               testID={`${prefix}-every-n`}
             />
-            <Stepper
+            <DateStepper
               label={t('addMed.often.starting')}
-              value={displayDate(every.start, i18n.language)}
-              onLess={() => onChange({ ...every, start: addDays(every.start, -1) })}
-              onMore={() => onChange({ ...every, start: addDays(every.start, 1) })}
-              canLess={every.start > startDate}
-              lessLabel={t('addMed.often.earlier', { what: t('addMed.often.starting') })}
-              moreLabel={t('addMed.often.later', { what: t('addMed.often.starting') })}
+              date={every.start}
+              min={startDate}
+              onChange={(start) => onChange({ ...every, start })}
               testID={`${prefix}-start`}
             />
             <Hint
@@ -982,14 +1044,11 @@ export function OftenStep({ draft: d, update, person }: MedStepProps) {
         />
       </ChipRow>
       {w.until.kind === 'date' ? (
-        <Stepper
+        <DateStepper
           label={t('addMed.often.endsOn')}
-          value={displayDate(w.until.date, i18n.language)}
-          onLess={() => setUntil({ kind: 'date', date: addDays(lastDay, -1) })}
-          onMore={() => setUntil({ kind: 'date', date: addDays(lastDay, 1) })}
-          canLess={lastDay > w.startDate}
-          lessLabel={t('addMed.often.earlier', { what: t('addMed.often.endsOn') })}
-          moreLabel={t('addMed.often.later', { what: t('addMed.often.endsOn') })}
+          date={lastDay}
+          min={w.startDate}
+          onChange={(date) => setUntil({ kind: 'date', date })}
           testID="until-date-value"
         />
       ) : null}

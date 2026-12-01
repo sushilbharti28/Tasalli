@@ -586,6 +586,7 @@ const hi: Messages = {
       untilDate: 'किसी तारीख़ तक',
       forDays: 'कुछ दिनों के लिए',
       endsOn: 'आखिरी दिन',
+      pickDate: 'कैलेंडर खुलेगा',
       days: 'दिन',
       perTime: 'अलग-अलग समय पर अलग खुराक या दिन?',
       perTimeHint:
