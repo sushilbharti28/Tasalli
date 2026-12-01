@@ -14,7 +14,7 @@ import { EventsService } from '../queues/events.service';
 import { localDateRangeToUtc } from './dose-times';
 
 export const MAX_RANGE_DAYS = 92;
-/** Extra reminder requests per number per day, so the queue cannot be flooded; call-engine enforces the 6/day cap itself. */
+/** Extra reminder requests per number per day, so the queue cannot be flooded; call-engine enforces the daily cap (rule 5) itself. */
 export const MAX_EXTRA_REMINDERS_PER_DAY = 3;
 /** A dose may be marked taken up to this long before it is due (parent took it early). */
 export const MARK_TAKEN_EARLY_MINUTES = 120;
@@ -112,7 +112,7 @@ export class DosesService {
 
   /**
    * One extra reminder call. Only for missed or upcoming doses of a consented, unpaused,
-   * unblocked person (safety rule 3). Counts toward the 6 calls per number per day
+   * unblocked person (safety rule 3). Counts toward the daily calls per number cap (rule 5)
    * across all accounts (rule 5): refused here if the number already had 6 today, and
    * call-engine checks again when it places the call.
    */

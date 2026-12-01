@@ -100,7 +100,7 @@ paths:
   /doses/{doseId}/remind:
     parameters: [ { name: doseId, in: path, required: true, schema: { type: string, format: uuid } } ]
     post:
-      summary: One extra reminder call for this dose (counts toward the 6 calls per number per day cap)
+      summary: One extra reminder call for this dose (counts toward the 8 calls per number per day cap)
       description: Only for doses that are missed or upcoming, and only for people who are consented, not paused and not blocked. Another account's dose returns 404.
       responses:
         '202': { description: Queued }

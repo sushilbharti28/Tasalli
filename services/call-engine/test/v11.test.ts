@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RULES } from '../src/contracts-values.js';
 import { FakeClock } from '../src/clock.js';
 import { defaultConfig } from '../src/engine/deps.js';
 import { Engine } from '../src/engine/engine.js';
@@ -364,7 +365,7 @@ describe('dose.remind (one more reminder from the API)', () => {
       if (block === 'consent') w.store.state.people.get(w.mom.id)!.consent = 'declined';
       if (block === 'blocked') await w.store.blockNumber(PARENT, 'key_9');
       if (block === 'billing') w.store.state.subscriptions.length = 0;
-      if (block === 'cap') for (let i = 0; i < 6; i++) await w.store.insertCall({ personId: w.mom.id, purpose: 'reminder', callGroupId: null, attempt: 0, provider: 'fake', status: 'completed' }, w.clock.now());
+      if (block === 'cap') for (let i = 0; i < RULES.maxCallsPerNumberPerDay; i++) await w.store.insertCall({ personId: w.mom.id, purpose: 'reminder', callGroupId: null, attempt: 0, provider: 'fake', status: 'completed' }, w.clock.now());
       w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }] });
       await remind(w);
       expect(w.provider.callsTo(PARENT), block).toHaveLength(before);

@@ -9,5 +9,5 @@ export const REMINDER_KEYS: Record<string, ReplyIntent> = { '1': 'confirm', '2':
 export const CONSENT_KEYS: Record<string, ReplyIntent> = { '1': 'confirm', '9': 'stop' };
 export const RULES = {
   retryCount: 2, retryGapMinutes: 10, snoozeMinutes: 15, maxSnoozesPerDose: 1, groupWindowMinutes: 30,
-  maxCallsPerNumberPerDay: 6, maxPeoplePerAccount: 4,
+  maxCallsPerNumberPerDay: 8, maxPeoplePerAccount: 4,
 } as const;

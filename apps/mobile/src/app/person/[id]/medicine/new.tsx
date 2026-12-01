@@ -26,7 +26,7 @@ import {
 } from '@/features/medicine/draft';
 import { draftFromMedicine, duplicateOf } from '@/features/medicine/edit';
 import { findLookAlikes } from '@/features/medicine/lookalike';
-import { callTimesWith, knownTimes, MAX_CALLS_PER_DAY } from '@/features/medicine/schedule';
+import { callLimit, knownTimes } from '@/features/medicine/schedule';
 import {
   CheckStep,
   ConsentStrip,
@@ -119,12 +119,20 @@ export default function AddMedicine() {
       const base = cur ?? draftNow;
       return typeof patch === 'function' ? patch(base) : { ...base, ...patch };
     });
-  const props: MedStepProps = { draft: draftNow, update, person, meds };
+  // Calls of the day before this change: the others' times, plus the medicine's own when editing it.
+  const before = [
+    ...known.map((k) => k.time),
+    ...(data.editing?.schedules ?? []).map((x) => (x.localTime ?? '').slice(0, 5)),
+  ];
+  const limit = callLimit(known, draftNow.when, before);
+  const props: MedStepProps = { draft: draftNow, update, person, meds, limit };
 
-  const tooManyCalls = callTimesWith(known, draftNow.when).length > MAX_CALLS_PER_DAY;
+  const tooManyCalls = limit.over;
   const dup = duplicateOf(draftNow, meds);
   const ready =
-    isStepValid(step, draftNow) && !(step === 'when' && tooManyCalls) && !(step === 'name' && dup);
+    isStepValid(step, draftNow) &&
+    !((step === 'when' || step === 'often') && tooManyCalls) &&
+    !(step === 'name' && dup);
   const next = () => {
     const n = nextStep(step, draftNow.kind);
     if (n && ready) setStep(n);

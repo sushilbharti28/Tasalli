@@ -34,8 +34,8 @@ beforeAll(async () => {
     await call('2027-01-09T03:33:00Z', g2, 0, '2027-01-09T03:35:00Z');
     await call('2027-01-09T03:43:00Z', g2, 1, '2027-01-09T03:45:00Z');
     await call('2027-01-09T03:53:00Z', g2, 2, null); // no final status: stuck
-    // A number that hit the cap: 6 calls on 2027-01-09 IST (the 3 above + 3 more).
-    for (const m of ['05', '15', '25']) await call(`2027-01-09T06:${m}:00Z`, g2, 2, `2027-01-09T06:${m}:30Z`);
+    // A number that hit the cap: 8 calls on 2027-01-09 IST (the 3 above + 5 more).
+    for (const m of ['05', '15', '25', '35', '45']) await call(`2027-01-09T06:${m}:00Z`, g2, 2, `2027-01-09T06:${m}:30Z`);
   } finally {
     await c.end();
   }
@@ -59,6 +59,6 @@ describe('getOpsMetrics (call operations, scaling triggers)', () => {
     expect(m.stuckCallsNow).toBe(open);
     expect(open).toBeGreaterThanOrEqual(1);
     expect(m.busiestFiveMinutes).toBe(1);
-    expect(m.callsPerParentPerDay).toBe(1); // 7 calls / 1 parent / 7 days
+    expect(m.callsPerParentPerDay).toBe(1.29); // 9 calls / 1 parent / 7 days
   });
 });

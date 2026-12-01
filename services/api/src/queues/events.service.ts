@@ -28,7 +28,7 @@ export class EventsService {
     await this.publisher.publish(QUEUES.callEngine, JOBS.testCall, { userId: job.userId }, { jobId: `test_${job.userId}_${this.clock.now().getTime()}` });
   }
 
-  /** One extra reminder call for a dose. call-engine re-checks consent, block list and the 6/day cap. */
+  /** One extra reminder call for a dose. call-engine re-checks consent, block list and the daily cap. */
   async doseRemindRequested(doseId: string) {
     await this.publisher.publish(QUEUES.callEngine, JOBS.doseRemind, { doseId }, { jobId: `remind_${doseId}_${this.clock.now().getTime()}` });
   }

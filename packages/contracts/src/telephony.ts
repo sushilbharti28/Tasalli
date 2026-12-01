@@ -86,6 +86,7 @@ export const RULES = {
   snoozeMinutes: 15,
   maxSnoozesPerDose: 1,
   groupWindowMinutes: 30,
-  maxCallsPerNumberPerDay: 6,
+  /** Founder 2 Dec 2026: 8 (was 6), so every-4-hours plus two other times fits. Retries count too. */
+  maxCallsPerNumberPerDay: 8,
   maxPeoplePerAccount: 4,
 } as const;

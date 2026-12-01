@@ -1,6 +1,9 @@
 import type { Pool } from 'pg';
 import { getReadPool } from './db';
 
+/** Safety rule 5 (founder 2 Dec 2026): calls per number per day. Mirrors RULES.maxCallsPerNumberPerDay in packages/contracts. */
+export const DAILY_CAP = 8;
+
 /**
  * Call operations: the numbers that say when to scale (docs/architecture.md, section 3 and 4.0).
  * Each has a threshold; crossing it triggers the mitigation already planned for it.
@@ -16,7 +19,7 @@ export interface OpsMetrics {
   unansweredAfterRetries: { missed: number; ended: number; rate: number | null };
   /** Doses missed without any call (engine down, or retries cut by the daily cap). */
   missedWithoutCall: number;
-  /** Phone numbers that reached 6 calls on an IST day. */
+  /** Phone numbers that reached the daily cap (rule 5, 8 calls) on an IST day. */
   numbersAtDailyCap: number;
   /** Calls with no final status 15+ minutes after dialling, right now (the sweeper should leave none). */
   stuckCallsNow: number;
@@ -75,7 +78,7 @@ export async function getOpsMetrics(opts: { now?: Date; days?: number; db?: Pool
            from calls c join people p on p.id = c.person_id
           where c.purpose <> 'test' and ${inWindow('c.created_at')}
             and not (c.status = 'failed' and c.provider_call_id is null)
-          group by 1, 2 having count(*) >= 6) x`,
+          group by 1, 2 having count(*) >= ${DAILY_CAP}) x`,
       args,
     ),
     db.query<{ n: number }>(

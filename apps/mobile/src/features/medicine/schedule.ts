@@ -61,7 +61,8 @@ export interface WhenDraft {
 /** A schedule as the app sends it. `repeat` is PENDING CONTRACT: only sent to the in-app mock for now. */
 export type ScheduleOut = ScheduleInput & { repeat?: Repeat };
 
-export const MAX_CALLS_PER_DAY = 6;
+/** Safety rule 5: calls per number per day (founder 2 Dec 2026: 8, was 6). Same as RULES.maxCallsPerNumberPerDay. */
+export const MAX_CALLS_PER_DAY = 8;
 /** "Every X hours" choices: 2 or 3 hours would be more than MAX_CALLS_PER_DAY calls. */
 export const HOUR_STEPS = [4, 6, 8, 12] as const;
 
@@ -240,7 +241,11 @@ export function setPerTime(w: WhenDraft, on: boolean, amountText: string, dose =
         dose: t.dose ?? dose,
       })),
     };
-  return { ...w, perTime: false, times: w.times.map(({ often: _o, amountText: _a, dose: _d, ...t }) => t) };
+  return {
+    ...w,
+    perTime: false,
+    times: w.times.map(({ often: _o, amountText: _a, dose: _d, ...t }) => t),
+  };
 }
 
 /** The schedules to send, one per time, in the order of the day. */
@@ -305,6 +310,20 @@ export function knownTimes(
     }
   }
   return [...map.values()].sort((a, b) => dayOrder(a.time) - dayOrder(b.time));
+}
+
+/**
+ * The day's calls after this change, and whether to block it (founder 2 Dec 2026): only a change that goes over the
+ * daily limit AND adds calls is blocked, so editing a person who is already at or over it is never stuck.
+ * `before` is the call times of the day before the change. "Every X hours" counts every call it makes.
+ */
+export function callLimit(
+  existing: KnownTime[],
+  w: WhenDraft,
+  before: string[],
+): { times: string[]; over: boolean } {
+  const times = callTimesWith(existing, w);
+  return { times, over: times.length > MAX_CALLS_PER_DAY && times.length > new Set(before).size };
 }
 
 /** Distinct call times in a day once this medicine is added (same time = one call). */
