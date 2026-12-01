@@ -308,7 +308,7 @@ const en = {
       onCall: 'On call\n{{time}}',
       tasalli: 'Tasalli',
       papa: 'Papa',
-      blank: 'name',
+      exampleName: 'रमेश',
       say: 'नमस्ते {blank} जी, तसल्ली ऐप से बोल रहे हैं। नाश्ते के बाद वाली दवाई का समय हो गया है।',
       sayMeaning: '"Namaste (their name) ji. It\'s time for the after-breakfast medicine."',
       reply: 'हाँ, ले ली।',

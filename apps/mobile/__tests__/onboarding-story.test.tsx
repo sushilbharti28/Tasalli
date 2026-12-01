@@ -49,8 +49,9 @@ describe('story timeline', () => {
     expect(autoNext(0, 1e9, false)).toBeNull();
   });
 
-  it('uses a blank, not a real name, in both languages', () => {
+  it('shows the example name "रमेश" where the name goes, in both languages (founder 2 Dec 2026)', () => {
     for (const m of [en, hi]) {
+      expect(m.story.call.exampleName).toBe('रमेश');
       expect(captionWords(m.story.call.say)).toContain('{blank}');
       expect(m.story.call.say).not.toMatch(/\{\{/);
     }
