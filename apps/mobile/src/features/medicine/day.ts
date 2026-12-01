@@ -25,7 +25,7 @@ export interface DayCall {
 }
 
 /** How often one schedule runs: weekdays, a repeat (PENDING CONTRACT, demo only), or every day. */
-export function oftenOf(s: { daysOfWeek?: number[] | null; startDate?: string | null; repeat?: Repeat }): Often {
+export function oftenOf(s: { daysOfWeek?: number[] | null; startDate?: string | null; repeat?: Repeat | null }): Often {
   if (s.repeat) return { kind: 'every', every: s.repeat.every, unit: s.repeat.unit, start: s.startDate ?? '' };
   if (s.daysOfWeek?.length && s.daysOfWeek.length < 7) return { kind: 'weekdays', days: [...s.daysOfWeek] };
   return { kind: 'daily' };
