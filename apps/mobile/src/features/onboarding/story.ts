@@ -12,6 +12,8 @@ export const DWELL: Record<SceneKey, number> = { worry: 5200, call: 10500, know:
 
 /** Worry scene: when each thought bubble pops in. */
 export const THOUGHT_AT = [900, 2400] as const;
+/** Worry scene: when the "?" between you and Papa fades in (between the two thoughts). */
+export const APART_Q_AT = 1600;
 /**
  * Know scene (founder 2 Dec 2026): Papa says "nahi" on the call, then the notification reaches your
  * phone. Only a dose not taken is notified (27 Nov 2026), never a retry in progress or a taken dose.

@@ -326,8 +326,11 @@ const en = {
     worry: {
       thought1: 'Did Papa take his BP tablet today?',
       thought2: "I can't call him every morning…",
-      clock: '9:00',
-      clockNote: 'Tuesday morning, at work',
+      you: 'You',
+      youWhere: 'at work',
+      papa: 'Papa',
+      papaWhere: 'at home',
+      apartA11y: 'You are at work. Papa is at home.',
       title: 'A reminder call for every dose, ',
       titleHi: 'so no one has to worry',
       sub: 'For you and your loved ones.',
@@ -415,7 +418,6 @@ const en = {
       qLoved: "Which language should {{label}}'s calls be in?",
       qSelf: 'Which language should your calls be in?',
       soon: 'Coming soon',
-      hint: "More languages are on the way. They appear here as soon as they're ready, with no app update.",
     },
     when: {
       say: 'Pick when medicines are taken, then set the exact time.',

@@ -150,6 +150,8 @@ describe('story screen', () => {
     await mount();
     await act(async () => jest.advanceTimersByTime(60_000));
     expect(screen.getByText("I can't call him every morning…")).toBeTruthy();
+    expect(screen.getByLabelText('You are at work. Papa is at home.')).toBeTruthy();
+    expect(screen.queryByText('9:00')).toBeNull();
     await fireEvent.press(screen.getByTestId('story-next'));
     expect(screen.getByText(/On call/)).toBeTruthy();
     expect(screen.getByText('"Yes, I took it."')).toBeTruthy();
