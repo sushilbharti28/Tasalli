@@ -77,6 +77,10 @@ export class PgStore implements Store {
     await this.q(`insert into consent_events (person_id, result, via, call_id) values ($1, $2, $3, $4)`,
       [e.personId, e.result, e.via, e.callId]);
   }
+  async countConsentEvents(personId: string) {
+    const rows = (await this.q(`select count(*)::text as n from consent_events where person_id = $1`, [personId])) as Array<{ n: string }>;
+    return Number(rows[0]?.n ?? 0);
+  }
   async isBlocked(phone: string) {
     return (await this.q(`select 1 from blocked_numbers where phone_e164 = $1`, [phone])).length > 0;
   }

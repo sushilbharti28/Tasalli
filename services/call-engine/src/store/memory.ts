@@ -128,6 +128,9 @@ export class MemoryStore implements Store {
     p.consent = state;
     if (state === 'consented') p.consentAt = at;
   }
+  async countConsentEvents(personId: string) {
+    return this.state.consentEvents.filter((e) => e.personId === personId).length;
+  }
   async insertConsentEvent(e: { personId: string; result: ConsentEventResult; via: ConsentEventVia; callId: string | null }) {
     this.state.consentEvents.push({ ...e });
   }

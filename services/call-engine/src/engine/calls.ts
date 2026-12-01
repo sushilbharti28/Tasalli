@@ -156,9 +156,11 @@ export async function afterNoConfirmation(d: Deps, groupId: string, attemptCode:
   }
 }
 
-export async function placeConsent(d: Deps, personId: string, attempt: number): Promise<void> {
+export async function placeConsent(d: Deps, personId: string, attempt: number, answers?: number): Promise<void> {
   const person = await d.store.getPerson(personId);
   if (!person || person.deleted || person.consent === 'consented' || person.consent === 'opted_out') return;
+  // A retry is dropped once the person has answered since it was queued (e.g. said "nahi" on a "Call again").
+  if (answers !== undefined && (await d.store.countConsentEvents(personId)) > answers) return;
   if (await d.store.isBlocked(person.phone)) return;
   const user = await d.store.getUser(person.ownerUserId);
   const lang = callLanguage(d, person.language, person.id);
@@ -179,7 +181,8 @@ export async function placeConsent(d: Deps, personId: string, attempt: number): 
 
 export async function consentUnanswered(d: Deps, personId: string, attempt: number): Promise<void> {
   if (attempt < RULES.retryCount) {
-    await d.queue.add('consent.retry', { personId, attempt: attempt + 1 }, { delayMs: RULES.retryGapMinutes * MINUTE, jobId: `cretry_${personId}_${attempt + 1}` });
+    const answers = await d.store.countConsentEvents(personId);
+    await d.queue.add('consent.retry', { personId, attempt: attempt + 1, answers }, { delayMs: RULES.retryGapMinutes * MINUTE, jobId: `cretry_${personId}_${attempt + 1}` });
     return;
   }
   const person = await d.store.getPerson(personId);

@@ -40,7 +40,7 @@ export class Engine {
       case 'consent.call': return placeConsent(d, (data as EngineJobs['consent.call']).personId, 0);
       case 'consent.retry': {
         const j = data as EngineJobs['consent.retry'];
-        return placeConsent(d, j.personId, j.attempt);
+        return placeConsent(d, j.personId, j.attempt, j.answers);
       }
       case 'dose.remind': return doseRemind(d, (data as EngineJobs['dose.remind']).doseId);
       case 'summary.evening': {
