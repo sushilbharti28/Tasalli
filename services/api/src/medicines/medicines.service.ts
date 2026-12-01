@@ -3,6 +3,7 @@ import { isInMealWindow, type Meal } from '@tasalli/contracts';
 import { DateTime } from 'luxon';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/decorators';
+import { conflictWith } from '../common/http-errors';
 import { Clock, CLOCK } from '../common/clock';
 import { Db, Queryable } from '../db/db.service';
 import { DoseGenerator } from '../doses/dose-generator.service';
@@ -121,6 +122,11 @@ interface NormalisedSchedule {
   endDate: string | null;
 }
 
+/** "Glycomet  500 " and "glycomet 500" are the same name; strength is part of the name. */
+export function sameNameKey(name: string, strength?: string | null): string {
+  return `${name} ${strength ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
 @Injectable()
 export class MedicinesService {
   constructor(
@@ -202,6 +208,26 @@ export class MedicinesService {
     });
   }
 
+  /**
+   * Founder 2 Dec 2026: one person can't have two active medicines with the same full name (name + strength,
+   * ignoring case and spaces), nor two that they call by the same name (the call couldn't tell them apart).
+   * 409 duplicate_medicine / duplicate_spoken_name, with the other medicine's id so the app can open it.
+   */
+  private async checkNames(q: Queryable, personId: string, dto: MedicineCreateDto, selfId: string | null) {
+    const others = (
+      await q.query<MedicineRow>(
+        'select * from medicines where person_id = $1 and active and ($2::uuid is null or id <> $2) order by created_at',
+        [personId, selfId],
+      )
+    ).rows;
+    const full = sameNameKey(dto.stripName, dto.strengthText);
+    const same = others.find((m) => sameNameKey(m.strip_name, m.strength_text) === full);
+    if (same) throw conflictWith('duplicate_medicine', 'This person already has this medicine', same.id);
+    const spoken = sameNameKey(dto.spokenName);
+    const said = others.find((m) => sameNameKey(m.spoken_name) === spoken);
+    if (said) throw conflictWith('duplicate_spoken_name', 'Another medicine already has this name on the call', said.id);
+  }
+
   private async checkNumberLabel(q: Queryable, personId: string, label: number | null | undefined, selfId: string | null) {
     if (label == null) return;
     const clash = await this.db.one(
@@ -241,6 +267,7 @@ export class MedicinesService {
     const result = await this.db.tx(async (c) => {
       const person = await this.people.getOwned(c, user.id, personId, true);
       const schedules = this.validate(dto, person);
+      await this.checkNames(c, personId, dto, null);
       await this.checkNumberLabel(c, personId, dto.numberLabel, null);
       const m = (await this.db.one<MedicineRow>(
         c,
@@ -270,6 +297,7 @@ export class MedicinesService {
       const { medicine: before, person } = await this.getOwned(c, user, medicineId, true);
       if (!before.active) throw new BadRequestException('This medicine was stopped; add it again instead');
       const wanted = this.validate(dto, person);
+      await this.checkNames(c, person.id, dto, medicineId);
       await this.checkNumberLabel(c, person.id, dto.numberLabel, medicineId);
       const today = localToday(this.clock.now(), person.time_zone);
       const existing = await this.schedulesFor(c, [medicineId], today);

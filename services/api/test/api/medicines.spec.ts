@@ -36,6 +36,23 @@ describe('medicines, look-alike, doses, consent gating', () => {
   const doses = async (from = '2026-11-20', to = '2026-11-27') =>
     (await h.http().get(`/people/${personId}/doses?from=${from}&to=${to}`).set(auth(token)).expect(200)).body as any[];
 
+  it('same name (with strength, any case/spaces) or same name on the call is refused, on add and edit (founder 2 Dec 2026)', async () => {
+    const first = (await addMed(tablet({ stripName: 'Glycomet', strengthText: '500', spokenName: 'Sugar wali' })).expect(201)).body.medicine;
+    const dup = await addMed(tablet({ stripName: '  glycomet ', strengthText: '500', spokenName: 'Raat wali' })).expect(409);
+    expect(dup.body).toMatchObject({ code: 'duplicate_medicine', id: first.id });
+    await addMed(tablet({ stripName: 'Glycomet', strengthText: '1000', spokenName: 'Badi sugar wali' })).expect(201); // other strength: fine
+    const said = await addMed(tablet({ stripName: 'Amlong', spokenName: 'sugar  WALI' })).expect(409);
+    expect(said.body).toMatchObject({ code: 'duplicate_spoken_name', id: first.id });
+    const amlong = (await addMed(tablet({ stripName: 'Amlong', spokenName: 'BP wali' })).expect(201)).body.medicine;
+    // Editing: keeping its own name is fine; taking another medicine's name is not.
+    await h.http().patch(`/medicines/${amlong.id}`).set(auth(token)).send(tablet({ stripName: 'Amlong', spokenName: 'BP wali goli' })).expect(200);
+    const edit = await h.http().patch(`/medicines/${amlong.id}`).set(auth(token)).send(tablet({ stripName: 'Glycomet', strengthText: '500', spokenName: 'BP wali goli' })).expect(409);
+    expect(edit.body).toMatchObject({ code: 'duplicate_medicine', id: first.id });
+    // A stopped medicine doesn't count.
+    await h.http().delete(`/medicines/${first.id}`).set(auth(token)).expect(204);
+    await addMed(tablet({ stripName: 'Glycomet', strengthText: '500', spokenName: 'Sugar wali' })).expect(201);
+  });
+
   it('meal: stored and returned; a time outside the meal window is refused; custom times keep meal null', async () => {
     const r = (await addMed(tablet({ schedules: [
       { localTime: '08:00', amountText: '1 tablet', food: 'before', meal: 'breakfast' },
@@ -47,7 +64,7 @@ describe('medicines, look-alike, doses, consent gating', () => {
     const bad = await addMed(tablet({ stripName: 'Other', schedules: [{ localTime: '20:00', amountText: '1 tablet', food: 'before', meal: 'breakfast' }] })).expect(400);
     expect(bad.body.code).toBe('outside_meal_window');
     await addMed(tablet({ stripName: 'Other', schedules: [{ localTime: '09:00', amountText: '1 tablet', food: 'after', meal: 'brunch' }] })).expect(400);
-    await addMed(tablet({ stripName: 'Late', schedules: [{ localTime: '00:30', amountText: '1 tablet', food: 'any', meal: 'bedtime' }] })).expect(201);
+    await addMed(tablet({ stripName: 'Late', spokenName: 'Raat wali', schedules: [{ localTime: '00:30', amountText: '1 tablet', food: 'any', meal: 'bedtime' }] })).expect(201);
   });
 
   it('creates no doses before consent, and none for a blocked number even after', async () => {

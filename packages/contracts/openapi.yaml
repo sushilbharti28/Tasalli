@@ -70,10 +70,10 @@ paths:
     post:
       summary: Add a medicine with its schedules. Response includes any look-alike conflict.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MedicineCreate' } } } }
-      responses: { '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/MedicineSaved' } } } } }
+      responses: { '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/MedicineSaved' } } } }, '409': { description: 'code duplicate_medicine: the person already has an active medicine with the same name and strength (case and spaces ignored); code duplicate_spoken_name: another active medicine has the same name on the call. Body has id: the other medicine.' } }
   /medicines/{medicineId}:
     parameters: [ { name: medicineId, in: path, required: true, schema: { type: string, format: uuid } } ]
-    patch: { summary: Edit a medicine, requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/MedicineCreate' } } } }, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MedicineSaved' } } } } } }
+    patch: { summary: Edit a medicine, requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/MedicineCreate' } } } }, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MedicineSaved' } } } }, '409': { description: 'duplicate_medicine or duplicate_spoken_name, as for POST (the medicine itself is not counted)' } } }
     delete: { summary: Stop this medicine, responses: { '204': { description: Stopped } } }
   /medicines/{medicineId}/preview:
     parameters: [ { name: medicineId, in: path, required: true, schema: { type: string, format: uuid } } ]
