@@ -6,14 +6,28 @@
 export const SCENES = ['worry', 'call', 'know'] as const;
 export type SceneKey = (typeof SCENES)[number];
 
-/** How long each scene stays before the next one starts (ms). The last scene waits for the user. */
-export const DWELL: Record<SceneKey, number> = { worry: 5200, call: 10500, know: 6200 };
+/** How long each scene stays before the next one starts (ms). After the last one the story clears
+ * away and the closing screen (Get started) settles in. */
+export const DWELL: Record<SceneKey, number> = { worry: 5200, call: 10500, know: 7500 };
 
 /** Worry scene: when each thought bubble pops in. */
 export const THOUGHT_AT = [900, 2400] as const;
-/** Know scene: when each notification drops in. */
-/** Only a missed dose is notified (founder, 27 Nov 2026): never a retry in progress, never a taken dose. */
-export const NOTIFY_AT = [900] as const;
+/**
+ * Know scene (founder 2 Dec 2026): Papa says "nahi" on the call, then the notification reaches your
+ * phone. Only a dose not taken is notified (27 Nov 2026), never a retry in progress or a taken dose.
+ * The real push for "said not taken" is dose_missed with reason said_not_taken.
+ */
+export const KNOW = {
+  ask: 300,
+  no: 1500,
+  send: 2600,
+  sendDur: 800,
+  notify: 3400,
+  pulse: 4300,
+} as const;
+
+/** How long the story takes to clear away before the closing screen comes in (ms). */
+export const LEAVE_MS = 450;
 
 /** Call scene: the phone rings, connects, Tasalli speaks, then Papa answers. */
 export const CALL = {
@@ -50,10 +64,10 @@ export function callDisplay(t: number): { state: 'calling' } | { state: 'onCall'
 }
 
 /**
- * The scene to move to at time `t`, or null to stay. Auto-advance is off when the user asked for
- * less motion or uses a screen reader, and it never leaves the last scene on its own.
+ * The scene to move to at time `t`, or null to stay. SCENES.length means the closing screen.
+ * Auto-advance is off when the user asked for less motion or uses a screen reader.
  */
 export function autoNext(index: number, t: number, auto: boolean): number | null {
-  if (!auto || index >= SCENES.length - 1) return null;
+  if (!auto || index >= SCENES.length) return null;
   return t >= DWELL[SCENES[index]!] ? index + 1 : null;
 }

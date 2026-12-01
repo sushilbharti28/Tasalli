@@ -10,6 +10,7 @@ import {
   callDisplay,
   captionWords,
   DWELL,
+  KNOW,
   speaking,
   wordsSaid,
 } from '@/features/onboarding/story';
@@ -41,12 +42,26 @@ describe('story timeline', () => {
     expect(callDisplay(60_000)).toEqual({ state: 'onCall', time: '00:09' });
   });
 
-  it('moves on after each dwell, never leaves the last scene, and stays put without auto', () => {
+  it('moves on after each dwell, then to the closing screen, and stays put without auto', () => {
     expect(autoNext(0, DWELL.worry - 1, true)).toBeNull();
     expect(autoNext(0, DWELL.worry, true)).toBe(1);
     expect(autoNext(1, DWELL.call, true)).toBe(2);
-    expect(autoNext(2, 1e9, true)).toBeNull();
+    expect(autoNext(2, DWELL.know - 1, true)).toBeNull();
+    expect(autoNext(2, DWELL.know, true)).toBe(3);
+    expect(autoNext(3, 1e9, true)).toBeNull();
     expect(autoNext(0, 1e9, false)).toBeNull();
+  });
+
+  it('the know scene shows Papa saying no before the notification (founder 2 Dec 2026)', () => {
+    expect(KNOW.no).toBeGreaterThan(KNOW.ask);
+    expect(KNOW.notify).toBeGreaterThan(KNOW.no);
+    expect(KNOW.notify).toBeGreaterThanOrEqual(KNOW.send);
+    expect(KNOW.pulse).toBeGreaterThan(KNOW.notify);
+    expect(DWELL.know).toBeGreaterThan(KNOW.pulse + 1000);
+    for (const m of [en, hi]) expect(m.story.know.no).toBe('नहीं, नहीं ली।');
+    // No placeholder left in any language (founder 2 Dec 2026).
+    expect(en.story.call.sayMeaning).toContain('Ramesh');
+    for (const m of [en, hi]) expect(JSON.stringify(m.story)).not.toMatch(/their name|tablet\b(?! today)/);
   });
 
   it('shows the example name "रमेश" where the name goes, in both languages (founder 2 Dec 2026)', () => {
@@ -89,7 +104,7 @@ describe('story screen', () => {
     jest.restoreAllMocks();
   });
 
-  it('plays the three scenes by itself, then waits for Get started', async () => {
+  it('plays the three scenes by itself, clears away, then waits on Get started', async () => {
     await mount();
     expect(screen.queryByText('Did Papa take his BP tablet today?')).toBeNull();
     await act(async () => jest.advanceTimersByTime(1000));
@@ -98,17 +113,31 @@ describe('story screen', () => {
     expect(screen.getByText("Papa's phone")).toBeTruthy();
     await act(async () => jest.advanceTimersByTime(DWELL.call + 200));
     expect(screen.getByText('always know')).toBeTruthy();
-    await act(async () => jest.advanceTimersByTime(30_000));
-    expect(screen.getByText('Papa missed his 9 PM tablet')).toBeTruthy();
-    expect(screen.getByText('Get started')).toBeTruthy();
+    expect(screen.queryByText('Get started')).toBeNull();
+    await act(async () => jest.advanceTimersByTime(KNOW.notify + 500));
+    expect(screen.getByText("No, I didn't.", { exact: false })).toBeTruthy();
+    expect(screen.getByText("Papa hasn't taken his 9 PM medicine")).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(DWELL.know));
+    // The story clears away (LEAVE_MS), then the closing screen comes in.
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(screen.queryByText('always know')).toBeNull();
     expect(screen.queryByTestId('story-skip')).toBeNull();
+    expect(
+      screen.getByText('Medicine reminder calls for you and your loved ones, in your language.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Get started')).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(30_000));
+    expect(screen.getByText('Get started')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('story-next'));
     expect(screen.getByText('story-done')).toBeTruthy();
   });
 
-  it('Skip ends the story and is remembered', async () => {
+  it('Skip goes to the closing screen; Get started ends the story and is remembered', async () => {
     await mount();
     await fireEvent.press(screen.getByTestId('story-skip'));
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(screen.getByText('Get started')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('story-next'));
     expect(screen.getByText('story-done')).toBeTruthy();
     // A fresh provider reads the saved flag.
     await screen.unmount();
@@ -124,5 +153,11 @@ describe('story screen', () => {
     await fireEvent.press(screen.getByTestId('story-next'));
     expect(screen.getByText(/On call/)).toBeTruthy();
     expect(screen.getByText('"Yes, I took it."')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('story-next'));
+    expect(screen.getByText("Papa hasn't taken his 9 PM medicine")).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(60_000));
+    expect(screen.queryByText('Get started')).toBeNull();
+    await fireEvent.press(screen.getByTestId('story-next'));
+    expect(screen.getByText('Get started')).toBeTruthy();
   });
 });
