@@ -1,24 +1,38 @@
-import React from 'react';
-import { View } from 'react-native';
+/**
+ * A person's page in the light look (founder 2 Dec 2026, canvas page 4): header with name, masked number, call
+ * language and consent; their day (one card per call); medicines with looks, times and dosage; pause calls; add a
+ * medicine; remove the person (with a confirmation). Dosage shown as saved (rule 1); masked number only (rule 8).
+ */
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { dosageLabel } from '@/features/medicine/draft';
 import { api, unwrap } from '@/api/client';
-import { AppText, Button, Card, LoadError, Loading, Screen } from '@/components/ui';
+import type { Medicine } from '@/api/types';
+import { LightHeader } from '@/components/LightHeader';
+import { Button, LoadError, Loading, Screen, Toggle } from '@/components/ui';
 import { consentView } from '@/features/consent/state';
+import { dayCalls, oftenOf } from '@/features/medicine/day';
+import { dosageLabel } from '@/features/medicine/draft';
+import { describeOften, timeLabel } from '@/features/medicine/screens';
 import { useAsync } from '@/hooks/useAsync';
+import { forgetPerson } from '@/lib/storage';
 import { displayHhmm } from '@/lib/time';
-import { space } from '@/theme';
+import { usePeople } from '@/people/PeopleContext';
+import { colors, dark, radius, space } from '@/theme';
 
 export default function PersonDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { reload: reloadPeople } = usePeople();
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [busy, setBusy] = useState(false);
   const { data, error, reload } = useAsync(async () => {
     const [person, meds] = await Promise.all([
       unwrap(api.GET('/people/{personId}', { params: { path: { personId: id } } })),
       unwrap(api.GET('/people/{personId}/medicines', { params: { path: { personId: id } } })),
     ]);
-    return { person, meds };
+    return { person, meds: meds.filter((m) => m.active !== false) };
   }, [id]);
 
   useFocusEffect(
@@ -27,45 +41,201 @@ export default function PersonDetail() {
     }, [reload]),
   );
 
-  if (error) return <Screen><LoadError onRetry={reload} /></Screen>;
-  if (!data) return <Screen><Loading /></Screen>;
+  if (error)
+    return (
+      <Screen>
+        <LoadError onRetry={reload} />
+      </Screen>
+    );
+  if (!data)
+    return (
+      <Screen>
+        <Loading />
+      </Screen>
+    );
   const { person, meds } = data;
+  const name = person.nickname ?? '';
   const view = consentView(person);
+  const calls = dayCalls(meds);
+  const words = {
+    dosage: t('addMed.when.dosage'),
+    chammach: t('med.unit.chammach'),
+    ml: t('med.unit.ml'),
+  };
+
+  const looks = (m: Medicine) => {
+    const a = m.appearance ?? {};
+    const parts = [
+      a.colourPrimary && t(`colours.${a.colourPrimary}`),
+      a.shape && t(`med.shapes.${a.shape}`),
+      a.size && t(`med.sizes.${a.size}`),
+      a.keptIn && t(`med.kept.${a.keptIn}`),
+    ].filter(Boolean);
+    return [`"${m.spokenName}"`, ...parts].join(' · ');
+  };
+  const whenOf = (m: Medicine) =>
+    (m.schedules ?? [])
+      .map(
+        (s) =>
+          `${displayHhmm((s.localTime ?? '').slice(0, 5))} · ${dosageLabel(s.amountText ?? '', words)} · ${describeOften(t, i18n.language, oftenOf(s))}`,
+      )
+      .join('\n');
+
+  async function setPaused(paused: boolean) {
+    await api.PATCH('/people/{personId}', { params: { path: { personId: id } }, body: { paused } });
+    await Promise.all([reload(), reloadPeople()]);
+  }
+  async function remove() {
+    setBusy(true);
+    try {
+      await api.DELETE('/people/{personId}', { params: { path: { personId: id } } });
+      await forgetPerson(id);
+      await reloadPeople();
+      router.replace('/');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const consentText = {
+    confirmed: t('person.status.yes'),
+    calling: t('person.status.waiting'),
+    waiting: t('person.status.waiting'),
+    declined: t('person.status.no'),
+    opted_out: t('person.status.blocked'),
+  }[view];
 
   return (
-    <Screen testID="person-detail">
-      <Stack.Screen options={{ title: person.nickname ?? '' }} />
-      {view !== 'confirmed' ? (
-        <Card>
-          <AppText>{t('today.consentPending', { name: person.nickname })}</AppText>
-          <Button kind="secondary" title={t('consent.title', { name: person.nickname })} onPress={() => router.push({ pathname: '/person/[id]/consent', params: { id } })} />
-        </Card>
-      ) : null}
-      <AppText variant="title">{t('person.medicines')}</AppText>
-      {meds.length === 0 ? <AppText variant="muted">{t('person.noMedicines')}</AppText> : null}
-      <View style={{ gap: space.md }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }} testID="person-detail">
+      <Stack.Screen options={{ headerShown: false }} />
+      <LightHeader title={name} onBack={() => router.back()}>
+        <Text style={s.sub}>
+          {[
+            person.fullName,
+            person.phoneMasked,
+            person.language ? t(`lang.${person.language}`) : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+        {person.isSelf ? null : (
+          <Pressable
+            onPress={() => router.push({ pathname: '/person/[id]/consent', params: { id } })}
+            accessibilityRole="button"
+            style={[s.badge, view === 'confirmed' ? s.badgeOk : s.badgeWait]}
+            testID="person-consent"
+          >
+            <Text style={[s.badgeText, { color: view === 'confirmed' ? '#8FE3BC' : '#FFD166' }]}>
+              {consentText}
+            </Text>
+          </Pressable>
+        )}
+      </LightHeader>
+      <Screen
+        footer={
+          <Button
+            title={t('person.addMedicineFull')}
+            onPress={() => router.push({ pathname: '/person/[id]/medicine/new', params: { id } })}
+            testID="add-medicine"
+          />
+        }
+      >
+        {calls.length ? (
+          <>
+            <Text style={s.section}>
+              {person.isSelf ? t('day.titleSelf') : t('day.title', { name })} ·{' '}
+              {t('person.callsCount', { count: calls.length })}
+            </Text>
+            {calls.map((c) => (
+              <View key={c.time} style={s.card} testID={`person-call-${c.time}`}>
+                <Text style={s.muted}>
+                  {[displayHhmm(c.time), timeLabel(t, c)].filter(Boolean).join(' · ')}
+                </Text>
+                <Text style={s.strong}>
+                  {c.items
+                    .map((x) => `${x.stripName} · ${dosageLabel(x.amountText, words)}`)
+                    .join('   ')}
+                </Text>
+              </View>
+            ))}
+          </>
+        ) : null}
+        <Text style={s.section}>{t('person.medicines')}</Text>
+        {meds.length === 0 ? <Text style={s.muted}>{t('person.noMedicines')}</Text> : null}
         {meds.map((m) => (
-          <Card key={m.id} testID={`medicine-${m.stripName}`}>
-            <AppText style={{ fontWeight: '700', fontSize: 18 }}>{m.spokenName}</AppText>
-            <AppText variant="muted">
-              {t(`med.kind.${m.kind}`)} · {m.stripName}
+          <View key={m.id} style={s.card} testID={`medicine-${m.stripName}`}>
+            <Text style={s.medName}>
+              {m.stripName}
               {m.strengthText ? ` ${m.strengthText}` : ''}
               {m.numberLabel != null ? ` · #${m.numberLabel}` : ''}
-            </AppText>
-            {m.schedules.map((s, i) => (
-              <AppText key={i}>
-                {displayHhmm(s.localTime)} · {dosageLabel(s.amountText ?? '', {
-                  dosage: t('addMed.when.dosage'),
-                  chammach: t('med.unit.chammach'),
-                  ml: t('med.unit.ml'),
-                })}{' '}
-                · {t(`med.foods.${s.food}`)}
-              </AppText>
-            ))}
-          </Card>
+            </Text>
+            <Text style={s.muted}>
+              {t(`med.kind.${m.kind}`)} · {looks(m)}
+            </Text>
+            <Text style={s.muted}>{whenOf(m)}</Text>
+          </View>
         ))}
-      </View>
-      <Button title={t('person.addMedicine')} onPress={() => router.push({ pathname: '/person/[id]/medicine/new', params: { id } })} testID="add-medicine" />
-    </Screen>
+        <View style={s.card}>
+          <Toggle
+            label={person.isSelf ? t('settings.pauseSelf') : t('settings.pause', { name })}
+            hint={t('person.pauseHint')}
+            value={!!person.paused}
+            onChange={(v) => void setPaused(v)}
+            testID="person-pause"
+          />
+        </View>
+        {confirmRemove ? (
+          <View style={[s.card, { gap: space.sm }]}>
+            <Text style={s.strong}>{t('settings.deleteConfirm', { name })}</Text>
+            <Button
+              kind="danger"
+              title={t('settings.deletePerson', { name })}
+              onPress={() => void remove()}
+              loading={busy}
+              testID="person-remove-yes"
+            />
+            <Button
+              kind="link"
+              title={t('common.cancel')}
+              onPress={() => setConfirmRemove(false)}
+            />
+          </View>
+        ) : (
+          <Button
+            kind="link"
+            title={t('person.remove', { name })}
+            onPress={() => setConfirmRemove(true)}
+            testID="person-remove"
+          />
+        )}
+      </Screen>
+    </View>
   );
 }
+
+const s = StyleSheet.create({
+  sub: { color: dark.soft, fontSize: 14 },
+  badge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    minHeight: 28,
+    justifyContent: 'center',
+  },
+  badgeOk: { backgroundColor: 'rgba(143,227,188,0.18)' },
+  badgeWait: { backgroundColor: 'rgba(255,209,102,0.18)' },
+  badgeText: { fontSize: 13, fontWeight: '700' },
+  section: { fontSize: 14, fontWeight: '700', color: colors.inkMuted, marginTop: space.xs },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: space.md,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  muted: { fontSize: 13, color: colors.inkMuted, lineHeight: 19 },
+  strong: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  medName: { fontSize: 16, fontWeight: '700', color: colors.ink },
+});
