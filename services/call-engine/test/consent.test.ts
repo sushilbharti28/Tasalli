@@ -72,6 +72,20 @@ describe('consent call', () => {
     expect(w.mom.consent).toBe('pending');
   });
 
+  it('a queued retry is dropped once they answer a "Call again" in between (founder 2 Dec 2026)', async () => {
+    const w = pendingWorld();
+    await consentCall(w); // no answer: retry queued for +10 min
+    await w.advance(3);
+    w.provider.script(PARENT, { answer: 'answered', inputs: [{ say: 'nahi' }] });
+    await consentCall(w); // the family taps "Call again"; this time they answer "nahi"
+    expect(w.mom.consent).toBe('declined');
+    const answered = w.store.consentEvents().length;
+    expect(answered).toBe(1);
+    await w.advance(30);
+    expect(w.provider.callsTo(PARENT)).toHaveLength(2); // the old retry did not ring
+    expect(w.store.consentEvents()).toHaveLength(answered);
+  });
+
   it('no consent call to a blocked number', async () => {
     const w = pendingWorld();
     await w.store.blockNumber(PARENT, 'admin');

@@ -26,7 +26,8 @@ export interface EngineJobs {
   /** Internal: the snoozed call, 15 minutes later. */
   'reminder.snooze': { callGroupId: string };
   /** Internal: retry an unanswered consent call. */
-  'consent.retry': { personId: string; attempt: number };
+  /** `answers`: how many consent answers the person had when the retry was queued; any newer answer drops it. */
+  'consent.retry': { personId: string; attempt: number; answers?: number };
   /** Internal: 20:00 in the parent's time zone: emit the evening_summary alert for that local date. */
   'summary.evening': { personId: string; localDate: string; /** v1.7: planned time (ISO); a job planned for an older time is skipped. */ at?: string };
   /** Internal (v1.7): one alert for the doses a person missed while the engine was down. */

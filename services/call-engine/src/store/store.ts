@@ -43,6 +43,8 @@ export interface Store {
   listSchedulablePeople(): Promise<PersonRow[]>;
   setPersonConsent(personId: string, state: ConsentState, at: Date): Promise<void>;
   insertConsentEvent(e: { personId: string; result: ConsentEventResult; via: ConsentEventVia; callId: string | null }): Promise<void>;
+  /** How many consent answers (yes, no, opt-out, no answer) the person has on record. */
+  countConsentEvents(personId: string): Promise<number>;
 
   isBlocked(phone: string): Promise<boolean>;
   /** Returns true if the number was newly blocked. */
