@@ -139,7 +139,10 @@ export default function PersonDetail() {
                 </Text>
                 <Text style={s.strong}>
                   {c.items
-                    .map((x) => `${x.stripName} · ${dosageLabel(x.amountText, words)}`)
+                    .map(
+                      (x) =>
+                        `${x.stripName}${x.rule ? ` (${timeLabel(t, x.rule)})` : ''} · ${dosageLabel(x.amountText, words)}`,
+                    )
                     .join('   ')}
                 </Text>
               </View>

@@ -71,7 +71,8 @@ export default function Day() {
             {call.items.map((x) => (
               <View key={x.medicineId} style={{ gap: 2 }}>
                 <Text style={s.item}>
-                  {x.stripName} · {dosageLabel(x.amountText, words)}
+                  {x.stripName}
+                  {x.rule ? ` (${timeLabel(t, x.rule)})` : ''} · {dosageLabel(x.amountText, words)}
                 </Text>
                 <Text style={s.muted}>{describeOften(t, i18n.language, x.often)}</Text>
               </View>
@@ -109,7 +110,12 @@ const s = StyleSheet.create({
     padding: space.md,
     gap: space.sm,
   },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+  cardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: 8,
+  },
   time: { color: c.cardInk, fontSize: 18, fontWeight: '700' },
   item: { color: c.cardInk, fontSize: 15 },
   muted: { color: c.cardMuted, fontSize: 13, flexShrink: 1, textAlign: 'right' },

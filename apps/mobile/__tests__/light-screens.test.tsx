@@ -29,7 +29,7 @@ describe('light look (founder 2 Dec 2026)', () => {
     await open(() => `/person/${mockControl.db.people[0]!.id}`);
     expect(screen.getByTestId('light-header')).toBeTruthy();
     expect(screen.getByText('✓ Said yes to reminder calls')).toBeTruthy();
-    expect(screen.getByText(/Papa's day · 3 calls/)).toBeTruthy();
+    expect(screen.getByText(/Papa's day · 2 calls/)).toBeTruthy(); // 8:00 and 8:30 after food share one call
     await press('person-pause');
     await settle();
     expect(mockControl.db.people[0]!.paused).toBe(true);

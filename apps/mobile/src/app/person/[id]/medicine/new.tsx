@@ -121,8 +121,13 @@ export default function AddMedicine() {
     });
   // Calls of the day before this change: the others' times, plus the medicine's own when editing it.
   const before = [
-    ...known.map((k) => k.time),
-    ...(data.editing?.schedules ?? []).map((x) => (x.localTime ?? '').slice(0, 5)),
+    ...known,
+    ...(data.editing?.schedules ?? []).map((x) => ({
+      time: (x.localTime ?? '').slice(0, 5),
+      food: (x.food === 'before' || x.food === 'after' ? x.food : 'any') as
+        'before' | 'after' | 'any',
+      meal: x.meal ?? null,
+    })),
   ];
   const limit = callLimit(known, draftNow.when, before);
   const props: MedStepProps = { draft: draftNow, update, person, meds, limit };

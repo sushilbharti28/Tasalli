@@ -10,6 +10,7 @@
  * Safety rule 1: amounts are the family's own words, sent verbatim. Safety rule 7: times and dates are the person's
  * local time. Safety rule 5: a person gets at most MAX_CALLS_PER_DAY calls; medicines at the same time share one.
  */
+import { callTimesOfDay, type CallKind } from './calls';
 import type { Medicine, ScheduleInput } from '@/api/types';
 import {
   ANY_TIME,
@@ -318,12 +319,30 @@ export function knownTimes(
  * `before` is the call times of the day before the change. "Every X hours" counts every call it makes.
  */
 export function callLimit(
-  existing: KnownTime[],
+  existing: CallSlot[],
   w: WhenDraft,
-  before: string[],
+  before: CallSlot[],
 ): { times: string[]; over: boolean } {
-  const times = callTimesWith(existing, w);
-  return { times, over: times.length > MAX_CALLS_PER_DAY && times.length > new Set(before).size };
+  // Close times share a call the way the call engine groups them (calls.ts, founder 2 Dec 2026).
+  const times = callTimesOfDay([...existing, ...slotsOf(w)]);
+  return {
+    times,
+    over: times.length > MAX_CALLS_PER_DAY && times.length > callTimesOfDay(before).length,
+  };
+}
+
+/** A dose time with its food rule, for counting calls. */
+export type CallSlot = CallKind & { time: string };
+
+/** This medicine's dose times as call slots; "every X hours" makes one per call, the extra ones without a food rule. */
+export function slotsOf(w: WhenDraft): CallSlot[] {
+  if (w.often.kind === 'hours' && w.times.length === 1) {
+    const first = w.times[0]!;
+    return hourlyTimes(first.time, w.often.every).map((time, k) =>
+      k === 0 ? { time, food: first.food, meal: first.meal } : { time, food: 'any' as const },
+    );
+  }
+  return w.times.map((t) => ({ time: t.time, food: t.food, meal: t.meal }));
 }
 
 /** Distinct call times in a day once this medicine is added (same time = one call). */

@@ -86,6 +86,8 @@ export const RULES = {
   snoozeMinutes: 15,
   maxSnoozesPerDose: 1,
   groupWindowMinutes: 30,
+  /** Founder 2 Dec 2026: doses within 30 minutes share a call when their food rules don't clash (calls.ts). */
+  mergeWindowMinutes: 30,
   /** Founder 2 Dec 2026: 8 (was 6), so every-4-hours plus two other times fits. Retries count too. */
   maxCallsPerNumberPerDay: 8,
   maxPeoplePerAccount: 4,

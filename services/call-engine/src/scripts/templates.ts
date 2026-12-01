@@ -52,6 +52,8 @@ export interface ScriptTemplates {
     step_item_one: string;    // no ordinal
     step_item_short: string;  // {ordinal} {spoken_name} {amount_text} {disambiguator} {extra_instruction}
     step_item_short_one: string;
+    /** Founder 2 Dec 2026: in a call that mixes a food-rule medicine with no-rule ones, that medicine's own food rule ({meal} {food_rel}). */
+    step_item_food?: string;
     /** {meal_phrase}: with food, "<meal> <relation>" (meal by the dose's local hour: <11 breakfast, 11-16 lunch, else dinner); with food=any, the day part. */
     step_meals: Record<'breakfast' | 'lunch' | 'dinner', string>;
     step_food_rel: Record<'before' | 'after' | 'with', string>;
@@ -180,6 +182,7 @@ export const HI_TEMPLATES: ScriptTemplates = {
     step_item_one: 'Aapki dawai, {amount_text} {strip_name} {strength} ki hai. {spoken_line} {appearance_phrase} {pack_phrase} {disambiguator} {extra_instruction}.',
     step_item_short: 'Aapki {ordinal} dawai, {amount_text} {strip_name} {strength} ki hai. {spoken_line} {disambiguator} {extra_instruction}.',
     step_item_short_one: 'Aapki dawai, {amount_text} {strip_name} {strength} ki hai. {spoken_line} {disambiguator} {extra_instruction}.',
+    step_item_food: 'Yeh {meal} {food_rel} leni hai.',
     step_meals: { breakfast: 'nashte', lunch: 'dopahar ke khane', dinner: 'raat ke khane' },
     step_food_rel: { before: 'se pehle', after: 'ke baad', with: 'ke saath' },
     step_day_part: { morning: 'subah ki', afternoon: 'dopahar ki', evening: 'shaam ki', night: 'raat ki' },
@@ -301,6 +304,7 @@ export const EN_TEMPLATES: ScriptTemplates = {
     step_item_one: 'Medicine: {strip_name} {strength}. {spoken_line} {amount_text}, {appearance_phrase}, {pack_phrase}, {disambiguator}. {extra_instruction}. When you have taken it, say "taken" or press 1.',
     step_item_short: '{ordinal} medicine: {strip_name} {strength}. {spoken_line} {amount_text}, {disambiguator}. {extra_instruction}. When you have taken it, say "taken" or press 1.',
     step_item_short_one: 'Medicine: {strip_name} {strength}. {spoken_line} {amount_text}, {disambiguator}. {extra_instruction}. When you have taken it, say "taken" or press 1.',
+    step_item_food: 'Take this one {food_rel} {meal}.',
     step_meals: { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner' },
     step_food_rel: { before: 'before', after: 'after', with: 'with' },
     step_day_part: { morning: 'morning', afternoon: 'afternoon', evening: 'evening', night: 'night' },

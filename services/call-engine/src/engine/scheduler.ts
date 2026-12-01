@@ -2,7 +2,8 @@ import { RULES } from '../contracts-values.js';
 import { MINUTE } from '../clock.js';
 import { jobId } from '../queue/jobs.js';
 import { localDay, nextLocalHour, occurrences, stillMatches } from '../scheduler/time.js';
-import { sameCallKind, type PersonRow } from '../types.js';
+import { type PersonRow, type ScheduleRow } from '../types.js';
+import { fitsCall } from '../contracts-values.js';
 import { alertFor, newGroupId, placeReminder } from './calls.js';
 import { engineWasUp, queueOutageAlert } from './dispatch.js';
 import { DateTime } from 'luxon';
@@ -82,8 +83,13 @@ export async function planAll(d: Deps): Promise<void> {
   for (const p of await d.store.listSchedulablePeople()) await d.queue.add('schedule.replan', { personId: p.id }, { jobId: `replan_${p.id}_${bucket}` });
 }
 
-/** A dose is due: group it with others due within 30 minutes (one call), then call. */
-export async function doseDue(d: Deps, doseId: string): Promise<void> {
+/**
+ * A dose is due: group it with others due within 30 minutes (one call), then call.
+ * Founder 2 Dec 2026: food rules that don't clash share the call, within 30 minutes (RULES.mergeWindowMinutes). A dose with
+ * no food rule followed within that window by one with a food rule waits for it (the call is at the food-rule time); a
+ * food-rule call also takes no-rule doses due up to 30 minutes before it. Before and after a meal are never in one call.
+ */
+export async function doseDue(d: Deps, doseId: string, waited = false): Promise<void> {
   const first = await d.store.getDose(doseId);
   if (!first || first.status !== 'upcoming' || first.callGroupId) return; // already grouped, confirmed or closed
   const person = await d.store.getPerson(first.personId);
@@ -96,7 +102,8 @@ export async function doseDue(d: Deps, doseId: string): Promise<void> {
   // Too late (v1.7): if the engine was DOWN at the dose time, do not call now; mark it missed and report it in one
   // alert per person. If the engine was up but busy (a dialling backlog), still call, up to backlogMaxMinutes late.
   const lateMs = now.getTime() - first.dueAt.getTime();
-  if (lateMs > RULES.groupWindowMinutes * MINUTE) {
+  // A dose that waited for a food-rule dose may be up to one more window late.
+  if (lateMs > (RULES.groupWindowMinutes + (waited ? RULES.mergeWindowMinutes : 0)) * MINUTE) {
     const busyNotDown = lateMs <= d.config.backlogMaxMinutes * MINUTE && await engineWasUp(d, first.dueAt);
     if (!busyNotDown) {
       if ((await d.store.setDoseStatus([doseId], ['upcoming'], 'missed')) > 0) await queueOutageAlert(d, person.id, first.dueAt, person.timeZone);
@@ -111,18 +118,37 @@ export async function doseDue(d: Deps, doseId: string): Promise<void> {
     return;
   }
   const firstSchedule = await d.store.getSchedule(first.scheduleId);
+  const win = RULES.mergeWindowMinutes * MINUTE;
+  if (!waited && firstSchedule?.food === 'any') {
+    // A food-rule dose due within 30 minutes after this one: its call takes this dose too. Check again just after it.
+    const later = await d.store.listDoses(person.id, new Date(first.dueAt.getTime() + 1), new Date(first.dueAt.getTime() + win));
+    for (const dose of later) {
+      if (dose.status !== 'upcoming' || dose.callGroupId) continue;
+      const sched = await d.store.getSchedule(dose.scheduleId);
+      const med = sched ? await d.store.getMedicine(sched.medicineId) : null;
+      if (!sched || sched.food === 'any' || !med?.active || !stillMatches(sched, person.timeZone, dose.dueAt)) continue;
+      const delayMs = dose.dueAt.getTime() - now.getTime() + MINUTE;
+      await d.queue.add('dose.due', { doseId, waited: true }, { delayMs: Math.max(delayMs, 0), jobId: `dose_${doseId}_waited` });
+      return;
+    }
+  }
   const groupId = newGroupId();
   const assigned = await d.store.transaction(async (tx) => {
     await tx.lockPerson(person.id);
-    const window = await tx.listDoses(person.id, first.dueAt, new Date(first.dueAt.getTime() + RULES.groupWindowMinutes * MINUTE));
+    // Same food rule: from this dose to 30 minutes later. No food rule: also up to 30 minutes before (they waited).
+    const from = firstSchedule?.food === 'any' ? first.dueAt : new Date(first.dueAt.getTime() - win);
+    const window = await tx.listDoses(person.id, from, new Date(first.dueAt.getTime() + win));
     const ids: string[] = [];
+    const kinds: Pick<ScheduleRow, 'food' | 'meal'>[] = firstSchedule ? [firstSchedule] : [];
     for (const dose of window) {
       if (dose.status !== 'upcoming' || dose.callGroupId) continue;
       const sched = await tx.getSchedule(dose.scheduleId);
       const med = sched ? await tx.getMedicine(sched.medicineId) : null;
       // Edited or removed since planning: the old dose must not be spoken.
       if (!sched || !med?.active || !stillMatches(sched, person.timeZone, dose.dueAt)) continue;
-      if (!sameCallKind(sched, firstSchedule)) continue; // same time window AND same food timing and meal in one call
+      if (dose.id !== first.id && dose.dueAt < first.dueAt && sched.food !== 'any') continue; // earlier food-rule doses have their own call
+      if (dose.id !== first.id && !fitsCall(kinds, sched)) continue; // never before and after a meal in one call
+      kinds.push(sched);
       ids.push(dose.id);
     }
     return ids.length ? tx.assignGroup(ids, groupId) : [];

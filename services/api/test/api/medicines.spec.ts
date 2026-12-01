@@ -53,6 +53,21 @@ describe('medicines, look-alike, doses, consent gating', () => {
     await addMed(tablet({ stripName: 'Glycomet', strengthText: '500', spokenName: 'Sugar wali' })).expect(201);
   });
 
+  it('daily call limit at save: over 8 and adding calls is refused with the times; close times merge (founder 2 Dec 2026)', async () => {
+    const every4 = ['01:15', '05:15', '09:15', '13:15', '17:15', '21:15'].map((localTime) => ({ localTime, amountText: '1', food: 'any' }));
+    await addMed(tablet({ stripName: 'Allegra', spokenName: 'allergy', schedules: every4 })).expect(201);
+    // 9:30 after breakfast merges with the 9:15 no-rule dose: still 6 calls
+    const amlo = (await addMed(tablet({ stripName: 'Amlong', spokenName: 'BP', schedules: [{ localTime: '09:30', amountText: '1', food: 'after', meal: 'breakfast' }] })).expect(201)).body.medicine;
+    // 3:00 and 11:00 (no rule) are new calls: 8, allowed
+    await addMed(tablet({ stripName: 'Two', spokenName: 'two', schedules: [{ localTime: '03:00', amountText: '1', food: 'any' }, { localTime: '11:00', amountText: '1', food: 'any' }] })).expect(201);
+    // a 9th call is refused, with the times
+    const r = await addMed(tablet({ stripName: 'Nine', spokenName: 'nine', schedules: [{ localTime: '19:00', amountText: '1', food: 'any' }] })).expect(409);
+    expect(r.body.code).toBe('too_many_calls');
+    expect(r.body.times).toHaveLength(9);
+    // editing a medicine without adding calls is fine even at the limit
+    await h.http().patch(`/medicines/${amlo.id}`).set(auth(token)).send(tablet({ stripName: 'Amlong', spokenName: 'BP goli', schedules: [{ localTime: '09:30', amountText: '1', food: 'after', meal: 'breakfast' }] })).expect(200);
+  });
+
   it('meal: stored and returned; a time outside the meal window is refused; custom times keep meal null', async () => {
     const r = (await addMed(tablet({ schedules: [
       { localTime: '08:00', amountText: '1 tablet', food: 'before', meal: 'breakfast' },

@@ -34,6 +34,7 @@ reminder:
   step_item_one: आपकी दवाई, {amount_text} {strip_name} {strength} की है। {spoken_line} {appearance_phrase} {pack_phrase} {disambiguator} {extra_instruction}।
   step_item_short: आपकी {ordinal}, {amount_text} {strip_name} {strength} की है। {spoken_line} {disambiguator} {extra_instruction}।
   step_item_short_one: आपकी दवाई, {amount_text} {strip_name} {strength} की है। {spoken_line} {disambiguator} {extra_instruction}।
+  step_item_food: यह {meal} {food_rel} लेनी है।
   step_meals:
     breakfast: नाश्ते
     lunch: दोपहर के खाने
