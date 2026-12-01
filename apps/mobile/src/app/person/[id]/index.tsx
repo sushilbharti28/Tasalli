@@ -12,9 +12,10 @@ import type { Medicine } from '@/api/types';
 import { LightHeader } from '@/components/LightHeader';
 import { Button, LoadError, Loading, Screen, Toggle } from '@/components/ui';
 import { consentView } from '@/features/consent/state';
-import { dayCalls, oftenOf } from '@/features/medicine/day';
+import { fullNameOf, looksOf, whenLinesOf } from '@/features/medicine/describe';
+import { dayCalls } from '@/features/medicine/day';
 import { dosageLabel } from '@/features/medicine/draft';
-import { describeOften, timeLabel } from '@/features/medicine/screens';
+import { timeLabel } from '@/features/medicine/screens';
 import { useAsync } from '@/hooks/useAsync';
 import { forgetPerson } from '@/lib/storage';
 import { displayHhmm } from '@/lib/time';
@@ -63,23 +64,8 @@ export default function PersonDetail() {
     ml: t('med.unit.ml'),
   };
 
-  const looks = (m: Medicine) => {
-    const a = m.appearance ?? {};
-    const parts = [
-      a.colourPrimary && t(`colours.${a.colourPrimary}`),
-      a.shape && t(`med.shapes.${a.shape}`),
-      a.size && t(`med.sizes.${a.size}`),
-      a.keptIn && t(`med.kept.${a.keptIn}`),
-    ].filter(Boolean);
-    return [`"${m.spokenName}"`, ...parts].join(' · ');
-  };
-  const whenOf = (m: Medicine) =>
-    (m.schedules ?? [])
-      .map(
-        (s) =>
-          `${displayHhmm((s.localTime ?? '').slice(0, 5))} · ${dosageLabel(s.amountText ?? '', words)} · ${describeOften(t, i18n.language, oftenOf(s))}`,
-      )
-      .join('\n');
+  const looks = (m: Medicine) => [`"${m.spokenName}"`, looksOf(t, m)].filter(Boolean).join(' · ');
+  const whenOf = (m: Medicine) => whenLinesOf(t, i18n.language, m).join('\n');
 
   async function setPaused(paused: boolean) {
     await api.PATCH('/people/{personId}', { params: { path: { personId: id } }, body: { paused } });
@@ -163,17 +149,30 @@ export default function PersonDetail() {
         <Text style={s.section}>{t('person.medicines')}</Text>
         {meds.length === 0 ? <Text style={s.muted}>{t('person.noMedicines')}</Text> : null}
         {meds.map((m) => (
-          <View key={m.id} style={s.card} testID={`medicine-${m.stripName}`}>
-            <Text style={s.medName}>
-              {m.stripName}
-              {m.strengthText ? ` ${m.strengthText}` : ''}
-              {m.numberLabel != null ? ` · #${m.numberLabel}` : ''}
-            </Text>
+          <Pressable
+            key={m.id}
+            onPress={() =>
+              router.push({
+                pathname: '/person/[id]/medicine/[medicineId]',
+                params: { id, medicineId: m.id! },
+              })
+            }
+            accessibilityRole="button"
+            accessibilityHint={t('medPage.change')}
+            style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}
+            testID={`medicine-${m.stripName}`}
+          >
+            <View style={s.medRow}>
+              <Text style={[s.medName, { flex: 1 }]}>{fullNameOf(m)}</Text>
+              <Text style={s.chev} accessibilityElementsHidden importantForAccessibility="no">
+                ›
+              </Text>
+            </View>
             <Text style={s.muted}>
               {t(`med.kind.${m.kind}`)} · {looks(m)}
             </Text>
             <Text style={s.muted}>{whenOf(m)}</Text>
-          </View>
+          </Pressable>
         ))}
         <View style={s.card}>
           <Toggle
@@ -238,4 +237,6 @@ const s = StyleSheet.create({
   muted: { fontSize: 13, color: colors.inkMuted, lineHeight: 19 },
   strong: { fontSize: 15, fontWeight: '700', color: colors.ink },
   medName: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  medRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  chev: { fontSize: 22, color: colors.inkMuted },
 });

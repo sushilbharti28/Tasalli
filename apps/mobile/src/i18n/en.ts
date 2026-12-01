@@ -524,6 +524,7 @@ const en = {
   addMed: {
     header: "{{name}}'s medicine {{n}} · step {{step}} of {{total}}",
     headerNamed: '{{med}} · step {{step}} of {{total}}',
+    headerEdit: 'Change {{med}}',
     back: 'Back',
     next: 'Next',
     name: {
@@ -609,6 +610,7 @@ const en = {
       change: 'Change',
       saveAnother: 'Save and add another medicine',
       saveDone: "Save, that's all for now",
+      saveChanges: 'Save changes',
     },
     describe: {
       hours: 'Every {{n}} hours',
@@ -625,6 +627,40 @@ const en = {
       opted_out: '{{name}} asked not to be called',
       details: 'Details',
     },
+  },
+  call: {
+    title: {
+      upcoming: 'Upcoming call',
+      calling: 'Calling {{name}} now',
+      callingSelf: 'Calling you now',
+      taken: 'Taken',
+      notTaken: 'Not taken',
+      paused: 'Paused',
+      stopped: 'Stopped',
+    },
+    upcoming: 'We call {{name}} at {{time}}.',
+    upcomingSelf: 'We call you at {{time}}.',
+    dueAt: 'Due at {{time}}',
+    takenAt: 'Taken at {{time}}',
+    inThisCall: 'In this call',
+    changeMed: 'Change {{med}}',
+  },
+  medPage: {
+    calls: '{{name}} calls it "{{spoken}}"',
+    callsSelf: 'You call it "{{spoken}}"',
+    looks: 'Looks',
+    when: 'When',
+    change: 'Change',
+    stop: 'Stop this medicine',
+    stopSure: 'Calls for {{med}} stop from now. Its history stays.',
+    stopYes: 'Yes, stop {{med}}',
+  },
+  dup: {
+    medicine: '{{name}} already has {{med}}. Change that one instead.',
+    medicineSelf: 'You already have {{med}}. Change that one instead.',
+    spoken: '{{name}} already calls {{med}} "{{spoken}}". Use a different name so {{name}} can tell them apart on the call.',
+    spokenSelf: 'You already call {{med}} "{{spoken}}". Use a different name so you can tell them apart on the call.',
+    open: 'Open {{med}}',
   },
   push: {
     channel: 'Missed doses',
