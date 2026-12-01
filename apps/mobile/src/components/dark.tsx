@@ -322,10 +322,15 @@ export function Stepper({
   lessLabel,
   moreLabel,
   warn,
+  onValuePress,
+  valueHint,
   testID,
 }: {
   label: string;
   value: string;
+  /** Makes the value tappable (e.g. opens a calendar); a small calendar mark shows next to it. */
+  onValuePress?: () => void;
+  valueHint?: string;
   onLess: () => void;
   onMore: () => void;
   canLess?: boolean;
@@ -355,14 +360,32 @@ export function Stepper({
         {label}
       </Text>
       {btn(onLess, canLess, '−', lessLabel, 'down')}
-      <Text
-        style={s.stepValue}
-        accessibilityLabel={`${label}, ${value}`}
-        accessibilityLiveRegion="polite"
-        testID={testID}
-      >
-        {value}
-      </Text>
+      {onValuePress ? (
+        <Pressable
+          onPress={onValuePress}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}, ${value}`}
+          accessibilityHint={valueHint}
+          style={({ pressed }) => [s.stepValueBtn, pressed && { opacity: 0.7 }]}
+          testID={testID ? `${testID}-pick` : undefined}
+        >
+          <View style={s.cal} accessibilityElementsHidden importantForAccessibility="no">
+            <View style={s.calTop} />
+          </View>
+          <Text style={s.stepValue} accessibilityLiveRegion="polite" testID={testID}>
+            {value}
+          </Text>
+        </Pressable>
+      ) : (
+        <Text
+          style={s.stepValue}
+          accessibilityLabel={`${label}, ${value}`}
+          accessibilityLiveRegion="polite"
+          testID={testID}
+        >
+          {value}
+        </Text>
+      )}
       {btn(onMore, canMore, '+', moreLabel, 'up')}
     </View>
   );
@@ -473,6 +496,24 @@ const s = StyleSheet.create({
   stepLabel: { flex: 1, color: c.soft, fontSize: 14 },
   stepBtn: { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' },
   stepSign: { color: c.hi, fontSize: 22, fontWeight: '700' },
+  stepValueBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 8,
+    borderRadius: radius.md,
+    backgroundColor: c.surface,
+  },
+  cal: {
+    width: 14,
+    height: 14,
+    borderRadius: 3,
+    borderWidth: 1.5,
+    borderColor: c.hi,
+    overflow: 'hidden',
+  },
+  calTop: { height: 4, backgroundColor: c.hi },
   stepValue: {
     minWidth: 84,
     textAlign: 'center',
