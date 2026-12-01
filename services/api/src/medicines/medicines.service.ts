@@ -1,5 +1,5 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { isInMealWindow, type Meal } from '@tasalli/contracts';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { callTimesOfDay, isInMealWindow, RULES, type CallKind, type Meal } from '@tasalli/contracts';
 import { DateTime } from 'luxon';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/decorators';
@@ -228,6 +228,36 @@ export class MedicinesService {
     if (said) throw conflictWith('duplicate_spoken_name', 'Another medicine already has this name on the call', said.id);
   }
 
+  /**
+   * Safety rule 5 at save time (founder 2 Dec 2026): a change that takes the person's day over the daily call limit AND
+   * adds calls is refused (409 too_many_calls, with the times). Calls counted the way the call engine groups doses
+   * (callTimesOfDay); days of the week are ignored, so this is the busiest possible day.
+   */
+  private async checkCallLimit(q: Queryable, person: PersonRow, wanted: NormalisedSchedule[], selfId: string | null) {
+    const today = localToday(this.clock.now(), person.time_zone);
+    const rows = (
+      await q.query<{ local_time: string; food: CallKind['food']; meal: string | null; medicine_id: string }>(
+        `select s.local_time::text, s.food, s.meal, s.medicine_id from schedules s join medicines m on m.id = s.medicine_id
+          where m.person_id = $1 and m.active and (s.end_date is null or s.end_date >= $2)`,
+        [person.id, today],
+      )
+    ).rows;
+    const slot = (r: (typeof rows)[number]) => ({ time: r.local_time.slice(0, 5), food: r.food, meal: r.meal });
+    const before = callTimesOfDay(rows.map(slot));
+    const after = callTimesOfDay([
+      ...rows.filter((r) => r.medicine_id !== selfId).map(slot),
+      ...wanted.map((w) => ({ time: w.localTime, food: w.food as CallKind['food'], meal: w.meal ?? null })),
+    ]);
+    if (after.length > RULES.maxCallsPerNumberPerDay && after.length > before.length) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'too_many_calls',
+        message: `That makes ${after.length} calls a day; the most is ${RULES.maxCallsPerNumberPerDay}`,
+        times: after,
+      });
+    }
+  }
+
   private async checkNumberLabel(q: Queryable, personId: string, label: number | null | undefined, selfId: string | null) {
     if (label == null) return;
     const clash = await this.db.one(
@@ -268,6 +298,7 @@ export class MedicinesService {
       const person = await this.people.getOwned(c, user.id, personId, true);
       const schedules = this.validate(dto, person);
       await this.checkNames(c, personId, dto, null);
+      await this.checkCallLimit(c, person, schedules, null);
       await this.checkNumberLabel(c, personId, dto.numberLabel, null);
       const m = (await this.db.one<MedicineRow>(
         c,
@@ -298,6 +329,7 @@ export class MedicinesService {
       if (!before.active) throw new BadRequestException('This medicine was stopped; add it again instead');
       const wanted = this.validate(dto, person);
       await this.checkNames(c, person.id, dto, medicineId);
+      await this.checkCallLimit(c, person, wanted, medicineId);
       await this.checkNumberLabel(c, person.id, dto.numberLabel, medicineId);
       const today = localToday(this.clock.now(), person.time_zone);
       const existing = await this.schedulesFor(c, [medicineId], today);

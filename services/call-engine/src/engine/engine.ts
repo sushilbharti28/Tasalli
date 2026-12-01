@@ -31,7 +31,10 @@ export class Engine {
     switch (name) {
       case 'schedule.plan_all': return planAll(d);
       case 'schedule.replan': return planPerson(d, (data as EngineJobs['schedule.replan']).personId);
-      case 'dose.due': return doseDue(d, (data as EngineJobs['dose.due']).doseId);
+      case 'dose.due': {
+        const j = data as EngineJobs['dose.due'];
+        return doseDue(d, j.doseId, j.waited);
+      }
       case 'reminder.retry': {
         const j = data as EngineJobs['reminder.retry'];
         return placeReminder(d, j.callGroupId, j.attempt);

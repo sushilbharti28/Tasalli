@@ -34,6 +34,7 @@ reminder:
   step_item_one: 'Medicine: {strip_name} {strength}. {spoken_line} {amount_text}, {appearance_phrase}, {pack_phrase}, {disambiguator}. {extra_instruction}. When you have taken it, say "taken", or press 1.'
   step_item_short: '{ordinal}: {strip_name} {strength}. {spoken_line} {amount_text}, {disambiguator}. {extra_instruction}. When you have taken it, say "taken", or press 1.'
   step_item_short_one: 'Medicine: {strip_name} {strength}. {spoken_line} {amount_text}, {disambiguator}. {extra_instruction}. When you have taken it, say "taken", or press 1.'
+  step_item_food: Take this one {food_rel} {meal}.
   step_meals:
     breakfast: breakfast
     lunch: lunch

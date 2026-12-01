@@ -20,7 +20,8 @@ export interface EngineJobs {
   /** Internal: re-plan every schedulable person (repeatable, hourly). */
   'schedule.plan_all': Record<string, never>;
   /** Internal: a dose is due now. */
-  'dose.due': { doseId: string };
+  /** `waited`: this no-food-rule dose already waited for a food-rule dose due soon after it (founder 2 Dec 2026). */
+  'dose.due': { doseId: string; waited?: boolean };
   /** Internal: retry an unanswered reminder call. cycle is 0 before snooze, 1 after. */
   'reminder.retry': { callGroupId: string; attempt: number; cycle: number };
   /** Internal: the snoozed call, 15 minutes later. */

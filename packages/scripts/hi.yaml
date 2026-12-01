@@ -95,6 +95,8 @@ reminder_steps:
   item_one: 'आपकी दवाई, {amount_text} {strip_name} {strength} की है। {spoken_line} {appearance_phrase} {pack_phrase} {disambiguator}[ {extra_instruction}।]'
   item_short: 'आपकी {ordinal}, {amount_text} {strip_name} {strength} की है। {spoken_line} {disambiguator}[ {extra_instruction}।]'
   item_short_one: 'आपकी दवाई, {amount_text} {strip_name} {strength} की है। {spoken_line} {disambiguator}[ {extra_instruction}।]'
+  # Founder 2 Dec 2026: only in a call that mixes this medicine (with a food rule) with medicines without one.
+  item_food: 'यह {meal} {food_rel} लेनी है।'
   item_ask: 'दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या 0 दबाइए। अभी नहीं ले सकते, तो "नहीं" बोलिए, या 2 दबाइए।'
   # Said instead of {ordinal} for a medicine the family added in the last 7 days: "आपकी नई दवाई, ..." (it is always described).
   new_ordinal: 'नई दवाई'

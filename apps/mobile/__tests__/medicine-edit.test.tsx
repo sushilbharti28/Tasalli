@@ -10,6 +10,7 @@ import { mockControl } from '@/api/mock/server';
 import { callState } from '@/features/doses/callState';
 import { toMedicineCreate } from '@/features/medicine/draft';
 import { doseOf, draftFromMedicine, duplicateOf } from '@/features/medicine/edit';
+import { callTimesOfDay } from '@/features/medicine/calls';
 import { callLimit, emptyWhen, type KnownTime } from '@/features/medicine/schedule';
 import { KEYS, setItem } from '@/lib/storage';
 import { addDays, dateInZone } from '@/lib/time';
@@ -43,30 +44,74 @@ async function open(url: string) {
 }
 
 describe('edit helpers', () => {
-  it('daily limit 8: every-few-hours calls count; only a change that adds calls over 8 is blocked', () => {
+  it('daily limit 8: every-few-hours calls count; close times merge; only a change that adds calls over 8 is blocked', () => {
     const k = (time: string): KnownTime => ({ meal: null, food: 'any', time, medicines: ['X'] });
-    const others = ['09:30', '13:15'].map(k);
+    // Papa: Amlodac after breakfast 9:30 and before lunch 13:15
+    const others: KnownTime[] = [
+      { meal: 'breakfast', food: 'after', time: '09:30', medicines: ['Amlodac'] },
+      { meal: 'lunch', food: 'before', time: '13:15', medicines: ['Amlodac'] },
+    ];
     const w = {
       ...emptyWhen('2026-12-02'),
       times: [{ id: 1, meal: null, food: 'any' as const, time: '01:15' }],
       often: { kind: 'hours' as const, every: 4 },
     };
-    // allegra every 4 hours (6 calls) + 9:30 = 7 distinct (13:15 shared): allowed
-    expect(callLimit(others, w, ['09:30', '13:15'])).toMatchObject({ over: false });
-    expect(callLimit(others, w, []).times).toHaveLength(7);
+    // allegra every 4 hours: 9:15 joins the 9:30 call and 13:15 the 13:15 call, so 6 calls, not 7
+    expect(callLimit(others, w, others).times).toEqual([
+      '01:15',
+      '05:15',
+      '09:30',
+      '13:15',
+      '17:15',
+      '21:15',
+    ]);
     // a person already at 9 calls: an edit that keeps 9 is not blocked; one that adds a 10th is
-    const nine = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00'].map(k);
+    const nine = ['00:00', '02:00', '04:00', '06:00', '08:00', '10:00', '12:00', '14:00'].map(k); // 2 hours apart: no merging
     const one = {
       ...emptyWhen('2026-12-02'),
-      times: [{ id: 1, meal: null, food: 'any' as const, time: '14:00' }],
+      times: [{ id: 1, meal: null, food: 'any' as const, time: '16:00' }],
     };
-    const before = [...nine.map((x) => x.time), '14:00'];
+    const before = [...nine, k('16:00')];
     expect(callLimit(nine, one, before).over).toBe(false);
     const two = {
       ...one,
-      times: [...one.times, { id: 2, meal: null, food: 'any' as const, time: '15:00' }],
+      times: [...one.times, { id: 2, meal: null, food: 'any' as const, time: '18:00' }],
     };
     expect(callLimit(nine, two, before).over).toBe(true);
+  });
+
+  it('which doses share a call: same cases as the contracts and the call engine', () => {
+    expect(
+      callTimesOfDay([
+        { time: '08:00', food: 'before', meal: 'breakfast' },
+        { time: '08:30', food: 'after', meal: 'breakfast' },
+      ]),
+    ).toEqual(['08:00', '08:30']);
+    expect(
+      callTimesOfDay([
+        { time: '08:00', food: 'after', meal: 'breakfast' },
+        { time: '08:20', food: 'after', meal: 'breakfast' },
+      ]),
+    ).toEqual(['08:00']);
+    expect(
+      callTimesOfDay([
+        { time: '09:00', food: 'any' },
+        { time: '09:20', food: 'any' },
+        { time: '09:50', food: 'any' },
+      ]),
+    ).toEqual(['09:00', '09:50']);
+    expect(
+      callTimesOfDay([
+        { time: '13:00', food: 'after', meal: 'lunch' },
+        { time: '14:00', food: 'after', meal: 'lunch' },
+      ]),
+    ).toEqual(['13:00', '14:00']); // a deliberate 1-hour gap stays two calls
+    expect(
+      callTimesOfDay([
+        { time: '09:00', food: 'after', meal: 'breakfast' },
+        { time: '09:20', food: 'any' },
+      ]),
+    ).toEqual(['09:00']);
   });
 
   it('reads the dosage back exactly as saved', () => {

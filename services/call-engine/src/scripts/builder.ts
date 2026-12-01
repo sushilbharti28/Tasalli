@@ -251,7 +251,17 @@ export function buildReminderSteps(input: ReminderScriptInput): ReminderSteps {
   const person_name = personName(t, input.person);
   const count = input.items.length;
   const count_word = r.step_count_words[count - 1] ?? String(count);
-  const meal_phrase = mealPhrase(t, input.items[0]?.schedule.food ?? 'any', input.localHour, input.items[0]?.schedule.meal);
+  // Founder 2 Dec 2026: a call can mix a food-rule medicine with no-rule ones (never two food rules). Then the
+  // opening says the part of the day and that medicine says its own food rule.
+  const ruled = input.items.filter((it) => it.schedule.food !== 'any' && it.schedule.meal !== 'bedtime');
+  const mixed = ruled.length > 0 && ruled.length < input.items.length && !!r.step_item_food;
+  const head = mixed ? { food: 'any' as const, meal: null } : input.items[0]?.schedule;
+  const meal_phrase = mealPhrase(t, head?.food ?? 'any', input.localHour, head?.meal);
+  const foodLine = (s: ScheduleRow) => {
+    if (!mixed || s.food === 'any' || s.meal === 'bedtime') return '';
+    const meal = r.step_meals[(s.meal as 'breakfast' | 'lunch' | 'dinner' | null) ?? (input.localHour < 11 ? 'breakfast' : input.localHour < 16 ? 'lunch' : 'dinner')];
+    return render(r.step_item_food!, { meal, food_rel: r.step_food_rel[s.food] });
+  };
   const seenNumbers = new Set(input.announcedTodayMedicineIds);
   const items = input.items.map((it, i) => {
     const m = it.medicine;
@@ -271,9 +281,10 @@ export function buildReminderSteps(input: ReminderScriptInput): ReminderSteps {
     const tidy = (text: string) => text.replace(/([.।!?])(?:\s*[.।])+/g, '$1');
     const withAsk = (text: string) => { const x = tidy(text); return r.step_item_ask ? x + LONG_PAUSE + spoken(r.step_item_ask) : x; };
     const one = count === 1 && !isNew; // a single new medicine still says "aapki nayi dawai"
-    const full = withAsk(spoken(render(one ? r.step_item_one : r.step_item, {
-      ...common, appearance_phrase: look ? look.appearance : appearancePhrase(t, m), pack_phrase: look ? look.pack : packPhrase(t, m) })));
-    const short = withAsk(spoken(render(one ? r.step_item_short_one : r.step_item_short, common)));
+    const food = foodLine(it.schedule);
+    const full = withAsk(spoken(joinSentences([render(one ? r.step_item_one : r.step_item, {
+      ...common, appearance_phrase: look ? look.appearance : appearancePhrase(t, m), pack_phrase: look ? look.pack : packPhrase(t, m) }), food])));
+    const short = withAsk(spoken(joinSentences([render(one ? r.step_item_short_one : r.step_item_short, common), food])));
     const sunday = input.isSunday && m.numberLabel !== null && m.numberLabel !== undefined && !seenNumbers.has(m.id)
       ? spoken(render(r.sunday_line, { number: m.numberLabel, spoken_name: m.spokenName })) : ''; // said once per medicine per day
     if (sunday) seenNumbers.add(m.id);

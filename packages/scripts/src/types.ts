@@ -112,6 +112,8 @@ export interface ReminderSteps {
   greeting?: string; spoken_line?: string; presence?: string;
   intro_many: string; intro_one: string; short_intro_many: string; short_intro_one: string;
   item: string; item_one: string; item_short: string; item_short_one: string;
+  /** Founder 2 Dec 2026: a mixed call says this medicine's own food rule. {meal} {food_rel} */
+  item_food?: string;
   meals: Record<'breakfast' | 'lunch' | 'dinner', string>;
   food_rel: Record<'before' | 'after' | 'with', string>;
   day_part: Record<'morning' | 'afternoon' | 'evening' | 'night', string>;

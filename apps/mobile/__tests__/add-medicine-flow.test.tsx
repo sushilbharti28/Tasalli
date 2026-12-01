@@ -12,7 +12,7 @@ const settle = async (ms = 0) => {
   for (let i = 0; i < 5; i++) await act(async () => {});
 };
 
-async function openAddMedicine(query = '') {
+async function openAddMedicine(query = '', before?: () => void) {
   mockControl.reset();
   const session = await unwrap(
     api.POST('/auth/otp/verify', { body: { phone: '+919876543210', code: '123456' } }),
@@ -20,6 +20,7 @@ async function openAddMedicine(query = '') {
   await setItem(KEYS.token, session.token!);
   await setItem(KEYS.storySeen, '1');
   const papa = mockControl.db.people[0]!;
+  before?.();
   await renderRouter('./src/app', { initialUrl: `/person/${papa.id}/medicine/new${query}` });
   await settle();
   return papa;
@@ -266,7 +267,15 @@ describe('add a medicine (flow v2)', () => {
   });
 
   it('"every 4 hours" counts all its calls: over 8 a day blocks Next on how often, with the times (founder 2 Dec 2026)', async () => {
-    await openAddMedicine(); // Papa already has calls at 8:00, 8:30 and 8:30 PM
+    // Papa already has calls at 8:00 (8:30 joins it) and 8:30 PM; add two more no-rule times far from the others.
+    await openAddMedicine('', () => {
+      const m = mockControl.db.medicines.find((x) => x.stripName === 'Amlodac')!;
+      m.schedules = [
+        ...m.schedules,
+        { localTime: '11:00', amountText: '1 goli', food: 'any' },
+        { localTime: '23:30', amountText: '1 goli', food: 'any' },
+      ];
+    });
     await fireEvent.changeText(screen.getByTestId('med-name'), 'Allegra');
     await settle(300);
     await press('name-add-as');
@@ -285,7 +294,7 @@ describe('add a medicine (flow v2)', () => {
     await press('dose-up');
     await press('med-next'); // one time: 4 calls a day, fine
     await press('often-every');
-    await press('often-unit-hour'); // every 8 hours: 3 + 3 = 6
+    await press('often-unit-hour'); // every 8 hours: 9:00, 5 PM, 1 AM + 4 = 7
     expect(screen.getByTestId('med-next').props.accessibilityState?.disabled).toBeFalsy();
     await press('often-hours-n-down'); // every 6 hours: 4 + 3 = 7
     await press('often-hours-n-down'); // every 4 hours: 6 + 3 = 9

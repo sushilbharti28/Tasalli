@@ -81,6 +81,8 @@ reminder_steps:
   item_one: 'Medicine: {strip_name} {strength}. {spoken_line} {amount_text}[, {appearance_phrase}][, {pack_phrase}][, {disambiguator}].[ {extra_instruction}.] When you have taken it, say "taken", or press 1.'
   item_short: '{ordinal}: {strip_name} {strength}. {spoken_line} {amount_text}[, {disambiguator}].[ {extra_instruction}.] When you have taken it, say "taken", or press 1.'
   item_short_one: 'Medicine: {strip_name} {strength}. {spoken_line} {amount_text}[, {disambiguator}].[ {extra_instruction}.] When you have taken it, say "taken", or press 1.'
+  # Founder 2 Dec 2026: only in a call that mixes this medicine (with a food rule) with medicines without one.
+  item_food: 'Take this one {food_rel} {meal}.'
   meals: { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner' }
   food_rel: { before: 'before', after: 'after', with: 'with' }
   day_part: { morning: 'morning', afternoon: 'afternoon', evening: 'evening', night: 'night' }

@@ -78,7 +78,10 @@ export interface ScheduleRow {
   endDate: string | null;
 }
 
-/** Doses share a call only when both the food rule and the meal match (and the time window, checked by the caller). */
+/**
+ * Doses share a call only when both the food rule and the meal match (and the time window, checked by the caller).
+ * Founder 2 Dec 2026: a dose with no food rule can also join any call; see fitsCall in contracts-values.
+ */
 export function sameCallKind(a: Pick<ScheduleRow, 'food' | 'meal'>, b: Pick<ScheduleRow, 'food' | 'meal'> | undefined | null): boolean {
   return !!b && a.food === b.food && (a.meal ?? null) === (b.meal ?? null);
 }
