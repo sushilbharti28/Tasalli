@@ -1,7 +1,7 @@
 /**
  * First-run story: three scenes that move on by themselves (worry, the call, you'll always know),
- * with Skip. Matches docs/prototypes/onboarding-v6.html. No real names: the call shows a dashed
- * blank where the person's name goes.
+ * with Skip. After the last scene (or Skip) the story clears away and a closing screen with Get
+ * started settles in (founder 2 Dec 2026). The call uses the example name "रमेश".
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -26,7 +26,8 @@ import {
   CALL,
   callDisplay,
   captionWords,
-  NOTIFY_AT,
+  KNOW,
+  LEAVE_MS,
   SCENES,
   speaking,
   THOUGHT_AT,
@@ -43,9 +44,10 @@ export default function Welcome() {
   const [index, setIndex] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [stillMode, setStillMode] = useState<{ reduce: boolean; reader: boolean } | null>(null);
+  const [phase, setPhase] = useState<'story' | 'leaving' | 'closing'>('story');
   const fade = useRef(new Animated.Value(1)).current;
-  const scene = SCENES[index]!;
-  const last = index === SCENES.length - 1;
+  const exit = useRef(new Animated.Value(0)).current;
+  const scene = SCENES[Math.min(index, SCENES.length - 1)]!;
   const reduce = stillMode?.reduce ?? false;
   // With reduced motion, every scene shows its finished state at once.
   const tNow = reduce ? Number.POSITIVE_INFINITY : elapsed;
@@ -56,6 +58,24 @@ export default function Welcome() {
       AccessibilityInfo.isScreenReaderEnabled().catch(() => false),
     ]).then(([r, s]) => setStillMode({ reduce: r, reader: s }));
   }, []);
+
+  function goTo(n: number) {
+    if (n >= SCENES.length) return leave();
+    setElapsed(0);
+    setIndex(n);
+  }
+  /** Clear the story away (fade and slide up), then show the closing screen. */
+  function leave() {
+    if (phase !== 'story') return;
+    if (reduce) return setPhase('closing');
+    setPhase('leaving');
+    Animated.timing(exit, {
+      toValue: 1,
+      duration: LEAVE_MS,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => setPhase('closing'));
+  }
 
   // One clock per scene; the scene moves on when its time is up.
   useEffect(() => {
@@ -68,9 +88,10 @@ export default function Welcome() {
 
   useEffect(() => {
     const auto = stillMode !== null && !stillMode.reduce && !stillMode.reader;
+    if (phase !== 'story') return;
     const n = autoNext(index, elapsed, auto);
     if (n !== null) goTo(n);
-  }, [index, elapsed, stillMode]);
+  }, [index, elapsed, stillMode, phase]);
 
   useEffect(() => {
     if (reduce) return;
@@ -78,17 +99,34 @@ export default function Welcome() {
     Animated.timing(fade, { toValue: 1, duration: 400, useNativeDriver: true }).start();
   }, [index, reduce, fade]);
 
-  function goTo(n: number) {
-    setElapsed(0);
-    setIndex(n);
-  }
   const finish = () => void markSeen();
-  const next = () => (last ? finish() : goTo(index + 1));
+  const next = () => (phase === 'closing' ? finish() : goTo(index + 1));
+  const gone = exit.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  const lift = exit.interpolate({ inputRange: [0, 1], outputRange: [0, -48] });
+
+  if (phase === 'closing') {
+    return (
+      <SafeAreaView style={s.screen} testID="story">
+        <StatusBar style="light" />
+        <Closing reduce={reduce} />
+        <View style={s.foot}>
+          <Pressable
+            onPress={finish}
+            accessibilityRole="button"
+            testID="story-next"
+            style={({ pressed }) => [s.btn, pressed && { opacity: 0.85 }]}
+          >
+            <Text style={s.btnText}>{t('story.getStarted')}</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={s.screen} testID="story">
       <StatusBar style="light" />
-      <View style={s.top}>
+      <Animated.View style={[s.top, { opacity: gone }]}>
         <View
           style={s.dots}
           accessibilityRole="text"
@@ -98,9 +136,9 @@ export default function Welcome() {
             <View key={k} style={[s.dot, i === index && s.dotOn]} />
           ))}
         </View>
-        {!last ? (
+        {phase === 'story' ? (
           <Pressable
-            onPress={finish}
+            onPress={leave}
             accessibilityRole="button"
             style={s.skip}
             hitSlop={8}
@@ -109,15 +147,16 @@ export default function Welcome() {
             <Text style={s.skipText}>{t('story.skip')}</Text>
           </Pressable>
         ) : null}
-      </View>
+      </Animated.View>
 
       <Animated.View
         style={[
           s.scene,
           {
-            opacity: fade,
+            opacity: Animated.multiply(fade, gone),
             transform: [
               { translateX: fade.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
+              { translateY: lift },
             ],
           },
         ]}
@@ -139,13 +178,14 @@ export default function Welcome() {
       <View style={s.foot}>
         <Pressable
           onPress={next}
+          disabled={phase !== 'story'}
           accessibilityRole="button"
           testID="story-next"
           style={({ pressed }) => [s.btn, pressed && { opacity: 0.85 }]}
         >
-          <Text style={s.btnText}>{last ? t('story.getStarted') : t('story.next')}</Text>
+          <Text style={s.btnText}>{t('story.next')}</Text>
         </Pressable>
-        <Text style={s.trust}>{t('story.trust')}</Text>
+        <Animated.Text style={[s.trust, { opacity: gone }]}>{t('story.trust')}</Animated.Text>
       </View>
     </SafeAreaView>
   );
@@ -322,32 +362,170 @@ function Voice({
   );
 }
 
-
 function Know({ t, reduce }: { t: number; reduce: boolean }) {
   const { t: tr } = useTranslation();
-  const items = [
-    {
-      icon: '!',
-      bg: '#FFECD6',
-      fg: '#A35A00',
-      title: tr('story.know.missed'),
-      sub: tr('story.know.missedSub'),
-    },
+  const askMeaning = tr('story.know.askMeaning');
+  const noMeaning = tr('story.know.noMeaning');
+  return (
+    <View style={s.knowWrap}>
+      <View style={s.knowRow} accessible accessibilityLabel={tr('story.know.a11y')}>
+        <View style={s.phoneCol}>
+          <Text style={s.whose}>{tr('story.know.papaPhone')}</Text>
+          <View style={s.phone}>
+            <Reveal show={t >= KNOW.ask} reduce={reduce} style={s.bubble}>
+              <Text style={s.bubbleWho}>{tr('story.call.tasalli')}</Text>
+              <Text style={s.bubbleText}>{tr('story.know.ask')}</Text>
+              {askMeaning ? <Text style={s.bubbleMeaning}>{askMeaning}</Text> : null}
+            </Reveal>
+            <Reveal show={t >= KNOW.no} reduce={reduce} style={[s.bubble, s.bubbleNo]}>
+              <Text style={[s.bubbleWho, { color: c.onHi }]}>{tr('story.call.papa')}</Text>
+              <Text style={[s.bubbleText, { color: c.onHi }]}>{tr('story.know.no')}</Text>
+              {noMeaning ? (
+                <Text style={[s.bubbleMeaning, { color: c.onHi }]}>{noMeaning}</Text>
+              ) : null}
+            </Reveal>
+          </View>
+        </View>
+        <Send t={t} reduce={reduce} />
+        <View style={s.phoneCol}>
+          <Text style={s.whose}>{tr('story.know.yourPhone')}</Text>
+          <View style={s.phone}>
+            <Text style={s.lockTime}>{tr('story.know.time')}</Text>
+            <Reveal show={t >= KNOW.notify} reduce={reduce} from={-20} style={s.push}>
+              <View style={s.pushHead}>
+                <View style={s.ic}>
+                  <Text style={s.icText}>!</Text>
+                </View>
+                <Text style={s.pushApp}>{tr('story.know.app')}</Text>
+              </View>
+              <Text style={s.pushTitle}>{tr('story.know.missed')}</Text>
+              <Text style={s.pushSub}>{tr('story.know.missedSub')}</Text>
+              <Pulse on={t >= KNOW.pulse} reduce={reduce}>
+                <View style={s.callBtn}>
+                  <Text style={s.callBtnText}>{tr('story.know.callPapa')}</Text>
+                </View>
+              </Pulse>
+            </Reveal>
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** The arrow between the two phones: a dot carries the news from Papa's phone to yours. */
+function Send({ t, reduce }: { t: number; reduce: boolean }) {
+  const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  const go = t >= KNOW.send;
+  useEffect(() => {
+    if (reduce || !go) return;
+    Animated.timing(v, {
+      toValue: 1,
+      duration: KNOW.sendDur,
+      easing: Easing.inOut(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [go, reduce, v]);
+  return (
+    <View style={s.send}>
+      <View style={s.sendLine} />
+      <Text style={s.sendHead}>›</Text>
+      <Animated.View
+        style={[
+          s.sendDot,
+          {
+            opacity: reduce
+              ? 0
+              : v.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, 1, 1, 0] }),
+            transform: [
+              { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-10, 10] }) },
+            ],
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+/** One soft pulse, once: shows the button can be tapped. */
+function Pulse({
+  on,
+  reduce,
+  children,
+}: {
+  on: boolean;
+  reduce: boolean;
+  children: React.ReactNode;
+}) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduce || !on) return;
+    Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 260, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 320, useNativeDriver: true }),
+    ]).start();
+  }, [on, reduce, v]);
+  return (
+    <Animated.View
+      style={{
+        transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Closing screen: settles in after the story clears away, one line at a time. */
+function Closing({ reduce }: { reduce: boolean }) {
+  const { t } = useTranslation();
+  const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduce) return;
+    Animated.timing(v, {
+      toValue: 1,
+      duration: 900,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [reduce, v]);
+  const lines = [
+    { key: 'brand', node: <Text style={s.brand}>{t('story.closing.brand')}</Text> },
+    { key: 'tag', node: <Text style={s.tagline}>{t('story.closing.tagline')}</Text> },
+    ...(['point1', 'point2'] as const).map((k) => ({
+      key: k,
+      node: (
+        <View style={s.point}>
+          <View style={s.tick}>
+            <Text style={s.tickText}>✓</Text>
+          </View>
+          <Text style={s.pointText}>{t(`story.closing.${k}`)}</Text>
+        </View>
+      ),
+    })),
   ];
   return (
-    <View style={{ flex: 1, justifyContent: 'center', gap: space.sm + 2 }}>
-      <Text style={s.lockTime}>{tr('story.know.time')}</Text>
-      {items.map((n, k) => (
-        <Reveal key={k} show={t >= NOTIFY_AT[k]!} reduce={reduce} from={-16} style={s.push}>
-          <View style={[s.ic, { backgroundColor: n.bg }]}>
-            <Text style={{ color: n.fg, fontWeight: '700' }}>{n.icon}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.pushTitle}>{n.title}</Text>
-            <Text style={s.pushSub}>{n.sub}</Text>
-          </View>
-        </Reveal>
-      ))}
+    <View style={s.closing}>
+      {lines.map((l, i) => {
+        const a = i * 0.12;
+        const part = v.interpolate({ inputRange: [0, a, a + 0.45, 1], outputRange: [0, 0, 1, 1] });
+        return (
+          <Animated.View
+            key={l.key}
+            style={[
+              i === 2 && { marginTop: space.lg },
+              {
+                opacity: part,
+                transform: [
+                  { translateY: part.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) },
+                ],
+              },
+            ]}
+          >
+            {l.node}
+          </Animated.View>
+        );
+      })}
     </View>
   );
 }
@@ -453,24 +631,82 @@ const s = StyleSheet.create({
   nameText: { color: c.onHi, fontSize: 17, lineHeight: 26, fontWeight: '600' },
   meaning: { color: c.soft, fontSize: 13 },
   // know
+  knowWrap: { flex: 1, justifyContent: 'center' },
+  knowRow: { height: 300, flexDirection: 'row', alignItems: 'stretch', gap: 6 },
+  phoneCol: { flex: 1, gap: space.sm },
+  phone: {
+    flex: 1,
+    backgroundColor: c.handset,
+    borderRadius: 22,
+    padding: 10,
+    gap: space.sm,
+    elevation: 8,
+  },
+  bubble: {
+    alignSelf: 'flex-start',
+    maxWidth: '92%',
+    backgroundColor: c.display,
+    borderRadius: 14,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+  },
+  bubbleNo: { alignSelf: 'flex-end', backgroundColor: c.hi },
+  bubbleWho: { color: c.displayInk, fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  bubbleText: { color: c.displayInk, fontSize: 15, lineHeight: 22, fontWeight: '600' },
+  bubbleMeaning: { color: c.displayInk, fontSize: 11, lineHeight: 15, opacity: 0.8 },
+  send: { width: 22, alignItems: 'center', justifyContent: 'center' },
+  sendLine: { position: 'absolute', width: 18, height: 2, backgroundColor: c.line },
+  sendHead: { position: 'absolute', right: 0, color: c.soft, fontSize: 18, marginTop: -2 },
+  sendDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.hi },
   lockTime: {
     color: c.soft,
-    fontSize: 40,
+    fontSize: 30,
     fontWeight: '600',
     textAlign: 'center',
-    marginBottom: 6,
+    marginTop: space.sm,
+    fontVariant: ['tabular-nums'],
   },
   push: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
     backgroundColor: c.card,
-    borderRadius: radius.lg,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
+    borderRadius: 14,
+    padding: 9,
+    gap: 3,
     elevation: 6,
   },
-  ic: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  pushTitle: { color: c.cardInk, fontSize: 15, lineHeight: 20, fontWeight: '600' },
-  pushSub: { color: c.cardMuted, fontSize: 13 },
+  pushHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ic: {
+    width: 18,
+    height: 18,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFECD6',
+  },
+  icText: { color: '#A35A00', fontSize: 11, fontWeight: '800' },
+  pushApp: { color: c.cardMuted, fontSize: 11, fontWeight: '600' },
+  pushTitle: { color: c.cardInk, fontSize: 13, lineHeight: 17, fontWeight: '700' },
+  pushSub: { color: c.cardMuted, fontSize: 11, lineHeight: 15 },
+  callBtn: {
+    marginTop: 4,
+    backgroundColor: c.ground,
+    borderRadius: 10,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  callBtnText: { color: c.ink, fontSize: 12, fontWeight: '700' },
+  // closing
+  closing: { flex: 1, justifyContent: 'center', paddingHorizontal: 22, gap: space.md },
+  brand: { color: c.hi, fontSize: 40, lineHeight: 46, fontWeight: '800' },
+  tagline: { color: c.ink, fontSize: 22, lineHeight: 30, fontWeight: '600' },
+  point: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  tick: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: c.picked,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tickText: { color: c.hi, fontSize: 14, fontWeight: '800' },
+  pointText: { flex: 1, color: c.soft, fontSize: 16, lineHeight: 22 },
 });

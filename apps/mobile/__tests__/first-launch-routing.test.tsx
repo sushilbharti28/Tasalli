@@ -13,12 +13,14 @@ describe('signed-out routing', () => {
     await removeItem(KEYS.token);
   });
 
-  it('a fresh install shows the story, then sign-in after Skip', async () => {
+  it('a fresh install shows the story, then sign-in after Skip and Get started', async () => {
     await removeItem(KEYS.storySeen);
     await open();
     expect(screen).toHavePathname('/welcome');
     expect(screen.getByTestId('story')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('story-skip'));
+    await screen.findByText('Get started');
+    await fireEvent.press(screen.getByTestId('story-next'));
     for (let i = 0; i < 5; i++) await act(async () => {});
     expect(screen).toHavePathname('/sign-in');
   });
