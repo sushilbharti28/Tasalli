@@ -366,7 +366,6 @@ export function SetupFlow({ mode }: { mode: 'first' | 'add' }) {
                 );
               })}
             </View>
-            <Text style={s.hint}>{t('setup.lang.hint')}</Text>
           </>
         ) : null}
 

@@ -28,6 +28,7 @@ import {
   captionWords,
   KNOW,
   LEAVE_MS,
+  APART_Q_AT,
   SCENES,
   speaking,
   THOUGHT_AT,
@@ -244,9 +245,20 @@ function Worry({ t, reduce }: { t: number; reduce: boolean }) {
       >
         <Text style={s.thoughtText}>{tr('story.worry.thought1')}</Text>
       </Reveal>
-      <View style={{ alignItems: 'center' }}>
-        <Text style={s.clock}>{tr('story.worry.clock')}</Text>
-        <Text style={s.clockNote}>{tr('story.worry.clockNote')}</Text>
+      {/* Founder 2 Dec 2026: no clock; you and Papa, apart, with a "?" between. */}
+      <View style={s.apart} accessible accessibilityLabel={tr('story.worry.apartA11y')}>
+        <Person label={tr('story.worry.you')} where={tr('story.worry.youWhere')} />
+        <View style={s.gap}>
+          <View style={s.dotted}>
+            {Array.from({ length: 9 }, (_, k) => (
+              <View key={k} style={s.dot2} />
+            ))}
+          </View>
+          <Reveal show={t >= APART_Q_AT} reduce={reduce} from={0} style={s.q}>
+            <Text style={s.qText}>?</Text>
+          </Reveal>
+        </View>
+        <Person label={tr('story.worry.papa')} where={tr('story.worry.papaWhere')} />
       </View>
       <Reveal
         show={t >= THOUGHT_AT[1]}
@@ -255,6 +267,20 @@ function Worry({ t, reduce }: { t: number; reduce: boolean }) {
       >
         <Text style={s.thoughtText}>{tr('story.worry.thought2')}</Text>
       </Reveal>
+    </View>
+  );
+}
+
+/** A round avatar with a simple head-and-shoulders figure, a name and where they are. */
+function Person({ label, where }: { label: string; where: string }) {
+  return (
+    <View style={s.person}>
+      <View style={s.avatar}>
+        <View style={s.head} />
+        <View style={s.shoulders} />
+      </View>
+      <Text style={s.personName}>{label}</Text>
+      <Text style={s.personWhere}>{where}</Text>
     </View>
   );
 }
@@ -569,8 +595,48 @@ const s = StyleSheet.create({
     elevation: 6,
   },
   thoughtText: { color: c.cardInk, fontSize: 16, lineHeight: 22 },
-  clock: { color: c.ink, fontSize: 52, fontWeight: '700' },
-  clockNote: { color: c.soft, fontSize: 14, marginTop: 6 },
+  apart: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center' },
+  person: { alignItems: 'center', width: 104, gap: 2 },
+  avatar: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: c.avatar,
+    borderWidth: 2,
+    borderColor: c.line,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+    marginBottom: space.sm,
+  },
+  head: { width: 26, height: 26, borderRadius: 13, backgroundColor: c.soft, marginBottom: 4 },
+  shoulders: {
+    width: 50,
+    height: 22,
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    backgroundColor: c.soft,
+  },
+  personName: { color: c.ink, fontSize: 16, fontWeight: '700' },
+  personWhere: { color: c.soft, fontSize: 13 },
+  gap: { flex: 1, maxWidth: 140, height: 76, alignItems: 'center', justifyContent: 'center' },
+  dotted: {
+    position: 'absolute',
+    left: 4,
+    right: 4,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  dot2: { width: 4, height: 4, borderRadius: 2, backgroundColor: c.soft, opacity: 0.5 },
+  q: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: c.hi,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qText: { color: c.onHi, fontSize: 18, fontWeight: '800' },
   // call
   whose: { color: c.soft, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase' },
   handsetWrap: { alignItems: 'center', justifyContent: 'center', height: 150 },
