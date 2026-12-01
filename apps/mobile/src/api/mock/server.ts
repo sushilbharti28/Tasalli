@@ -21,6 +21,7 @@ import type {
   Subscription,
   User,
 } from '../types';
+import { duplicateOf } from '@/features/medicine/edit';
 import { findLookAlikes } from '@/features/medicine/lookalike';
 import { buildPreviewText } from '@/features/medicine/preview';
 import { maskPhone } from '@/lib/phone';
@@ -139,7 +140,14 @@ function seed(phone: string) {
       stripName: 'Amlodac',
       strengthText: '5 mg',
       spokenName: 'BP wali goli',
-      appearance: { colourPrimary: 'white', shape: 'round', size: 'small', marking: 'line', keptIn: 'strip', packColour: 'silver' },
+      appearance: {
+        colourPrimary: 'white',
+        shape: 'round',
+        size: 'small',
+        marking: 'line',
+        keptIn: 'strip',
+        packColour: 'silver',
+      },
       numberLabel: null,
       sayPrintedName: false,
       schedules: [{ localTime: '08:00', amountText: '1 goli', food: 'after', startDate }],
@@ -149,7 +157,14 @@ function seed(phone: string) {
       stripName: 'Glycomet',
       strengthText: '500 mg',
       spokenName: 'sugar wali goli',
-      appearance: { colourPrimary: 'white', shape: 'round', size: 'small', marking: 'plain', keptIn: 'strip', packColour: 'red' },
+      appearance: {
+        colourPrimary: 'white',
+        shape: 'round',
+        size: 'small',
+        marking: 'plain',
+        keptIn: 'strip',
+        packColour: 'red',
+      },
       numberLabel: null,
       sayPrintedName: false,
       schedules: [
@@ -159,7 +174,13 @@ function seed(phone: string) {
     },
   ];
   for (const m of meds) {
-    db.medicines.push({ ...m, id: uuid(), personId: papa.id, active: true, createdAt: papa.createdAt });
+    db.medicines.push({
+      ...m,
+      id: uuid(),
+      personId: papa.id,
+      active: true,
+      createdAt: papa.createdAt,
+    });
   }
 }
 
@@ -215,7 +236,15 @@ export function dosesFor(personId: string, from: string, to: string): Dose[] {
         if (repeat && !isDueOn(repeat, start, date)) return;
         const due = zonedTimeToUtc(date, s.localTime, tz);
         const id = `${m.id}.${date}.${s.localTime.replace(':', '')}`;
-        const base: Dose = { id, medicineId: m.id, spokenName: m.spokenName, dueAt: due.toISOString(), status: 'upcoming', confirmedAt: null, confirmedVia: null };
+        const base: Dose = {
+          id,
+          medicineId: m.id,
+          spokenName: m.spokenName,
+          dueAt: due.toISOString(),
+          status: 'upcoming',
+          confirmedAt: null,
+          confirmedVia: null,
+        };
         const diffMin = (t - due.getTime()) / 60000;
         if (p.paused && diffMin < 0) base.status = 'skipped_paused';
         else if (diffMin < 0) base.status = 'upcoming';
@@ -257,11 +286,27 @@ function callsFor(dose: Dose): CallAttempt[] {
     case 'confirmed':
       return dose.confirmedVia === 'manual'
         ? [attempt(1, 'no_answer'), attempt(2, 'no_answer'), attempt(3, 'busy')]
-        : [attempt(1, 'confirmed', dose.confirmedVia === 'key' ? ['dtmf', '1'] : ['speech', 'le li'])];
+        : [
+            attempt(
+              1,
+              'confirmed',
+              dose.confirmedVia === 'key' ? ['dtmf', '1'] : ['speech', 'le li'],
+            ),
+          ];
     case 'missed': {
-      const list = [attempt(1, 'no_answer'), attempt(2, 'rejected', ['speech', 'nahi li']), attempt(3, 'no_answer')];
+      const list = [
+        attempt(1, 'no_answer'),
+        attempt(2, 'rejected', ['speech', 'nahi li']),
+        attempt(3, 'no_answer'),
+      ];
       const extra = db.extraReminders[dose.id ?? ''] ?? 0;
-      for (let i = 0; i < extra; i++) list.push({ ...attempt(4 + i, 'no_answer'), status: 'queued', result: null, startedAt: new Date(now()).toISOString() });
+      for (let i = 0; i < extra; i++)
+        list.push({
+          ...attempt(4 + i, 'no_answer'),
+          status: 'queued',
+          result: null,
+          startedAt: new Date(now()).toISOString(),
+        });
       return list;
     }
     case 'calling':
@@ -279,7 +324,11 @@ const json = (status: number, body?: unknown) =>
   });
 const empty = (status: number) => new Response(null, { status });
 
-type Handler = (ctx: { params: string[]; body: any; query: URLSearchParams }) => Response | Promise<Response>;
+type Handler = (ctx: {
+  params: string[];
+  body: any;
+  query: URLSearchParams;
+}) => Response | Promise<Response>;
 const routes: [string, RegExp, Handler][] = [];
 const route = (method: string, pattern: string, h: Handler) =>
   routes.push([method, new RegExp(`^${pattern.replace(/:\w+/g, '([^/]+)')}$`), h]);
@@ -288,9 +337,12 @@ function personOr404(id: string) {
   return db.people.find((p) => p.id === id);
 }
 
-route('POST', '/auth/otp/request', ({ body }) => (/^\+\d{8,15}$/.test(body?.phone ?? '') ? empty(204) : json(400, { message: 'bad phone' })));
+route('POST', '/auth/otp/request', ({ body }) =>
+  /^\+\d{8,15}$/.test(body?.phone ?? '') ? empty(204) : json(400, { message: 'bad phone' }),
+);
 route('POST', '/auth/otp/verify', ({ body }) => {
-  if (!/^\d{6}$/.test(body?.code ?? '') || body.code === '000000') return json(401, { message: 'wrong code' });
+  if (!/^\d{6}$/.test(body?.code ?? '') || body.code === '000000')
+    return json(401, { message: 'wrong code' });
   if (!db.user) seed(body.phone);
   return json(200, { token: `mock-token-${db.user!.id}`, user: db.user });
 });
@@ -300,7 +352,9 @@ route('PATCH', '/me', ({ body }) => {
   db.user = {
     ...db.user!,
     ...rest,
-    ...(acceptTerms ? { termsVersion: acceptTerms, termsAcceptedAt: new Date(now()).toISOString() } : {}),
+    ...(acceptTerms
+      ? { termsVersion: acceptTerms, termsAcceptedAt: new Date(now()).toISOString() }
+      : {}),
   };
   return json(200, db.user);
 });
@@ -309,7 +363,7 @@ route('GET', '/people', () => json(200, db.people.map(publicPerson)));
 route('POST', '/people', ({ body }) => {
   const b = body as PersonCreate;
   if (db.people.length >= MAX_PEOPLE) return json(409, { message: 'limit' });
-  const phone = b.isSelf ? db.user!.phone! : b.phone ?? '';
+  const phone = b.isSelf ? db.user!.phone! : (b.phone ?? '');
   if (!b.isSelf && !/^\+\d{8,15}$/.test(phone)) return json(400, { message: 'bad phone' });
   if (!MOCK_CALL_LANGUAGES.some((l) => l.code === b.language && l.status === 'available'))
     return json(400, { message: 'language not available' });
@@ -351,37 +405,79 @@ route('POST', '/people/:id/consent-call', ({ params }) => {
   const p = personOr404(params[0]);
   if (!p) return empty(404);
   refreshConsent(p);
-  if (p.consent === 'consented' || p.consent === 'opted_out') return json(409, { message: p.consent });
+  if (p.consent === 'consented' || p.consent === 'opted_out')
+    return json(409, { message: p.consent });
   if (p.consent === 'declined') {
     // Contracts v1.9: after a no, ask again at most once a day.
     const day = new Date(now()).toISOString().slice(0, 10);
-    if (p.askedAgainOn === day) return json(429, { code: 'asked_today', message: 'Already asked again today' });
+    if (p.askedAgainOn === day)
+      return json(429, { code: 'asked_today', message: 'Already asked again today' });
     p.askedAgainOn = day;
   }
   p.consent = 'pending';
   p.consentRequestedAt = now();
   return empty(202);
 });
+/** Same 409s as the server (founder 2 Dec 2026). */
+function dupConflict(b: MedicineCreate, others: ReturnType<typeof publicMedicine>[]) {
+  const d = duplicateOf(
+    {
+      stripName: b.stripName ?? '',
+      strengthText: b.strengthText ?? '',
+      spokenName: b.spokenName ?? '',
+    },
+    others,
+  );
+  if (!d) return null;
+  return json(409, {
+    statusCode: 409,
+    code: d.kind === 'medicine' ? 'duplicate_medicine' : 'duplicate_spoken_name',
+    message: 'duplicate',
+    id: d.other.id,
+  });
+}
 route('GET', '/people/:id/medicines', ({ params }) =>
-  json(200, db.medicines.filter((m) => m.personId === params[0] && m.active !== false).map(publicMedicine)),
+  json(
+    200,
+    db.medicines.filter((m) => m.personId === params[0] && m.active !== false).map(publicMedicine),
+  ),
 );
 route('POST', '/people/:id/medicines', ({ params, body }) => {
   const p = personOr404(params[0]);
   if (!p) return empty(404);
   const b = body as MedicineCreate;
-  if (!b.stripName || !b.spokenName || !b.schedules?.length) return json(400, { message: 'missing fields' });
+  if (!b.stripName || !b.spokenName || !b.schedules?.length)
+    return json(400, { message: 'missing fields' });
   const others = db.medicines.filter((m) => m.personId === p.id && m.active !== false);
-  const m: MockMedicine = { ...b, id: uuid(), personId: p.id, active: true, createdAt: new Date(now()).toISOString() };
+  const dup = dupConflict(b, others.map(publicMedicine));
+  if (dup) return dup;
+  const m: MockMedicine = {
+    ...b,
+    id: uuid(),
+    personId: p.id,
+    active: true,
+    createdAt: new Date(now()).toISOString(),
+  };
   db.medicines.push(m);
-  return json(201, { medicine: publicMedicine(m), lookAlike: findLookAlikes(m, others, p.canReadStrip) });
+  return json(201, {
+    medicine: publicMedicine(m),
+    lookAlike: findLookAlikes(m, others, p.canReadStrip),
+  });
 });
 route('PATCH', '/medicines/:id', ({ params, body }) => {
   const m = db.medicines.find((x) => x.id === params[0]);
   if (!m) return empty(404);
+  const others = db.medicines.filter(
+    (x) => x.personId === m.personId && x.active !== false && x.id !== m.id,
+  );
+  const dup = dupConflict(body as MedicineCreate, others.map(publicMedicine));
+  if (dup) return dup;
   Object.assign(m, body);
   const p = personOr404(m.personId)!;
-  const others = db.medicines.filter((x) => x.personId === m.personId && x.active !== false && x.id !== m.id);
-  return json(200, { medicine: publicMedicine(m), lookAlike: findLookAlikes(m, others, p.canReadStrip) });
+  return json(200, {
+    medicine: publicMedicine(m),
+    lookAlike: findLookAlikes(m, others, p.canReadStrip),
+  });
 });
 route('DELETE', '/medicines/:id', ({ params }) => {
   const m = db.medicines.find((x) => x.id === params[0]);
@@ -392,20 +488,36 @@ route('GET', '/medicines/:id/preview', ({ params }) => {
   const m = db.medicines.find((x) => x.id === params[0]);
   if (!m) return empty(404);
   const p = personOr404(m.personId)!;
-  const text = buildPreviewText({ medicine: m, fullName: p.fullName ?? '', language: p.language ?? 'hi' });
+  const text = buildPreviewText({
+    medicine: m,
+    fullName: p.fullName ?? '',
+    language: p.language ?? 'hi',
+  });
   return json(200, { text, audioUrl: '' });
 });
 route('GET', '/medicine-names', ({ query }) => {
   const q = (query.get('q') ?? '').toLowerCase();
   const kind = query.get('kind');
-  return json(200, MEDICINE_NAMES.filter((n) => (!kind || n.kind === kind) && n.name.toLowerCase().startsWith(q)).slice(0, 8));
+  return json(
+    200,
+    MEDICINE_NAMES.filter(
+      (n) => (!kind || n.kind === kind) && n.name.toLowerCase().startsWith(q),
+    ).slice(0, 8),
+  );
 });
-route('GET', '/people/:id/doses', ({ params, query }) => json(200, dosesFor(params[0], query.get('from')!, query.get('to')!)));
+route('GET', '/people/:id/doses', ({ params, query }) =>
+  json(200, dosesFor(params[0], query.get('from')!, query.get('to')!)),
+);
 route('POST', '/doses/:id/mark-taken', ({ params }) => {
   const id = decodeURIComponent(params[0]);
   const d = findDose(id);
   if (!d) return empty(404);
-  if (d.status !== 'confirmed') db.overrides[id] = { status: 'confirmed', confirmedAt: new Date(now()).toISOString(), confirmedVia: 'manual' };
+  if (d.status !== 'confirmed')
+    db.overrides[id] = {
+      status: 'confirmed',
+      confirmedAt: new Date(now()).toISOString(),
+      confirmedVia: 'manual',
+    };
   return json(200, {});
 });
 route('GET', '/doses/:id/calls', ({ params }) => {
@@ -422,7 +534,12 @@ route('POST', '/test-call', () => (db.testCallsToday++ >= 3 ? empty(429) : empty
 route('GET', '/subscription', () => json(200, db.subscription));
 route('POST', '/subscription', ({ body }) => {
   // Fake billing only: no payment provider is called (founder rule: nothing that costs money).
-  db.subscription = { plan: body.plan, status: 'active', trialEndsAt: null, currentPeriodEnd: new Date(now() + 30 * 86400000).toISOString() };
+  db.subscription = {
+    plan: body.plan,
+    status: 'active',
+    trialEndsAt: null,
+    currentPeriodEnd: new Date(now() + 30 * 86400000).toISOString(),
+  };
   return json(200, { fake: true });
 });
 route('POST', '/devices', ({ body }) => {
@@ -461,7 +578,8 @@ export async function mockFetch(input: Request): Promise<Response> {
   const method = input.method.toUpperCase();
   if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
   const isPublic = path.startsWith('/auth/');
-  if (!isPublic && !(input.headers.get('Authorization') ?? '').startsWith('Bearer ')) return empty(401);
+  if (!isPublic && !(input.headers.get('Authorization') ?? '').startsWith('Bearer '))
+    return empty(401);
   if (!isPublic && !db.user) return empty(401);
   for (const [m, re, h] of routes) {
     if (m !== method) continue;

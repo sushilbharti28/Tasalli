@@ -528,6 +528,7 @@ const hi: Messages = {
   addMed: {
     header: '{{name}} की दवाई {{n}} · कदम {{step}} / {{total}}',
     headerNamed: '{{med}} · कदम {{step}} / {{total}}',
+    headerEdit: '{{med}} बदलें',
     back: 'पीछे',
     next: 'आगे',
     name: {
@@ -613,6 +614,7 @@ const hi: Messages = {
       change: 'बदलें',
       saveAnother: 'सेव करें और दूसरी दवाई जोड़ें',
       saveDone: 'सेव करें, अभी बस इतना',
+      saveChanges: 'बदलाव सेव करें',
     },
     describe: {
       hours: 'हर {{n}} घंटे',
@@ -629,6 +631,40 @@ const hi: Messages = {
       opted_out: '{{name}} ने कॉल न करने को कहा',
       details: 'देखें',
     },
+  },
+  call: {
+    title: {
+      upcoming: 'आने वाली कॉल',
+      calling: '{{name}} को अभी कॉल हो रही है',
+      callingSelf: 'आपको अभी कॉल हो रही है',
+      taken: 'ली गई',
+      notTaken: 'नहीं ली गई',
+      paused: 'रुकी हुई',
+      stopped: 'बंद',
+    },
+    upcoming: 'हम {{name}} को {{time}} पर कॉल करेंगे।',
+    upcomingSelf: 'हम आपको {{time}} पर कॉल करेंगे।',
+    dueAt: '{{time}} का समय',
+    takenAt: '{{time}} पर ली गई',
+    inThisCall: 'इस कॉल में',
+    changeMed: '{{med}} बदलें',
+  },
+  medPage: {
+    calls: '{{name}} इसे "{{spoken}}" कहते हैं',
+    callsSelf: 'आप इसे "{{spoken}}" कहते हैं',
+    looks: 'कैसी दिखती है',
+    when: 'कब',
+    change: 'बदलें',
+    stop: 'यह दवाई बंद करें',
+    stopSure: '{{med}} की कॉल अभी से बंद हो जाएँगी। इसका पुराना रिकॉर्ड रहेगा।',
+    stopYes: 'हाँ, {{med}} बंद करें',
+  },
+  dup: {
+    medicine: '{{name}} की {{med}} पहले से जुड़ी है। उसी को बदलें।',
+    medicineSelf: 'आपकी {{med}} पहले से जुड़ी है। उसी को बदलें।',
+    spoken: '{{name}} पहले से {{med}} को "{{spoken}}" कहते हैं। कोई और नाम रखें ताकि कॉल पर {{name}} दोनों में फ़र्क कर सकें।',
+    spokenSelf: 'आप पहले से {{med}} को "{{spoken}}" कहते हैं। कोई और नाम रखें ताकि कॉल पर आप फ़र्क कर सकें।',
+    open: '{{med}} खोलें',
   },
   push: {
     channel: 'छूटी हुई खुराक',
