@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tasalli API
-  version: 0.1.9-draft
+  version: 0.1.10-draft
   description: >
     Version 1 API for the child app and admin console. DRAFT: needs founder approval
     before agents build against it. Field names mirror packages/contracts/schema.sql.
@@ -97,16 +97,6 @@ paths:
   /doses/{doseId}/mark-taken:
     parameters: [ { name: doseId, in: path, required: true, schema: { type: string, format: uuid } } ]
     post: { summary: Manual "he took it", responses: { '200': { description: OK } } }
-  /doses/{doseId}/remind:
-    parameters: [ { name: doseId, in: path, required: true, schema: { type: string, format: uuid } } ]
-    post:
-      summary: One extra reminder call for this dose (counts toward the 8 calls per number per day cap)
-      description: Only for doses that are missed or upcoming, and only for people who are consented, not paused and not blocked. Another account's dose returns 404.
-      responses:
-        '202': { description: Queued }
-        '404': { description: Not found }
-        '409': { description: "Dose not missed/upcoming, person not consented, or number blocked (code: dose_not_remindable | not_consented | number_blocked)" }
-        '429': { description: Daily call cap reached }
   /doses/{doseId}/calls:
     parameters: [ { name: doseId, in: path, required: true, schema: { type: string, format: uuid } } ]
     get: { summary: Call attempts for this dose, responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CallAttempt' } } } } } } }
@@ -161,6 +151,7 @@ components:
         nickname: { type: string }
         fullName: { type: string }
         phoneMasked: { type: string, description: 'e.g. +91 ••••• •2861' }
+        phone: { type: string, description: 'v1.10: full number, E.164. Only ever returned to the account owner for their own people (the app opens the phone dialer with it: "Call Papa"). Never logged in full (safety rule 8).' }
         language: { $ref: '#/components/schemas/CallLanguage' }
         timeZone: { type: string }
         canReadStrip: { type: string, enum: [yes, no, not_sure] }

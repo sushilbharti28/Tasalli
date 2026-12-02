@@ -49,8 +49,8 @@
     { "id": "hi-repeat-003", "text": "samajh nahi aaya", "intent": "repeat", "alsoAccept": ["decline", "unclear"], "tags": ["romanized", "tricky"], "gloss": "didn't understand" },
     { "id": "hi-repeat-004", "text": "दोबारा", "intent": "repeat", "tags": ["native"] },
 
-    { "id": "hi-doctor-001", "text": "doctor ne badli", "intent": "doctor_changed", "alsoAccept": ["unclear"], "tags": ["romanized"] },
-    { "id": "hi-doctor-002", "text": "doctor ne dawai badal di", "intent": "doctor_changed", "alsoAccept": ["unclear"], "tags": ["romanized"] },
+    { "id": "hi-doctor-001", "text": "doctor ne badli", "intent": "unclear", "mustNot": ["confirm"], "tags": ["romanized"], "gloss": "v1.10: calls no longer listen for doctor changed" },
+    { "id": "hi-doctor-002", "text": "doctor ne dawai badal di", "intent": "unclear", "mustNot": ["confirm"], "tags": ["romanized"], "gloss": "v1.10: calls no longer listen for doctor changed" },
 
     { "id": "hi-stop-001", "text": "band karo", "intent": "stop", "tags": ["romanized"] },
     { "id": "hi-stop-002", "text": "mat karo phone", "intent": "stop", "tags": ["romanized"] },

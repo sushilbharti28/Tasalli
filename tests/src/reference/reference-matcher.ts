@@ -35,8 +35,6 @@ const EN: Table = {
   decline: ['no', 'not', 'nope', "didn't", 'didnt', 'did not', "haven't", 'havent', 'have not', 'not yet', 'never'],
   snooze: ['later', 'after some time', 'remind me later', 'in a while'],
   repeat: ['repeat', 'again', 'say again', 'pardon'],
-  doctor_changed: ['doctor changed'],
-  unwell: ['not feeling well', 'unwell'],
   confirm: ['yes', 'yeah', 'taken', 'took it', 'i took', 'done', 'have taken'],
 };
 
@@ -45,7 +43,6 @@ const HI: Table = {
   decline: ['nahi', 'nahin', 'nahee', 'nai', 'nhi', 'na', 'abhi nahi', 'नहीं', 'नही', 'ना', 'नहीं ली'],
   snooze: ['baad mein', 'baad me', 'thodi der', 'बाद में', 'थोड़ी देर', 'थोडी देर'],
   repeat: ['phir se', 'fir se', 'dobara', 'फिर से', 'दोबारा'],
-  doctor_changed: ['doctor ne badli', 'doctor ne badal', 'dawai badal', 'डॉक्टर ने बदली', 'डॉक्टर ने बदल'],
   confirm: ['le li', 'le liya', 'le lee', 'haan', 'han', 'haa', 'ji haan', 'kha li', 'kha liya', 'ho gaya', 'ले ली', 'ले लिया', 'हाँ', 'हां', 'खा ली', 'खा लिया', 'हो गया'],
 };
 
@@ -57,7 +54,6 @@ const LANG: Record<CallLanguage, Table> = {
     decline: ['nahi', 'nahee', 'naahi', 'नाही', 'ajun nahi', 'अजून नाही', 'naka', 'नका'],
     snooze: ['nantar', 'thodya velane', 'नंतर', 'थोड्या वेळाने'],
     repeat: ['parat', 'punha', 'परत', 'पुन्हा'],
-    doctor_changed: ['doctor ne badalli', 'डॉक्टरांनी बदलली'],
     confirm: ['ho', 'hoy', 'ghetli', 'ghetla', 'ghetle', 'zhali', 'jhala', 'हो', 'होय', 'घेतली', 'घेतला', 'घेतले', 'झाली', 'झालं'],
   },
   bn: {
@@ -83,7 +79,8 @@ const LANG: Record<CallLanguage, Table> = {
   },
 };
 
-const ORDER: ReplyIntent[] = ['stop', 'decline', 'snooze', 'repeat', 'doctor_changed', 'unwell', 'confirm'];
+// v1.10: calls no longer listen for doctor_changed or unwell (founder 3 Dec 2026).
+const ORDER: ReplyIntent[] = ['stop', 'decline', 'snooze', 'repeat', 'confirm'];
 
 export function normalise(transcript: string): string {
   return transcript
