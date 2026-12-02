@@ -17,6 +17,7 @@ import {
   type TimelineCall,
 } from '@/features/doses/timeline';
 import { dosageLabel } from '@/features/medicine/draft';
+import { MAX_CALLS_PER_DAY } from '@/features/medicine/schedule';
 import { timeLabel } from '@/features/medicine/screens';
 import { useAsync } from '@/hooks/useAsync';
 import { displayHhmm, displayInstant } from '@/lib/time';
@@ -235,6 +236,9 @@ function NotTaken({
       setNote(r === 'queued' ? t('timeline.callAgainSent') : t('common.error'));
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) setRefused(true);
+      // Safety rule 5: the number already had the day's maximum calls (server 429 daily_cap).
+      else if (e instanceof ApiError && e.status === 429)
+        setNote(t('timeline.dailyCap', { max: MAX_CALLS_PER_DAY }));
       else setNote(t('common.error'));
     }
   }

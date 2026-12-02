@@ -158,3 +158,31 @@ describe('no "Call again" once the next dose of the same medicine is due (founde
     expect(screen.getByTestId('timeline-mark-09:30')).toBeTruthy();
   });
 });
+
+describe('Call again when the daily call limit is reached', () => {
+  it('says the number had 8 calls today instead of a generic error', async () => {
+    await i18n.changeLanguage('en');
+    const client = jest.requireActual('@/api/client');
+    const spy = jest
+      .spyOn(client.pendingApi, 'remindAgain')
+      .mockRejectedValue(new client.ApiError(429));
+    const d = dose('m1', 'amlo', '09:30', 'missed');
+    await render(
+      <Timeline
+        calls={timelineCalls([d], meds, IST)}
+        nowHhmm="11:00"
+        timeZone={IST}
+        onMarkTaken={async () => {}}
+      />,
+    );
+    await settle();
+    await fireEvent.press(screen.getByTestId('timeline-again-09:30'));
+    await settle();
+    expect(
+      screen.getByText(
+        'This number has had 8 calls today, the most we make. Calls start again tomorrow.',
+      ),
+    ).toBeTruthy();
+    spy.mockRestore();
+  });
+});
