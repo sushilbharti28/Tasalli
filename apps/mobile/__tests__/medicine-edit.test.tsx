@@ -1,19 +1,16 @@
 /**
  * Founder 2 Dec 2026: change or stop a medicine; no two medicines with the same name (or the same name on the call);
- * the call screen follows the call's state.
  */
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import i18n from '@/i18n';
 import { api, unwrap } from '@/api/client';
 import type { Medicine } from '@/api/types';
 import { mockControl } from '@/api/mock/server';
-import { callState } from '@/features/doses/callState';
 import { toMedicineCreate } from '@/features/medicine/draft';
 import { doseOf, draftFromMedicine, duplicateOf } from '@/features/medicine/edit';
 import { callTimesOfDay } from '@/features/medicine/calls';
 import { callLimit, emptyWhen, type KnownTime } from '@/features/medicine/schedule';
 import { KEYS, setItem } from '@/lib/storage';
-import { addDays, dateInZone } from '@/lib/time';
 
 jest.setTimeout(30_000);
 
@@ -224,13 +221,6 @@ describe('edit helpers', () => {
     expect(duplicateOf(d('Old', 'purani'), meds)).toBeNull();
   });
 
-  it('call state: not taken wins, then calling, upcoming, taken', () => {
-    expect(callState([{ status: 'upcoming' }])).toBe('upcoming');
-    expect(callState([{ status: 'confirmed' }, { status: 'missed' }])).toBe('notTaken');
-    expect(callState([{ status: 'confirmed' }, { status: 'upcoming' }])).toBe('upcoming');
-    expect(callState([{ status: 'confirmed' }])).toBe('taken');
-    expect(callState([{ status: 'calling' }])).toBe('calling');
-  });
 });
 
 describe('medicine page, change and stop', () => {
@@ -310,60 +300,5 @@ describe('medicine page, change and stop', () => {
     await press('med-stop-yes');
     await settle();
     expect(mockControl.db.medicines.find((m) => m.id === glycomet.id)!.active).toBe(false);
-  });
-});
-
-describe('call screen follows the state of the call', () => {
-  beforeEach(async () => {
-    await i18n.changeLanguage('en');
-  });
-
-  async function doseOn(day: number) {
-    const { papa } = await signIn();
-    const date = addDays(dateInZone(new Date(), papa.timeZone ?? 'Asia/Kolkata'), day);
-    const doses = await unwrap(
-      api.GET('/people/{personId}/doses', {
-        params: { path: { personId: papa.id }, query: { from: date, to: date } },
-      }),
-    );
-    return { papa, dose: doses[0]! };
-  }
-
-  it('upcoming: "Upcoming call", when we call, Change links; no Mark as taken or reminder', async () => {
-    const { papa, dose } = await doseOn(1);
-    await open(`/dose/${dose.id}?personId=${papa.id}`);
-    expect(screen.getByText('Upcoming call')).toBeTruthy();
-    expect(screen.queryByText('Missed dose')).toBeNull();
-    expect(screen.getByTestId('call-when').props.children).toMatch(/^We call Papa at /);
-    expect(screen.queryByTestId('mark-taken')).toBeNull();
-    expect(screen.queryByTestId('remind-again')).toBeNull();
-    expect(screen.getByTestId(`change-${dose.spokenName}`)).toBeTruthy();
-  });
-
-  it('not taken: "Not taken", the calls we made, Mark as taken and one more reminder', async () => {
-    const { papa, dose } = await doseOn(-1);
-    mockControl.db.overrides[dose.id!] = {
-      status: 'missed',
-      confirmedAt: null,
-      confirmedVia: null,
-    };
-    await open(`/dose/${dose.id}?personId=${papa.id}`);
-    expect(screen.getByText('Not taken')).toBeTruthy();
-    expect(screen.getByText('Calls made')).toBeTruthy();
-    expect(screen.getByTestId('mark-taken')).toBeTruthy();
-    expect(screen.getByTestId('remind-again')).toBeTruthy();
-  });
-
-  it('taken: "Taken" with when, and no buttons', async () => {
-    const { papa, dose } = await doseOn(-1);
-    mockControl.db.overrides[dose.id!] = {
-      status: 'confirmed',
-      confirmedAt: dose.dueAt,
-      confirmedVia: 'key',
-    };
-    await open(`/dose/${dose.id}?personId=${papa.id}`);
-    expect(screen.getByText('Taken')).toBeTruthy();
-    expect(screen.getByTestId('call-when').props.children).toMatch(/^Taken at .* · pressed 1$/);
-    expect(screen.queryByTestId('mark-taken')).toBeNull();
   });
 });

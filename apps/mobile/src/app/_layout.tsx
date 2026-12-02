@@ -13,7 +13,7 @@ import { takeAfterSetup } from '@/features/onboarding/setup';
 import { Loading } from '@/components/ui';
 import {
   configureNotificationHandler,
-  doseIdFrom,
+  personIdFrom,
   registerForPush,
 } from '@/notifications/register';
 import { colors } from '@/theme';
@@ -96,7 +96,6 @@ function Routes({
   storySeen: boolean;
   needsSetup: boolean;
 }) {
-  const { t } = useTranslation();
   return (
     <Stack
       screenOptions={{
@@ -129,20 +128,19 @@ function Routes({
         <Stack.Screen name="person/[id]/all-set" options={{ headerShown: false }} />
         <Stack.Screen name="person/[id]/look-alike" options={{ title: '' }} />
         <Stack.Screen name="person/[id]/medicine/[medicineId]" options={{ headerShown: false }} />
-        <Stack.Screen name="dose/[id]" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
   );
 }
 
-/** Registers the push token once signed in and opens a missed dose when its notification is tapped. */
+/** Registers the push token once signed in; tapping a notification opens Today on that person. */
 function PushSetup() {
   const { t } = useTranslation();
   useEffect(() => {
     void registerForPush(t('push.channel'));
     const open = (resp: Notifications.NotificationResponse | null) => {
-      const doseId = doseIdFrom(resp);
-      if (doseId) router.push({ pathname: '/dose/[id]', params: { id: doseId } });
+      const personId = personIdFrom(resp);
+      if (personId) router.navigate({ pathname: '/', params: { person: personId } });
     };
     open(Notifications.getLastNotificationResponse());
     const sub = Notifications.addNotificationResponseReceivedListener(open);
