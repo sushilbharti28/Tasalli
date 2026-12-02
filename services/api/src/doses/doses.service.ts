@@ -113,8 +113,10 @@ export class DosesService {
   /**
    * One extra reminder call. Only for missed or upcoming doses of a consented, unpaused,
    * unblocked person (safety rule 3). Counts toward the daily calls per number cap (rule 5)
-   * across all accounts (rule 5): refused here if the number already had 6 today, and
+   * across all accounts (rule 5): refused here if the number already had the day's maximum, and
    * call-engine checks again when it places the call.
+   * Founder 2 Dec 2026 (safety rule 1): refused once a later dose of the same medicine has come due, so a late
+   * reminder never leads to two doses close together (409 next_dose_due).
    */
   async remind(user: AuthUser, doseId: string) {
     const d = await this.getOwned(this.db, user, doseId);
@@ -125,6 +127,14 @@ export class DosesService {
     if (p.consent !== 'consented') throw conflict('not_consented', 'This person has not agreed to calls');
     if (await this.people.isBlocked(this.db, p.phone_e164)) throw conflict('number_blocked', 'This number has asked not to be called');
     if (p.paused) throw conflict('person_paused', 'Reminders are paused for this person');
+    const laterDue = await this.db.one(
+      this.db,
+      `select 1 from doses x join schedules sx on sx.id = x.schedule_id
+         where sx.medicine_id = $1 and x.person_id = $2 and x.due_at > $3 and x.due_at <= $4
+           and x.status <> 'cancelled' limit 1`,
+      [d.medicine_id, d.person_id, d.due_at, this.clock.now()],
+    );
+    if (laterDue) throw conflict('next_dose_due', 'The next dose of this medicine is already due');
 
     const now = DateTime.fromJSDate(this.clock.now(), { zone: p.time_zone });
     const placed = await this.db.one<{ n: string }>(

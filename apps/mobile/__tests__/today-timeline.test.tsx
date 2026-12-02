@@ -1,10 +1,18 @@
 /** Today as a timeline (founder 2 Dec 2026): day bar on top, read-only track; buttons only on a call not taken. */
+import { render } from '@testing-library/react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import i18n from '@/i18n';
 import { api, unwrap } from '@/api/client';
 import type { Dose, Medicine } from '@/api/types';
 import { mockControl } from '@/api/mock/server';
-import { dayFraction, nowIndex, timelineCalls, timelineSummary } from '@/features/doses/timeline';
+import { Timeline } from '@/components/DayTimeline';
+import {
+  dayFraction,
+  nextDoseDue,
+  nowIndex,
+  timelineCalls,
+  timelineSummary,
+} from '@/features/doses/timeline';
 import { KEYS, setItem } from '@/lib/storage';
 import { dateInZone } from '@/lib/time';
 
@@ -115,6 +123,38 @@ describe('Today screen', () => {
     await fireEvent.press(mark[0]!);
     await settle();
     expect(screen.queryAllByTestId(/^timeline-mark-/)).toHaveLength(0);
-    expect(mockControl.db.overrides[ids[0]!]).toMatchObject({ status: 'confirmed', confirmedVia: 'manual' });
+    expect(mockControl.db.overrides[ids[0]!]).toMatchObject({
+      status: 'confirmed',
+      confirmedVia: 'manual',
+    });
+  });
+});
+
+describe('no "Call again" once the next dose of the same medicine is due (founder 2 Dec 2026, rule 1)', () => {
+  const doses = [
+    dose('m1', 'amlo', '09:30', 'missed'),
+    dose('m2', 'amlo', '13:15', 'calling'),
+    dose('g1', 'gly', '08:00', 'missed'),
+  ];
+  it('flags only the missed dose whose later same-medicine dose has come due', () => {
+    expect([...nextDoseDue(doses, new Date(at('14:00')).getTime())]).toEqual(['m1']);
+    expect([...nextDoseDue(doses, new Date(at('12:00')).getTime())]).toEqual([]);
+  });
+  it('the timeline hides Call again for it and says why; Mark as taken stays', async () => {
+    await i18n.changeLanguage('en');
+    const calls = timelineCalls([doses[0]!], meds, IST);
+    await render(
+      <Timeline
+        calls={calls}
+        nowHhmm="14:00"
+        timeZone={IST}
+        onMarkTaken={async () => {}}
+        noCallAgain={new Set(['m1'])}
+      />,
+    );
+    await settle();
+    expect(screen.queryByTestId('timeline-again-09:30')).toBeNull();
+    expect(screen.getByText('Next dose of this medicine is already due')).toBeTruthy();
+    expect(screen.getByTestId('timeline-mark-09:30')).toBeTruthy();
   });
 });

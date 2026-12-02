@@ -167,6 +167,17 @@ describe('v1.1: billing, remind, devices, languages', () => {
       expect(h.publisher.named('dose.remind')).toHaveLength(0);
     });
 
+    it('refused once the next dose of the same medicine has come due (founder 2 Dec 2026, rule 1)', async () => {
+      const { token, person } = await setup('+919999900001');
+      await consent(person);
+      const [early, late] = (await h.db.query('select id from doses order by due_at limit 2')).rows.map((r) => r.id as string);
+      const now = h.clock.now().getTime();
+      await h.db.query(`update doses set status = 'missed', due_at = $2 where id = $1`, [early, new Date(now - 5 * 3600_000)]);
+      await h.db.query(`update doses set status = 'missed', due_at = $2 where id = $1`, [late, new Date(now - 60_000)]);
+      expect((await h.http().post(`/doses/${early}/remind`).set(auth(token)).expect(409)).body.code).toBe('next_dose_due');
+      await h.http().post(`/doses/${late}/remind`).set(auth(token)).expect(202); // the latest one can still be reminded
+    });
+
     it('limits extra reminder requests per number per day', async () => {
       const { token, person } = await setup('+919999900001');
       await consent(person);

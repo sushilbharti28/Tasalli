@@ -9,8 +9,17 @@ import { ConsentCard } from '@/components/ConsentCard';
 import { MAX_PEOPLE, PersonTabs } from '@/components/PersonTabs';
 import { useAuth } from '@/auth/AuthContext';
 import { consentCard, noticeYes, type ConsentDays } from '@/features/consent/today';
-import { AppText, Button, Card, ErrorText, Field, LoadError, Loading, Screen } from '@/components/ui';
-import { timelineCalls } from '@/features/doses/timeline';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorText,
+  Field,
+  LoadError,
+  Loading,
+  Screen,
+} from '@/components/ui';
+import { nextDoseDue, timelineCalls } from '@/features/doses/timeline';
 import { todayCounts } from '@/features/doses/summary';
 import { useAsync } from '@/hooks/useAsync';
 import { addDays, dateInZone, DEFAULT_TIME_ZONE, displayHhmm, hhmmInZone } from '@/lib/time';
@@ -39,7 +48,9 @@ export default function Today() {
   const addSomeone = () => router.push('/person/add');
   const [days, setDays] = React.useState<Record<string, ConsentDays>>({});
   const refreshDays = React.useCallback(async () => {
-    setDays(await noticeYes(people, (p) => dateInZone(new Date(), p.timeZone ?? DEFAULT_TIME_ZONE)));
+    setDays(
+      await noticeYes(people, (p) => dateInZone(new Date(), p.timeZone ?? DEFAULT_TIME_ZONE)),
+    );
   }, [people]);
   React.useEffect(() => {
     void refreshDays();
@@ -59,10 +70,19 @@ export default function Today() {
       if (!personId) return null;
       const today = dateInZone(new Date(), tz);
       const [week, meds] = await Promise.all([
-        unwrap(api.GET('/people/{personId}/doses', { params: { path: { personId }, query: { from: addDays(today, -6), to: today } } })),
+        unwrap(
+          api.GET('/people/{personId}/doses', {
+            params: { path: { personId }, query: { from: addDays(today, -6), to: today } },
+          }),
+        ),
         unwrap(api.GET('/people/{personId}/medicines', { params: { path: { personId } } })),
       ]);
-      return { today, week, meds, todays: week.filter((d) => d.dueAt && dateInZone(new Date(d.dueAt), tz) === today) };
+      return {
+        today,
+        week,
+        meds,
+        todays: week.filter((d) => d.dueAt && dateInZone(new Date(d.dueAt), tz) === today),
+      };
     },
     [personId, tz],
     { pollMs: 30000 },
@@ -77,13 +97,24 @@ export default function Today() {
 
   async function markAll(doses: Dose[]) {
     for (const dose of doses) {
-      if (dose.id) await api.POST('/doses/{doseId}/mark-taken', { params: { path: { doseId: dose.id } } });
+      if (dose.id)
+        await api.POST('/doses/{doseId}/mark-taken', { params: { path: { doseId: dose.id } } });
     }
     await reload();
   }
 
-  if (peopleLoading) return <Screen><Loading /></Screen>;
-  if (peopleError) return <Screen><LoadError onRetry={reloadPeople} /></Screen>;
+  if (peopleLoading)
+    return (
+      <Screen>
+        <Loading />
+      </Screen>
+    );
+  if (peopleError)
+    return (
+      <Screen>
+        <LoadError onRetry={reloadPeople} />
+      </Screen>
+    );
 
   if (!people.length) {
     return (
@@ -135,9 +166,17 @@ export default function Today() {
       {selected && calls.length ? <DayBar calls={calls} nowHhmm={nowHhmm} /> : null}
       {loading && !data ? <Loading /> : null}
       {error ? <LoadError onRetry={reload} /> : null}
-      {data && data.todays.length === 0 ? <AppText variant="muted">{t('today.empty')}</AppText> : null}
+      {data && data.todays.length === 0 ? (
+        <AppText variant="muted">{t('today.empty')}</AppText>
+      ) : null}
       {calls.length ? (
-        <Timeline calls={calls} nowHhmm={nowHhmm} timeZone={tz} onMarkTaken={markAll} />
+        <Timeline
+          calls={calls}
+          nowHhmm={nowHhmm}
+          timeZone={tz}
+          onMarkTaken={markAll}
+          noCallAgain={data ? nextDoseDue(data.week) : undefined}
+        />
       ) : null}
       {selected ? (
         <View style={{ gap: space.sm }}>
@@ -147,7 +186,6 @@ export default function Today() {
             onPress={() => router.push({ pathname: '/person/[id]', params: { id: selected.id! } })}
             testID="open-person"
           />
-
         </View>
       ) : null}
     </Screen>
@@ -200,7 +238,12 @@ function Everyone({ onAdd }: { onAdd: () => void }) {
       ))}
       <AppText variant="muted">{t('people.count', { n: people.length, max: MAX_PEOPLE })}</AppText>
       {people.length < MAX_PEOPLE ? (
-        <Button kind="secondary" title={t('people.addSomeone')} onPress={onAdd} testID="add-someone" />
+        <Button
+          kind="secondary"
+          title={t('people.addSomeone')}
+          onPress={onAdd}
+          testID="add-someone"
+        />
       ) : null}
     </View>
   );
@@ -235,9 +278,21 @@ function NameCard() {
     <Card testID="name-card">
       <AppText variant="title">{t('setup.you.q')}</AppText>
       <AppText variant="muted">{t('today.nameCard.why')}</AppText>
-      <Field label={t('setup.you.label')} value={name} onChangeText={setName} maxLength={80} testID="name-card-input" />
+      <Field
+        label={t('setup.you.label')}
+        value={name}
+        onChangeText={setName}
+        maxLength={80}
+        testID="name-card-input"
+      />
       {error ? <ErrorText>{t('common.error')}</ErrorText> : null}
-      <Button title={t('common.save')} onPress={() => void save()} loading={busy} disabled={!name.trim()} testID="name-card-save" />
+      <Button
+        title={t('common.save')}
+        onPress={() => void save()}
+        loading={busy}
+        disabled={!name.trim()}
+        testID="name-card-save"
+      />
     </Card>
   );
 }

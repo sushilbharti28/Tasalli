@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { api, pendingApi, unwrap } from '@/api/client';
+import { api, ApiError, pendingApi, unwrap } from '@/api/client';
 import type { Dose } from '@/api/types';
 import { Button } from '@/components/ui';
 import type { CallStatus } from '@/features/doses/calls';
@@ -81,11 +81,14 @@ export function Timeline({
   nowHhmm,
   timeZone,
   onMarkTaken,
+  noCallAgain,
 }: {
   calls: TimelineCall[];
   nowHhmm: string;
   timeZone: string;
   onMarkTaken: (doses: Dose[]) => Promise<void>;
+  /** Missed doses whose next dose of the same medicine is already due: no "Call again" (nextDoseDue). */
+  noCallAgain?: Set<string>;
 }) {
   const { t } = useTranslation();
   const at = nowIndex(calls, nowHhmm);
@@ -99,6 +102,7 @@ export function Timeline({
           future={i + 1 >= at}
           timeZone={timeZone}
           onMarkTaken={onMarkTaken}
+          noCallAgain={noCallAgain}
         />
       ))}
     </View>
@@ -111,16 +115,22 @@ function CallRow({
   future,
   timeZone,
   onMarkTaken,
+  noCallAgain,
 }: {
   call: TimelineCall;
   last: boolean;
   future: boolean;
   timeZone: string;
   onMarkTaken: (doses: Dose[]) => Promise<void>;
+  noCallAgain?: Set<string>;
 }) {
   const { t } = useTranslation();
   const look = LOOK[call.status];
-  const words = { dosage: t('addMed.when.dosage'), chammach: t('med.unit.chammach'), ml: t('med.unit.ml') };
+  const words = {
+    dosage: t('addMed.when.dosage'),
+    chammach: t('med.unit.chammach'),
+    ml: t('med.unit.ml'),
+  };
   const label = call.label ? timeLabel(t, call.label) : '';
   const lastTaken = call.items
     .map((x) => x.dose)
@@ -167,9 +177,11 @@ function CallRow({
           </Text>
         ))}
         {call.status === 'missed' ? (
-          <NotTaken call={call} onMarkTaken={onMarkTaken} />
+          <NotTaken call={call} onMarkTaken={onMarkTaken} noCallAgain={noCallAgain} />
         ) : (
-          <Text style={[s.result, call.status === 'taken' && { color: colors.confirmed }]}>{result}</Text>
+          <Text style={[s.result, call.status === 'taken' && { color: colors.confirmed }]}>
+            {result}
+          </Text>
         )}
       </View>
     </View>
@@ -180,18 +192,25 @@ function CallRow({
 function NotTaken({
   call,
   onMarkTaken,
+  noCallAgain,
 }: {
   call: TimelineCall;
   onMarkTaken: (doses: Dose[]) => Promise<void>;
+  noCallAgain?: Set<string>;
 }) {
   const { t } = useTranslation();
   const missed = call.items.map((x) => x.dose).filter((d) => d.status === 'missed');
   const first = missed[0];
+  // The dose "Call again" reminds: one whose next dose of the same medicine has not come due yet.
+  const remindable = missed.find((d) => d.id && !noCallAgain?.has(d.id));
+  const [refused, setRefused] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { data: attempts } = useAsync(
     async () =>
-      first?.id ? unwrap(api.GET('/doses/{doseId}/calls', { params: { path: { doseId: first.id } } })) : [],
+      first?.id
+        ? unwrap(api.GET('/doses/{doseId}/calls', { params: { path: { doseId: first.id } } }))
+        : [],
     [first?.id],
   );
   const reason = !attempts
@@ -210,9 +229,14 @@ function NotTaken({
     }
   }
   async function again() {
-    if (!first?.id) return;
-    const r = await pendingApi.remindAgain(first.id);
-    setNote(r === 'queued' ? t('timeline.callAgainSent') : t('common.error'));
+    if (!remindable?.id) return;
+    try {
+      const r = await pendingApi.remindAgain(remindable.id);
+      setNote(r === 'queued' ? t('timeline.callAgainSent') : t('common.error'));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) setRefused(true);
+      else setNote(t('common.error'));
+    }
   }
   return (
     <View style={{ gap: space.sm }}>
@@ -225,14 +249,21 @@ function NotTaken({
           style={s.act}
           testID={`timeline-mark-${call.time}`}
         />
-        <Button
-          kind="secondary"
-          title={t('timeline.callAgain')}
-          onPress={() => void again()}
-          style={s.act}
-          testID={`timeline-again-${call.time}`}
-        />
+        {remindable && !refused ? (
+          <Button
+            kind="secondary"
+            title={t('timeline.callAgain')}
+            onPress={() => void again()}
+            style={s.act}
+            testID={`timeline-again-${call.time}`}
+          />
+        ) : null}
       </View>
+      {!remindable || refused ? (
+        <Text style={s.muted} testID={`timeline-next-due-${call.time}`}>
+          {t('timeline.nextDue')}
+        </Text>
+      ) : null}
       {note ? (
         <Text style={s.muted} accessibilityLiveRegion="polite">
           {note}
@@ -251,12 +282,31 @@ const s = StyleSheet.create({
     padding: space.md,
     gap: 6,
   },
-  barTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm, flexWrap: 'wrap' },
+  barTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: space.sm,
+    flexWrap: 'wrap',
+  },
   headline: { fontSize: 17, fontWeight: '700', color: colors.ink },
   muted: { fontSize: 14, color: colors.inkMuted, lineHeight: 20 },
   scale: { height: 30, justifyContent: 'center', marginHorizontal: 8 },
-  base: { position: 'absolute', left: 0, right: 0, height: 4, borderRadius: 2, backgroundColor: colors.upcomingSoft },
-  past: { position: 'absolute', left: 0, height: 4, borderRadius: 2, backgroundColor: colors.primary },
+  base: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.upcomingSoft,
+  },
+  past: {
+    position: 'absolute',
+    left: 0,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.primary,
+  },
   mark: {
     position: 'absolute',
     width: 16,
@@ -266,7 +316,14 @@ const s = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.surface,
   },
-  nowLine: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: colors.calling },
+  nowLine: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 2,
+    marginLeft: -1,
+    backgroundColor: colors.calling,
+  },
   ticks: { flexDirection: 'row', justifyContent: 'space-between' },
   tick: { fontSize: 12, color: colors.inkMuted, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', gap: space.sm },

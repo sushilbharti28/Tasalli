@@ -42,12 +42,18 @@ export function timelineCalls(doses: Dose[], meds: Medicine[], timeZone: string)
         time,
         food: foodOf(s?.food),
         meal: (s?.meal ?? null) as Meal | null,
-        item: { dose, name: m?.stripName ?? dose.spokenName ?? '', amountText: s?.amountText ?? '' },
+        item: {
+          dose,
+          name: m?.stripName ?? dose.spokenName ?? '',
+          amountText: s?.amountText ?? '',
+        },
       };
     });
   return callGroupsOfDay(slots)
     .map((g) => {
-      const members = g.members.map((i) => slots[i]!).sort((x, y) => dayOrder(x.time) - dayOrder(y.time));
+      const members = g.members
+        .map((i) => slots[i]!)
+        .sort((x, y) => dayOrder(x.time) - dayOrder(y.time));
       const ruled = members.filter((x) => x.food !== 'any');
       const mixed = ruled.length > 0 && ruled.length < members.length;
       const head = members.find((x) => x.time === g.time) ?? members[0]!;
@@ -86,4 +92,27 @@ export function timelineSummary(calls: TimelineCall[], nowHhmm: string) {
     total: live.length,
     next: next?.time,
   };
+}
+
+/**
+ * Founder 2 Dec 2026 (safety rule 1): no "Call again" for a missed dose once a later dose of the same medicine has
+ * come due, so a late reminder never leads to two doses close together. Returns the ids that can't be reminded.
+ */
+export function nextDoseDue(doses: Dose[], nowMs = Date.now()): Set<string> {
+  const out = new Set<string>();
+  for (const d of doses) {
+    if (d.status !== 'missed' || !d.dueAt || !d.id) continue;
+    const due = new Date(d.dueAt).getTime();
+    if (
+      doses.some(
+        (e) =>
+          e.medicineId === d.medicineId &&
+          e.dueAt &&
+          new Date(e.dueAt).getTime() > due &&
+          new Date(e.dueAt).getTime() <= nowMs,
+      )
+    )
+      out.add(d.id);
+  }
+  return out;
 }
