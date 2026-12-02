@@ -647,10 +647,7 @@ const en = {
     notTaken: 'Not taken',
     notTakenNahi: 'Not taken · said "nahi"',
     notTakenNoAnswer: 'Not taken · no answer after our tries',
-    nextDue: 'Next dose of this medicine is already due',
-    dailyCap: 'This number has had {{max}} calls today, the most we make. Calls start again tomorrow.',
-    callAgain: 'Call again',
-    callAgainSent: 'Calling again in a minute',
+    callPerson: 'Call {{name}}',
     a11y: "Today's calls",
   },
   push: {

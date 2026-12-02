@@ -1,12 +1,12 @@
 /**
  * Today (founder 2 Dec 2026): the day bar on top (from option C) and the timeline track below (option A). Read-only:
- * the only buttons are on a call that was not taken (Mark as taken, Call again). Medicines are changed from the
+ * the only buttons are on a call that was not taken (Mark as taken, Call Papa: the phone's dialer, founder 3 Dec 2026). Medicines are changed from the
  * person's page. Status is always an icon and a word, never colour alone.
  */
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { api, ApiError, pendingApi, unwrap } from '@/api/client';
+import { api, unwrap } from '@/api/client';
 import type { Dose } from '@/api/types';
 import { Button } from '@/components/ui';
 import type { CallStatus } from '@/features/doses/calls';
@@ -17,11 +17,15 @@ import {
   type TimelineCall,
 } from '@/features/doses/timeline';
 import { dosageLabel } from '@/features/medicine/draft';
-import { MAX_CALLS_PER_DAY } from '@/features/medicine/schedule';
 import { timeLabel } from '@/features/medicine/screens';
 import { useAsync } from '@/hooks/useAsync';
 import { displayHhmm, displayInstant } from '@/lib/time';
 import { colors, radius, space } from '@/theme';
+
+export interface CallPerson {
+  name: string;
+  phone: string;
+}
 
 const LOOK: Record<CallStatus, { fg: string; icon: string; hollow?: boolean }> = {
   taken: { fg: colors.confirmed, icon: '✓' },
@@ -82,14 +86,14 @@ export function Timeline({
   nowHhmm,
   timeZone,
   onMarkTaken,
-  noCallAgain,
+  callPerson,
 }: {
   calls: TimelineCall[];
   nowHhmm: string;
   timeZone: string;
   onMarkTaken: (doses: Dose[]) => Promise<void>;
-  /** Missed doses whose next dose of the same medicine is already due: no "Call again" (nextDoseDue). */
-  noCallAgain?: Set<string>;
+  /** A loved one's name and full number: "Call Papa" on a call not taken opens the dialer. Not for "Me". */
+  callPerson?: CallPerson;
 }) {
   const { t } = useTranslation();
   const at = nowIndex(calls, nowHhmm);
@@ -103,7 +107,7 @@ export function Timeline({
           future={i + 1 >= at}
           timeZone={timeZone}
           onMarkTaken={onMarkTaken}
-          noCallAgain={noCallAgain}
+          callPerson={callPerson}
         />
       ))}
     </View>
@@ -116,14 +120,14 @@ function CallRow({
   future,
   timeZone,
   onMarkTaken,
-  noCallAgain,
+  callPerson,
 }: {
   call: TimelineCall;
   last: boolean;
   future: boolean;
   timeZone: string;
   onMarkTaken: (doses: Dose[]) => Promise<void>;
-  noCallAgain?: Set<string>;
+  callPerson?: CallPerson;
 }) {
   const { t } = useTranslation();
   const look = LOOK[call.status];
@@ -178,7 +182,7 @@ function CallRow({
           </Text>
         ))}
         {call.status === 'missed' ? (
-          <NotTaken call={call} onMarkTaken={onMarkTaken} noCallAgain={noCallAgain} />
+          <NotTaken call={call} onMarkTaken={onMarkTaken} callPerson={callPerson} />
         ) : (
           <Text style={[s.result, call.status === 'taken' && { color: colors.confirmed }]}>
             {result}
@@ -193,19 +197,15 @@ function CallRow({
 function NotTaken({
   call,
   onMarkTaken,
-  noCallAgain,
+  callPerson,
 }: {
   call: TimelineCall;
   onMarkTaken: (doses: Dose[]) => Promise<void>;
-  noCallAgain?: Set<string>;
+  callPerson?: CallPerson;
 }) {
   const { t } = useTranslation();
   const missed = call.items.map((x) => x.dose).filter((d) => d.status === 'missed');
   const first = missed[0];
-  // The dose "Call again" reminds: one whose next dose of the same medicine has not come due yet.
-  const remindable = missed.find((d) => d.id && !noCallAgain?.has(d.id));
-  const [refused, setRefused] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { data: attempts } = useAsync(
     async () =>
@@ -229,19 +229,6 @@ function NotTaken({
       setBusy(false);
     }
   }
-  async function again() {
-    if (!remindable?.id) return;
-    try {
-      const r = await pendingApi.remindAgain(remindable.id);
-      setNote(r === 'queued' ? t('timeline.callAgainSent') : t('common.error'));
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) setRefused(true);
-      // Safety rule 5: the number already had the day's maximum calls (server 429 daily_cap).
-      else if (e instanceof ApiError && e.status === 429)
-        setNote(t('timeline.dailyCap', { max: MAX_CALLS_PER_DAY }));
-      else setNote(t('common.error'));
-    }
-  }
   return (
     <View style={{ gap: space.sm }}>
       <Text style={[s.result, s.resultNo]}>{reason}</Text>
@@ -253,26 +240,17 @@ function NotTaken({
           style={s.act}
           testID={`timeline-mark-${call.time}`}
         />
-        {remindable && !refused ? (
+        {callPerson ? (
           <Button
             kind="secondary"
-            title={t('timeline.callAgain')}
-            onPress={() => void again()}
+            title={`📞 ${t('timeline.callPerson', { name: callPerson.name })}`}
+            // The family's own phone app; nothing is recorded (founder 3 Dec 2026). Never log the number (rule 8).
+            onPress={() => void Linking.openURL(`tel:${callPerson.phone}`)}
             style={s.act}
-            testID={`timeline-again-${call.time}`}
+            testID={`timeline-call-${call.time}`}
           />
         ) : null}
       </View>
-      {!remindable || refused ? (
-        <Text style={s.muted} testID={`timeline-next-due-${call.time}`}>
-          {t('timeline.nextDue')}
-        </Text>
-      ) : null}
-      {note ? (
-        <Text style={s.muted} accessibilityLiveRegion="polite">
-          {note}
-        </Text>
-      ) : null}
     </View>
   );
 }
