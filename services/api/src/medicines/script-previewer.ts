@@ -9,7 +9,7 @@ export interface PreviewInput {
   amountText: string;
   food: 'before' | 'after' | 'with' | 'any';
   extraInstruction: string | null;
-  disambiguator: { numberLabel: number | null; sayPrintedName: boolean; stripName: string };
+  disambiguator: { numberLabel: number | null; sayPrintedName: boolean; stripName: string; colourMark?: string | null };
 }
 
 /**
@@ -35,7 +35,11 @@ export class FakeScriptPreviewer implements ScriptPreviewer {
       ? `, number ${i.disambiguator.numberLabel}`
       : i.disambiguator.sayPrintedName
         ? `, the strip that says ${i.disambiguator.stripName.toUpperCase().split('').filter((c) => c.trim()).join('-')}`
-        : '';
+        : i.disambiguator.colourMark === 'none'
+          ? ', the one with no mark'
+          : i.disambiguator.colourMark
+            ? `, the one with the ${i.disambiguator.colourMark} mark`
+            : '';
     const parts = [`${i.personName} ji, time for ${i.spokenName}${dis}: ${i.amountText}`];
     if (FOOD[i.food]) parts.push(FOOD[i.food]);
     let text = parts.join(', ') + '.';

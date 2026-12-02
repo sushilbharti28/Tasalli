@@ -10,8 +10,8 @@ import { DoseGenerator } from '../doses/dose-generator.service';
 import { localToday } from '../doses/dose-times';
 import { PeopleService, PersonRow } from '../people/people.service';
 import { EventsService } from '../queues/events.service';
-import { findLookAlikes, LookAlikeCandidate, LookAlikeConflict } from './look-alike';
-import { MedicineCreateDto, NOT_FOR_KIND, REQUIRED_FOR_KIND } from './medicines.dto';
+import { findLookAlikes, LookAlikeCandidate, LookAlikeConflict, lookAlikeGroups } from './look-alike';
+import { MedicineCreateDto, NOT_FOR_KIND, REQUIRED_FOR_KIND, TellApartDto } from './medicines.dto';
 import { SCRIPT_PREVIEWER, ScriptPreviewer } from './script-previewer';
 
 export interface MedicineRow {
@@ -32,6 +32,7 @@ export interface MedicineRow {
   cap_colour: string | null;
   number_label: number | null;
   say_printed_name: boolean;
+  colour_mark: string | null;
   extra_instruction: string | null;
   active: boolean;
 }
@@ -74,6 +75,7 @@ export function medicineToApi(m: MedicineRow, schedules: ScheduleRow[]) {
     },
     numberLabel: m.number_label,
     sayPrintedName: m.say_printed_name,
+    colourMark: m.colour_mark ?? null,
     extraInstruction: m.extra_instruction ?? undefined,
     schedules: schedules.map((s) => ({
       localTime: s.local_time.slice(0, 5),
@@ -106,6 +108,7 @@ function toCandidate(m: MedicineRow): LookAlikeCandidate {
     },
     numberLabel: m.number_label,
     sayPrintedName: m.say_printed_name,
+    colourMark: m.colour_mark,
   };
 }
 
@@ -175,7 +178,8 @@ export class MedicinesService {
     if (bad.length) throw new BadRequestException(`Not used for ${dto.kind}: ${bad.join(', ')}`);
     const a = dto.appearance ?? {};
     const missing = REQUIRED_FOR_KIND[dto.kind].filter((f) => a[f] == null || String(a[f]).trim() === '');
-    if (a.keptIn === 'strip' && (a.packColour == null || a.packColour.trim() === '') && !missing.includes('packColour')) missing.push('packColour');
+    // A strip, and (v1.11) a pill bottle, needs its colour.
+    if ((a.keptIn === 'strip' || (a.keptIn === 'bottle' && (dto.kind === 'tablet' || dto.kind === 'capsule'))) && (a.packColour == null || a.packColour.trim() === '') && !missing.includes('packColour')) missing.push('packColour');
     if (missing.length) throw new BadRequestException(`Needed for ${dto.kind}: appearance.${missing.join(', appearance.')}`);
     const today = localToday(this.clock.now(), person.time_zone);
     const seen = new Set<string>();
@@ -274,7 +278,7 @@ export class MedicinesService {
       dto.kind, dto.stripName, dto.strengthText ?? null, dto.spokenName,
       a.colourPrimary ?? null, a.colourSecondary ?? null, a.shape ?? null, a.size ?? null, a.marking ?? null,
       a.keptIn ?? null, a.packColour ?? null, a.printColour ?? null, a.capColour ?? null,
-      dto.numberLabel ?? null, dto.sayPrintedName ?? false, dto.extraInstruction ?? null,
+      dto.numberLabel ?? null, dto.sayPrintedName ?? false, dto.extraInstruction ?? null, dto.colourMark ?? null,
     ];
   }
 
@@ -303,8 +307,8 @@ export class MedicinesService {
       const m = (await this.db.one<MedicineRow>(
         c,
         `insert into medicines (person_id, kind, strip_name, strength_text, spoken_name, colour_primary, colour_secondary, shape, size,
-           marking, kept_in, pack_colour, print_colour, cap_colour, number_label, say_printed_name, extra_instruction, created_by_user_id)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) returning *`,
+           marking, kept_in, pack_colour, print_colour, cap_colour, number_label, say_printed_name, extra_instruction, colour_mark, created_by_user_id)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) returning *`,
         [personId, ...this.medicineValues(dto), user.id],
       ))!;
       await this.insertSchedules(c, m.id, schedules);
@@ -363,9 +367,10 @@ export class MedicinesService {
         c,
         `update medicines set kind = $2, strip_name = $3, strength_text = $4, spoken_name = $5, colour_primary = $6, colour_secondary = $7,
            shape = $8, size = $9, marking = $10, kept_in = $11, pack_colour = $12, print_colour = $13, cap_colour = $14,
-           number_label = $15, say_printed_name = $16, extra_instruction = $17, updated_at = now()
+           number_label = $15, say_printed_name = $16, extra_instruction = $17, colour_mark = $18, updated_at = now()
          where id = $1 returning *`,
-        [medicineId, ...this.medicineValues(dto)],
+        // v1.11: an edit that leaves colourMark out keeps the saved mark.
+        [medicineId, ...this.medicineValues({ ...dto, colourMark: dto.colourMark === undefined ? before.colour_mark : dto.colourMark })],
       ))!;
       await this.audit.record(c, {
         actorUserId: user.id, actorKind: 'user', entity: 'medicine', entityId: medicineId, action: 'updated',
@@ -403,7 +408,56 @@ export class MedicinesService {
       amountText: s?.amount_text ?? '',
       food: s?.food ?? 'any',
       extraInstruction: m.extra_instruction,
-      disambiguator: { numberLabel: m.number_label, sayPrintedName: m.say_printed_name, stripName: m.strip_name },
+      disambiguator: { numberLabel: m.number_label, sayPrintedName: m.say_printed_name, stripName: m.strip_name, colourMark: m.colour_mark },
+    });
+  }
+
+  /** v1.11: groups of this person's active medicines that look the same and are not told apart (appearance only, rule 2). */
+  async lookAlikeGroups(user: AuthUser, personId: string) {
+    const person = await this.people.getOwned(this.db, user.id, personId);
+    return this.groupsFor(this.db, person);
+  }
+
+  private async groupsFor(q: Queryable, person: PersonRow) {
+    const meds = (await q.query<MedicineRow>('select * from medicines where person_id = $1 and active order by created_at, id', [person.id])).rows;
+    return lookAlikeGroups(meds.map(toCandidate), person.can_read_strip);
+  }
+
+  /**
+   * v1.11: numbers, colour marks or printed names for a whole look-alike group in one change. The chosen way replaces
+   * the other two on these medicines, so the call says one thing per medicine.
+   */
+  async tellApart(user: AuthUser, personId: string, dto: TellApartDto) {
+    return this.db.tx(async (c) => {
+      const person = await this.people.getOwned(c, user.id, personId, true);
+      const ids = dto.medicines.map((m) => m.id);
+      if (new Set(ids).size !== ids.length) throw new BadRequestException({ statusCode: 400, code: 'fields', message: 'A medicine is listed twice' });
+      const rows = (await c.query<MedicineRow>('select * from medicines where person_id = $1 and active and id::text = any($2::text[]) for update', [personId, ids])).rows;
+      if (rows.length !== ids.length) throw new NotFoundException();
+      const bad = (code: string, message: string) => new BadRequestException({ statusCode: 400, code, message });
+      if (dto.method === 'number_label') {
+        const nums = dto.medicines.map((m) => m.numberLabel);
+        if (nums.some((n) => n == null)) throw bad('fields', 'Each medicine needs a number');
+        if (new Set(nums).size !== nums.length) throw bad('number_taken', 'Two medicines would get the same number');
+        const clash = await this.db.one(c, 'select 1 from medicines where person_id = $1 and active and number_label = any($2::int[]) and not (id::text = any($3::text[]))', [personId, nums, ids]);
+        if (clash) throw bad('number_taken', 'Another medicine already has one of these numbers');
+      } else if (dto.method === 'colour_mark') {
+        const marks = dto.medicines.map((m) => m.colourMark);
+        if (marks.some((x) => x == null)) throw bad('fields', 'Each medicine needs a colour or no mark');
+        if (marks.filter((x) => x === 'none').length > 1) throw bad('one_unmarked_only', 'Only one medicine can stay without a mark');
+        if (new Set(marks).size !== marks.length) throw bad('colour_taken', 'Two medicines would get the same colour');
+      }
+      for (const m of dto.medicines) {
+        const [num, mark, printed] = dto.method === 'number_label' ? [m.numberLabel!, null, false]
+          : dto.method === 'colour_mark' ? [null, m.colourMark!, false] : [null, null, true];
+        await c.query('update medicines set number_label = $2, colour_mark = $3, say_printed_name = $4, updated_at = now() where id = $1', [m.id, num, mark, printed]);
+      }
+      await this.audit.record(c, {
+        actorUserId: user.id, actorKind: 'user', entity: 'person', entityId: personId, action: 'look_alikes_told_apart',
+        before: { medicines: rows.map((r) => ({ id: r.id, numberLabel: r.number_label, colourMark: r.colour_mark, sayPrintedName: r.say_printed_name })) },
+        after: { method: dto.method, medicines: dto.medicines },
+      });
+      return this.groupsFor(c, person);
     });
   }
 }

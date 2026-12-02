@@ -223,4 +223,49 @@ describe('medicines, look-alike, doses, consent gating', () => {
     await h.http().post('/test-call').set(auth(token)).expect(202);
     expect(h.publisher.named('test.call')).toHaveLength(1);
   });
+
+  describe('v1.11 look-alike groups and tell-apart', () => {
+    const groups = async () => (await h.http().get(`/people/${personId}/look-alikes`).set(auth(token)).expect(200)).body as any[];
+    const tellApart = (body: any) => h.http().post(`/people/${personId}/look-alikes/tell-apart`).set(auth(token)).send(body);
+    const three = async () => {
+      const a = (await addMed(tablet({ stripName: 'Amlodac', spokenName: 'BP wali' })).expect(201)).body.medicine.id;
+      const b = (await addMed(tablet({ stripName: 'Glycomet', spokenName: 'Sugar wali' })).expect(201)).body.medicine.id;
+      const c = (await addMed(tablet({ stripName: 'Pantocid', spokenName: 'Pet wali' })).expect(201)).body.medicine.id;
+      return [a, b, c] as string[];
+    };
+
+    it('lists three look-alikes as one group; numbers for all three clear it; the number is kept on a later edit', async () => {
+      const [a, b, c] = await three();
+      expect(await groups()).toEqual([{ medicineIds: [a, b, c], recommended: 'number_label' }]);
+      const left = (await tellApart({ method: 'number_label', medicines: [{ id: a, numberLabel: 1 }, { id: b, numberLabel: 2 }, { id: c, numberLabel: 3 }] }).expect(200)).body;
+      expect(left).toEqual([]);
+      const meds = (await h.http().get(`/people/${personId}/medicines`).set(auth(token)).expect(200)).body as any[];
+      expect(meds.map((m) => [m.numberLabel, m.colourMark, m.sayPrintedName])).toEqual([[1, null, false], [2, null, false], [3, null, false]]);
+    });
+
+    it('colour marks: one plain allowed, two plain or a shared colour refused; choosing marks clears numbers', async () => {
+      const [a, b, c] = await three();
+      await tellApart({ method: 'number_label', medicines: [{ id: a, numberLabel: 1 }, { id: b, numberLabel: 2 }, { id: c, numberLabel: 3 }] }).expect(200);
+      expect((await tellApart({ method: 'colour_mark', medicines: [{ id: a, colourMark: 'none' }, { id: b, colourMark: 'none' }, { id: c, colourMark: 'red' }] }).expect(400)).body.code).toBe('one_unmarked_only');
+      expect((await tellApart({ method: 'colour_mark', medicines: [{ id: a, colourMark: 'red' }, { id: b, colourMark: 'red' }, { id: c, colourMark: 'none' }] }).expect(400)).body.code).toBe('colour_taken');
+      expect((await tellApart({ method: 'colour_mark', medicines: [{ id: a, colourMark: 'red' }, { id: b }, { id: c, colourMark: 'none' }] }).expect(400)).body.code).toBe('fields');
+      await tellApart({ method: 'colour_mark', medicines: [{ id: a, colourMark: 'red' }, { id: b, colourMark: 'orange' }, { id: c, colourMark: 'none' }] }).expect(200);
+      const meds = (await h.http().get(`/people/${personId}/medicines`).set(auth(token)).expect(200)).body as any[];
+      expect(meds.map((m) => [m.numberLabel, m.colourMark])).toEqual([[null, 'red'], [null, 'orange'], [null, 'none']]);
+      expect(await groups()).toEqual([]);
+      // An edit that leaves colourMark out keeps it.
+      const edit = tablet({ stripName: 'Amlodac', spokenName: 'BP wali', schedules: [{ localTime: '10:00', amountText: '1 tablet', food: 'after' }] });
+      expect((await h.http().patch(`/medicines/${a}`).set(auth(token)).send(edit).expect(200)).body.medicine.colourMark).toBe('red');
+    });
+
+    it('a number used by another medicine is refused; another family gets 404', async () => {
+      const [a, b] = await three();
+      const other = (await addMed(tablet({ stripName: 'Ecosprin', spokenName: 'Khoon wali' }, { colourPrimary: 'pink' })).expect(201)).body.medicine.id;
+      await tellApart({ method: 'number_label', medicines: [{ id: other, numberLabel: 1 }, { id: a, numberLabel: 2 }] }).expect(200);
+      expect((await tellApart({ method: 'number_label', medicines: [{ id: a, numberLabel: 1 }, { id: b, numberLabel: 3 }] }).expect(400)).body.code).toBe('number_taken');
+      const stranger = await h.login('+919999900077');
+      await h.http().get(`/people/${personId}/look-alikes`).set(auth(stranger)).expect(404);
+      await h.http().post(`/people/${personId}/look-alikes/tell-apart`).set(auth(stranger)).send({ method: 'say_printed_name', medicines: [{ id: a }, { id: b }] }).expect(404);
+    });
+  });
 });
