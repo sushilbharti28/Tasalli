@@ -20,7 +20,6 @@ export const JOBS = {
   scheduleReplan: 'schedule.replan',
   testCall: 'test.call',
   /** NOT yet in call-engine's EngineJobs: one extra reminder call for a dose. Needs a call-engine handler. */
-  doseRemind: 'dose.remind',
   /** tasalli-api-events */
   consentRecorded: 'consent-recorded',
   numberBlocked: 'number-blocked',
