@@ -3,7 +3,7 @@ import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validato
 import { AuthUser, CurrentUser } from '../common/decorators';
 import { UuidParam } from '../common/uuid.pipe';
 import { MEDICINE_NAME_SOURCE, MedicineNameSource } from './medicine-names';
-import { KINDS, MedicineCreateDto } from './medicines.dto';
+import { KINDS, MedicineCreateDto, TellApartDto } from './medicines.dto';
 import { MedicinesService } from './medicines.service';
 
 export class MedicineNameQuery {
@@ -26,6 +26,17 @@ export class MedicinesController {
   @Post('people/:personId/medicines')
   create(@CurrentUser() user: AuthUser, @Param('personId', UuidParam) personId: string, @Body() dto: MedicineCreateDto) {
     return this.medicines.create(user, personId, dto);
+  }
+
+  @Get('people/:personId/look-alikes')
+  lookAlikes(@CurrentUser() user: AuthUser, @Param('personId', UuidParam) personId: string) {
+    return this.medicines.lookAlikeGroups(user, personId);
+  }
+
+  @Post('people/:personId/look-alikes/tell-apart')
+  @HttpCode(200)
+  tellApart(@CurrentUser() user: AuthUser, @Param('personId', UuidParam) personId: string, @Body() dto: TellApartDto) {
+    return this.medicines.tellApart(user, personId, dto);
   }
 
   @Patch('medicines/:medicineId')

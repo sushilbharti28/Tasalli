@@ -40,12 +40,13 @@ describe('v1.9: repeats, new kinds, ask again once a day, +91, terms, medicine n
     expect(bad.body.code).toBe('repeat_with_days');
   });
 
-  it('drops, inhaler, sachet and injection are kinds with no required look fields', async () => {
+  it('drops, inhaler, sachet and injection need the colour the call says (v1.11)', async () => {
     const id = await person();
+    const look: Record<string, object> = { drops: { packColour: 'white' }, inhaler: { colourPrimary: 'blue' }, sachet: { packColour: 'orange' }, injection: { colourPrimary: 'grey' } };
     for (const kind of ['drops', 'inhaler', 'sachet', 'injection']) {
-      await h.http().post(`/people/${id}/medicines`).set(auth(token)).send({
-        kind, stripName: `M ${kind}`, spokenName: kind, schedules: [{ localTime: '10:00', amountText: '2', food: 'any' }],
-      }).expect(201);
+      const body = { kind, stripName: `M ${kind}`, spokenName: kind, schedules: [{ localTime: '10:00', amountText: '2', food: 'any' }] };
+      await h.http().post(`/people/${id}/medicines`).set(auth(token)).send(body).expect(400);
+      await h.http().post(`/people/${id}/medicines`).set(auth(token)).send({ ...body, appearance: look[kind] }).expect(201);
     }
   });
 

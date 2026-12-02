@@ -1,4 +1,4 @@
-import { AppearanceOnly, autoResolve, findLookAlikes, LookAlikeCandidate, looksAlike, recommend } from '../../src/medicines/look-alike';
+import { AppearanceOnly, autoResolve, findLookAlikes, LookAlikeCandidate, lookAlikeGroups, looksAlike, recommend } from '../../src/medicines/look-alike';
 
 const tablet = (over: Partial<AppearanceOnly> = {}): AppearanceOnly => ({
   kind: 'tablet', colourPrimary: 'white', colourSecondary: null, shape: 'round', size: 'small', marking: 'plain',
@@ -71,5 +71,51 @@ describe('look-alike check (appearance only, safety rule 2)', () => {
     // Type-level guarantee checked at runtime too: only appearance keys exist.
     const keys = Object.keys(tablet()).sort();
     expect(keys).toEqual(['capColour', 'colourPrimary', 'colourSecondary', 'keptIn', 'kind', 'marking', 'packColour', 'printColour', 'shape', 'size']);
+  });
+
+  describe('v1.11: every kind, colour marks, groups', () => {
+    const blank = { colourPrimary: null, colourSecondary: null, shape: null, size: null, marking: null, keptIn: null, packColour: null, printColour: null, capColour: null };
+    const of = (kind: AppearanceOnly['kind'], over: Partial<AppearanceOnly> = {}): AppearanceOnly => ({ kind, ...blank, ...over });
+
+    it('drops, sachets, inhalers and pens are compared by the colour the app asks; without it they are not flagged', () => {
+      expect(looksAlike(of('inhaler'), of('inhaler'))).toBe(false);
+      expect(looksAlike(of('inhaler', { colourPrimary: 'blue' }), of('inhaler', { colourPrimary: 'blue' }))).toBe(true);
+      expect(looksAlike(of('inhaler', { colourPrimary: 'blue' }), of('inhaler', { colourPrimary: 'brown' }))).toBe(false);
+      expect(looksAlike(of('injection', { colourPrimary: 'grey' }), of('injection', { colourPrimary: 'grey' }))).toBe(true);
+      expect(looksAlike(of('sachet', { packColour: 'orange' }), of('sachet', { packColour: 'orange' }))).toBe(true);
+      expect(looksAlike(of('drops', { packColour: 'white', capColour: 'white' }), of('drops', { packColour: 'white' }))).toBe(true);
+      expect(looksAlike(of('drops', { packColour: 'white', capColour: 'red' }), of('drops', { packColour: 'white', capColour: 'blue' }))).toBe(false);
+      expect(looksAlike(of('other'), of('other'))).toBe(false);
+    });
+
+    it('two pill bottles: bottle colour, then cap colour tell them apart', () => {
+      expect(autoResolve(tablet({ keptIn: 'bottle', packColour: 'white' }), tablet({ keptIn: 'bottle', packColour: 'brown' }))).toBe('pack_colour');
+      expect(autoResolve(tablet({ keptIn: 'bottle', packColour: 'white', capColour: 'red' }), tablet({ keptIn: 'bottle', packColour: 'white', capColour: 'blue' }))).toBe('cap_colour');
+      expect(autoResolve(tablet({ keptIn: 'bottle', packColour: 'white' }), tablet({ keptIn: 'bottle', packColour: 'white' }))).toBeNull();
+    });
+
+    it('different colour marks tell them apart; one plain counts, two plain do not', () => {
+      expect(findLookAlikes(cand('n', tablet(), { colourMark: 'red' }), [cand('a', tablet(), { colourMark: 'green' })], 'no')).toEqual([]);
+      expect(findLookAlikes(cand('n', tablet(), { colourMark: 'red' }), [cand('a', tablet(), { colourMark: 'none' })], 'no')).toEqual([]);
+      expect(findLookAlikes(cand('n', tablet(), { colourMark: 'none' }), [cand('a', tablet(), { colourMark: 'none' })], 'no')).toHaveLength(1);
+      expect(findLookAlikes(cand('n', tablet(), { colourMark: 'red' }), [cand('a', tablet(), { colourMark: 'red' })], 'no')).toHaveLength(1);
+    });
+
+    it('three look-alikes are one group; a pack colour difference drops one out; two already numbered stay in with the new one', () => {
+      expect(lookAlikeGroups([cand('a', tablet()), cand('b', tablet()), cand('c', tablet())], 'no'))
+        .toEqual([{ medicineIds: ['a', 'b', 'c'], recommended: 'number_label' }]);
+      expect(lookAlikeGroups([cand('a', tablet({ packColour: 'green' })), cand('b', tablet({ packColour: 'silver' })), cand('c', tablet({ packColour: 'silver' }))], 'yes'))
+        .toEqual([{ medicineIds: ['b', 'c'], recommended: 'say_printed_name' }]);
+      expect(lookAlikeGroups([cand('a', tablet(), { numberLabel: 1 }), cand('b', tablet(), { numberLabel: 2 }), cand('c', tablet())], 'no'))
+        .toEqual([{ medicineIds: ['a', 'b', 'c'], recommended: 'number_label' }]);
+      expect(lookAlikeGroups([cand('a', tablet(), { numberLabel: 1 }), cand('b', tablet(), { numberLabel: 2 })], 'no')).toEqual([]);
+      expect(lookAlikeGroups([cand('a', tablet()), cand('b', tablet({ colourPrimary: 'pink' }))], 'no')).toEqual([]);
+    });
+
+    it('two separate groups stay separate', () => {
+      const pink = tablet({ colourPrimary: 'pink' });
+      expect(lookAlikeGroups([cand('a', tablet()), cand('p', pink), cand('b', tablet()), cand('q', pink)], 'no').map((g) => g.medicineIds))
+        .toEqual([['a', 'b'], ['p', 'q']]);
+    });
   });
 });
