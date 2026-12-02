@@ -149,10 +149,14 @@ describe('dosage with − / +, the word comes from the kind (founder 29 Nov 2026
     expect(amountFor('other', 2, 'hi', { form: 'drops' })).toBe('2 boond');
     expect(amountFor('other', 2, 'en', { form: 'inhaler' })).toBe('2 puffs');
   });
-  it('drops, inhaler, sachet and injection are sent as kind other and need a description', () => {
+  it('drops, inhaler, sachet and injection are drafted as kind other and need their colour (v1.11); description is optional', () => {
     const d = setKind(emptyDraft('2027-01-18'), 'other', 'drops');
     expect(d).toMatchObject({ kind: 'other', form: 'drops' });
-    expect(Object.keys(validateStep('looks', d))).toEqual(['description']);
+    expect(Object.keys(validateStep('looks', d))).toEqual(['bottleColour']);
+    expect(
+      Object.keys(validateStep('looks', setKind(emptyDraft('2027-01-18'), 'other', 'inhaler'))),
+    ).toEqual(['colourPrimary']);
+    expect(validateStep('looks', { ...d, bottleColour: 'white' })).toEqual({});
     expect(Object.keys(validateStep('when', d))).toContain('amountText'); // dosage still 0
   });
 });

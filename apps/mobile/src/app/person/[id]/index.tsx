@@ -29,11 +29,15 @@ export default function PersonDetail() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const { data, error, reload } = useAsync(async () => {
-    const [person, meds] = await Promise.all([
+    const [person, meds, groups] = await Promise.all([
       unwrap(api.GET('/people/{personId}', { params: { path: { personId: id } } })),
       unwrap(api.GET('/people/{personId}/medicines', { params: { path: { personId: id } } })),
+      // v1.11: look-alikes not told apart yet ("Looks like …" until marked).
+      unwrap(
+        api.GET('/people/{personId}/look-alikes', { params: { path: { personId: id } } }),
+      ).catch(() => []),
     ]);
-    return { person, meds: meds.filter((m) => m.active !== false) };
+    return { person, meds: meds.filter((m) => m.active !== false), groups };
   }, [id]);
 
   useFocusEffect(
@@ -54,7 +58,12 @@ export default function PersonDetail() {
         <Loading />
       </Screen>
     );
-  const { person, meds } = data;
+  const { person, meds, groups } = data;
+  const lookAlikesOf = (m: Medicine) =>
+    (groups.find((g) => g.medicineIds.includes(m.id!))?.medicineIds ?? [])
+      .filter((x) => x !== m.id)
+      .map((x) => meds.find((o) => o.id === x)?.spokenName ?? '')
+      .filter(Boolean);
   const name = person.nickname ?? '';
   const view = consentView(person);
   const calls = dayCalls(meds);
@@ -175,8 +184,23 @@ export default function PersonDetail() {
               {t(`med.kind.${m.kind}`)} · {looks(m)}
             </Text>
             <Text style={s.muted}>{whenOf(m)}</Text>
+            {lookAlikesOf(m).length ? (
+              <Text style={s.alike} testID={`looks-like-${m.stripName}`}>
+                ! {t('med.looksLike', { others: lookAlikesOf(m).join(', ') })}
+              </Text>
+            ) : null}
           </Pressable>
         ))}
+        {groups.length ? (
+          <Button
+            kind="secondary"
+            title={t('med.markThem')}
+            onPress={() =>
+              router.push({ pathname: '/person/[id]/look-alike', params: { id, next: 'back' } })
+            }
+            testID="mark-look-alikes"
+          />
+        ) : null}
         <View style={s.card}>
           <Toggle
             label={person.isSelf ? t('settings.pauseSelf') : t('settings.pause', { name })}
@@ -238,6 +262,7 @@ const s = StyleSheet.create({
     borderColor: colors.border,
   },
   muted: { fontSize: 13, color: colors.inkMuted, lineHeight: 19 },
+  alike: { fontSize: 13, color: colors.missed, lineHeight: 19, fontWeight: '600' },
   strong: { fontSize: 15, fontWeight: '700', color: colors.ink },
   medName: { fontSize: 16, fontWeight: '700', color: colors.ink },
   medRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

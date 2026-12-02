@@ -130,6 +130,7 @@ describe('add a medicine (flow v2)', () => {
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'vitamin');
     await press('med-next');
     await press('kind-sachet');
+    await press('bottle-white');
     await fireEvent.changeText(screen.getByTestId('describe'), 'white powder');
     await press('med-next');
     await press('kept-loose');
@@ -153,6 +154,7 @@ describe('add a medicine (flow v2)', () => {
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'calcium');
     await press('med-next');
     await press('kind-drops');
+    await press('bottle-white');
     await fireEvent.changeText(screen.getByTestId('describe'), 'big white tablet');
     await press('med-next');
     await press('kept-loose');
@@ -223,6 +225,38 @@ describe('add a medicine (flow v2)', () => {
     await press('med-next');
     await press('med-next');
     await press('save-done');
+    await settle();
+    expect(screen).toHavePathname(`/person/${papa.id}`);
+  });
+
+  it('v1.11: a new tablet that looks like one already saved: the check screen only warns; after Save the look-alike screen opens, then the person page', async () => {
+    const papa = await openAddMedicine();
+    await fireEvent.changeText(screen.getByTestId('med-name'), 'Pantocid');
+    await settle(300);
+    await press('name-add-as');
+    await settle();
+    await fireEvent.changeText(screen.getByTestId('spoken-name'), 'pet wali');
+    await press('med-next');
+    await press('kind-tablet');
+    await press('colour-white');
+    await press('shape-round');
+    await press('size-small');
+    await press('med-next');
+    await press('kept-strip');
+    await press('strip-silver');
+    await press('med-next');
+    await press('known-08:00');
+    await press('dose-up');
+    await press('med-next');
+    await press('med-next');
+    expect(
+      screen.getByText(/^Looks like BP wali goli\. When you're done adding medicines/),
+    ).toBeTruthy();
+    await press('save-done');
+    await settle();
+    expect(screen.getByTestId('look-alike')).toBeTruthy();
+    expect(screen.getByText('BP wali goli and pet wali look alike')).toBeTruthy();
+    await press('alike-done');
     await settle();
     expect(screen).toHavePathname(`/person/${papa.id}`);
   });
