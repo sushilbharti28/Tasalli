@@ -1,20 +1,17 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '@/api/client';
 import type { Dose } from '@/api/types';
-import { CallCard } from '@/components/CallCard';
+import { DayBar, Timeline } from '@/components/DayTimeline';
 import { ConsentCard } from '@/components/ConsentCard';
 import { MAX_PEOPLE, PersonTabs } from '@/components/PersonTabs';
 import { useAuth } from '@/auth/AuthContext';
 import { consentCard, noticeYes, type ConsentDays } from '@/features/consent/today';
 import { AppText, Button, Card, ErrorText, Field, LoadError, Loading, Screen } from '@/components/ui';
-import { callCounts, todayCalls } from '@/features/doses/calls';
+import { timelineCalls } from '@/features/doses/timeline';
 import { todayCounts } from '@/features/doses/summary';
-import { timeLabel } from '@/features/medicine/screens';
-import type { Meal } from '@/lib/meals';
-import { dosageLabel } from '@/features/medicine/draft';
 import { useAsync } from '@/hooks/useAsync';
 import { addDays, dateInZone, DEFAULT_TIME_ZONE, displayHhmm, hhmmInZone } from '@/lib/time';
 import { usePeople } from '@/people/PeopleContext';
@@ -29,10 +26,16 @@ export default function Today() {
     people,
     selected,
     everyone,
+    select,
     loading: peopleLoading,
     error: peopleError,
     reload: reloadPeople,
   } = usePeople();
+  // A missed-dose notification opens Today on that person (founder 2 Dec 2026).
+  const { person: fromPush } = useLocalSearchParams<{ person?: string }>();
+  React.useEffect(() => {
+    if (fromPush && people.some((p) => p.id === fromPush)) select(fromPush);
+  }, [fromPush, people, select]);
   const addSomeone = () => router.push('/person/add');
   const [days, setDays] = React.useState<Record<string, ConsentDays>>({});
   const refreshDays = React.useCallback(async () => {
@@ -103,32 +106,9 @@ export default function Today() {
     );
   }
 
-  // One card per call time (medicines at the same time share a call).
-  const calls = data ? todayCalls(data.todays, tz) : [];
-  const counts = data ? callCounts(calls) : null;
-  const words = {
-    dosage: t('addMed.when.dosage'),
-    chammach: t('med.unit.chammach'),
-    ml: t('med.unit.ml'),
-  };
-  const scheduleAt = (medicineId: string | undefined, time: string) => {
-    const m = data?.meds.find((x) => x.id === medicineId);
-    return { m, s: m?.schedules.find((x) => (x.localTime ?? '').slice(0, 5) === time) };
-  };
-  const rowText = (d: Dose) => {
-    const time = d.dueAt ? hhmmInZone(new Date(d.dueAt), tz) : '';
-    const { m, s } = scheduleAt(d.medicineId, time);
-    return [m?.stripName ?? d.spokenName, s?.amountText ? dosageLabel(s.amountText, words) : '']
-      .filter(Boolean)
-      .join(' · ');
-  };
-  const labelFor = (time: string) => {
-    const d = calls.find((c) => c.time === time)?.doses[0];
-    const { s } = scheduleAt(d?.medicineId, time);
-    if (!s) return undefined;
-    const food = s.food === 'before' || s.food === 'after' ? s.food : 'any';
-    return timeLabel(t, { meal: (s.meal ?? null) as Meal | null, food }) || undefined;
-  };
+  // The day as calls (doses that share a call are one entry), on a day bar and a timeline.
+  const calls = data ? timelineCalls(data.todays, data.meds, tz) : [];
+  const nowHhmm = hhmmInZone(new Date(), tz);
   const todayHere = dateInZone(new Date(), tz);
   const card = selected ? consentCard(selected, todayHere, days[selected.id ?? '']) : null;
   const next = data?.todays
@@ -152,37 +132,13 @@ export default function Today() {
           }}
         />
       ) : null}
-      {selected && counts && counts.total > 0 ? (
-        <Card testID="today-summary">
-          <AppText variant="label">
-            {[
-              selected.nickname,
-              t('today.calls', { done: counts.done, total: counts.total }),
-              counts.missed ? t('today.missedCount', { count: counts.missed }) : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </AppText>
-        </Card>
-      ) : null}
+      {selected && calls.length ? <DayBar calls={calls} nowHhmm={nowHhmm} /> : null}
       {loading && !data ? <Loading /> : null}
       {error ? <LoadError onRetry={reload} /> : null}
       {data && data.todays.length === 0 ? <AppText variant="muted">{t('today.empty')}</AppText> : null}
-      <View style={{ gap: space.md }}>
-        {calls.map((c) => (
-          <CallCard
-            key={c.time}
-            call={c}
-            timeZone={tz}
-            label={labelFor(c.time)}
-            rowText={rowText}
-            onOpenDose={(d) =>
-              router.push({ pathname: '/dose/[id]', params: { id: d.id!, personId: personId! } })
-            }
-            onMarkTaken={(ds) => void markAll(ds)}
-          />
-        ))}
-      </View>
+      {calls.length ? (
+        <Timeline calls={calls} nowHhmm={nowHhmm} timeZone={tz} onMarkTaken={markAll} />
+      ) : null}
       {selected ? (
         <View style={{ gap: space.sm }}>
           <Button

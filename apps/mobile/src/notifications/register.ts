@@ -44,7 +44,8 @@ export async function registerForPush(channelName: string): Promise<PushResult> 
 }
 
 /** Notification payloads carry { doseId } for a missed dose; open its detail screen. */
-export function doseIdFrom(response: Notifications.NotificationResponse | null): string | null {
-  const data = response?.notification.request.content.data as { doseId?: unknown } | undefined;
-  return typeof data?.doseId === 'string' ? data.doseId : null;
+/** The person a notification is about (the alert push carries personId and the call group, not a dose). */
+export function personIdFrom(response: Notifications.NotificationResponse | null): string | null {
+  const data = response?.notification.request.content.data as { personId?: unknown } | undefined;
+  return typeof data?.personId === 'string' ? data.personId : null;
 }

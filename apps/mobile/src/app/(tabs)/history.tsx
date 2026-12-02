@@ -5,7 +5,6 @@
  */
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '@/api/client';
 import { PersonTabs } from '@/components/PersonTabs';
@@ -152,22 +151,14 @@ export default function History() {
         <>
           <Text style={s.section}>{t('history.missed')}</Text>
           {missed.map((d) => (
-            <Pressable
-              key={d.id}
-              onPress={() =>
-                router.push({ pathname: '/dose/[id]', params: { id: d.id!, personId: personId! } })
-              }
-              accessibilityRole="button"
-              style={[s.card, s.missedCard]}
-              testID={`missed-${d.id}`}
-            >
+            <View key={d.id} style={[s.card, s.missedCard]} testID={`missed-${d.id}`}>
               <Text style={s.medName}>
                 {weekday(dateInZone(new Date(d.dueAt!), tz))} ·{' '}
                 {displayHhmm(hhmmInZone(new Date(d.dueAt!), tz))} ·{' '}
                 {nameOf(d.medicineId) || d.spokenName}
               </Text>
               <Text style={s.muted}>{t('history.noAnswer')}</Text>
-            </Pressable>
+            </View>
           ))}
         </>
       ) : null}
