@@ -119,6 +119,14 @@ reminder_steps:
     cap: 'इसका ढक्कन {cap_colour} है।'
     number: 'इसके पत्ते पर {number} नंबर लिखा है।'
     printed_name: 'इसके पत्ते पर {strip_letters} लिखा है।'
+    # v1.11 (founder 3 Dec 2026): colour mark on look-alikes ({colour} = "लाल रंग का"), a number on a bottle, box or cap,
+    # and the colour of an inhaler, pen or sachet.
+    mark: 'इस पर {colour} निशान है।'
+    no_mark: 'इस पर कोई निशान नहीं है।'
+    number_any: 'इस पर {number} नंबर लिखा है।'
+    inhaler: 'यह {colour} इनहेलर है।'
+    pen: 'यह {colour} इंजेक्शन पेन है।'
+    sachet: 'इसका पाउच {pack_colour} है।'
   # {meal_phrase} = meal + relation (dose hour: before 11 breakfast, 11-16 lunch, after 16 dinner); with no food rule, the day part.
   meals: { breakfast: 'नाश्ते', lunch: 'दोपहर के खाने', dinner: 'रात के खाने' }
   food_rel: { before: 'से पहले', after: 'के बाद', with: 'के साथ' }

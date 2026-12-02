@@ -144,15 +144,26 @@ export function lookSentences(t: ScriptTemplates, L: StepLook, m: MedicineRow): 
     sentences.push(m.colourSecondary
       ? render(L.capsule_two_colour, { colour: word(t, 'colours', m.colourPrimary, 'm'), colour2: word(t, 'colours', m.colourSecondary, 'm') })
       : render(L.capsule, { size: sizeWord('m'), colour: g('m', m.colourPrimary) }));
+  } else if (m.kind === 'inhaler' && m.colourPrimary && L.inhaler) {
+    sentences.push(render(L.inhaler, { colour: g('m', m.colourPrimary) })); // v1.11: inhaler is masculine
+  } else if (m.kind === 'injection' && m.colourPrimary && L.pen) {
+    sentences.push(render(L.pen, { colour: g('m', m.colourPrimary) }));
   }
   const pack: string[] = [];
   if (m.keptIn === 'strip' && m.packColour) pack.push(render(L.strip, { pack_colour: g('m', m.packColour) })); // patta: masculine
   if (m.keptIn === 'strip' && m.printColour) pack.push(render(L.print, { print_colour: g('obl', m.printColour) }));
-  if (m.keptIn === 'bottle' && m.packColour) pack.push(render(L.bottle, { pack_colour: g('f', m.packColour) })); // bottle: feminine
-  if (m.keptIn === 'bottle' && m.capColour) pack.push(render(L.cap, { cap_colour: g('m', m.capColour) })); // dhakkan: masculine
+  const bottle = m.keptIn === 'bottle' || m.kind === 'drops'; // v1.11: drops are always a bottle
+  if (bottle && m.packColour) pack.push(render(L.bottle, { pack_colour: g('f', m.packColour) })); // bottle: feminine
+  if (bottle && m.capColour) pack.push(render(L.cap, { cap_colour: g('m', m.capColour) })); // dhakkan: masculine
+  if (m.kind === 'sachet' && m.packColour && L.sachet) pack.push(render(L.sachet, { pack_colour: g('m', m.packColour) })); // pouch: masculine
   if (m.keptIn === 'loose') pack.push(L.loose);
-  const dis = m.numberLabel !== null && m.numberLabel !== undefined ? render(L.number, { number: m.numberLabel })
-    : m.sayPrintedName ? render(L.printed_name, { strip_letters: spellOut(m.stripName) }) : '';
+  // v1.11: one way per medicine (tell-apart clears the others). A number on anything but a strip: "is par".
+  // Pills with no kept-in value (older rows) keep the strip wording.
+  const onStrip = !L.number_any || m.keptIn === 'strip' || (m.keptIn == null && (m.kind === 'tablet' || m.kind === 'capsule'));
+  const dis = m.numberLabel !== null && m.numberLabel !== undefined ? render(onStrip ? L.number : L.number_any!, { number: m.numberLabel })
+    : m.sayPrintedName ? render(L.printed_name, { strip_letters: spellOut(m.stripName) })
+    : m.colourMark === 'none' && L.no_mark ? L.no_mark
+    : m.colourMark && L.mark ? render(L.mark, { colour: g('m', m.colourMark) }) : '';
   return { appearance: joinSentences(sentences), pack: joinSentences(pack), disambiguator: dis };
 }
 
@@ -319,7 +330,7 @@ export function pillsLookAlike(a: MedicineRow, b: MedicineRow): boolean {
 /**
  * v1.6: which of the call's medicines are described (look and pack) without being asked:
  * changed in the last 7 days (or change date unknown), a new schedule, a pill that looks like another active medicine of the parent,
- * a number or printed-name label set by the family, or a parent marked as unable to read the strip.
+ * a number, printed-name label or colour mark set by the family, or a parent marked as unable to read the strip.
  */
 export function describeMedicineIds(o: { items: ReminderItem[]; allActive: MedicineRow[]; canReadStrip: PersonRow['canReadStrip']; now: Date; localToday: string }): string[] {
   const cutoff = o.now.getTime() - DESCRIBE_CHANGED_WITHIN_DAYS * 86_400_000;
@@ -328,7 +339,7 @@ export function describeMedicineIds(o: { items: ReminderItem[]; allActive: Medic
     o.canReadStrip === 'no'
     || !m.updatedAt || m.updatedAt.getTime() >= cutoff
     || s.startDate > startCutoff
-    || m.numberLabel !== null || m.sayPrintedName
+    || m.numberLabel !== null || m.sayPrintedName || !!m.colourMark
     || o.allActive.some((x) => x.active && pillsLookAlike(m, x)),
   ).map((x) => x.medicine.id);
 }

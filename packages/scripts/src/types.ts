@@ -150,6 +150,11 @@ export interface StepLook {
   markings: Record<string, string>;
   strip: string; print: string; loose: string; bottle: string; cap: string;
   number: string; printed_name: string;
+  /**
+   * Optional (v1.11, founder 3 Dec 2026): a colour mark the family put on look-alikes ({colour}, masculine: nishaan), and
+   * "left plain"; the number on anything that is not a strip; the colour of an inhaler, a pen (injection) and a sachet.
+   */
+  mark?: string; no_mark?: string; number_any?: string; inhaler?: string; pen?: string; sachet?: string;
 }
 
 export interface CallScript {
