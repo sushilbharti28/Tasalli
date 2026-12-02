@@ -290,7 +290,7 @@ function mapMedicine(r: Row): MedicineRow {
     id: r.id, personId: r.person_id, kind: r.kind, stripName: r.strip_name, strengthText: r.strength_text,
     spokenName: r.spoken_name, colourPrimary: r.colour_primary, colourSecondary: r.colour_secondary, shape: r.shape,
     size: r.size, marking: r.marking, keptIn: r.kept_in, packColour: r.pack_colour, printColour: r.print_colour,
-    capColour: r.cap_colour, numberLabel: r.number_label, sayPrintedName: r.say_printed_name,
+    capColour: r.cap_colour, numberLabel: r.number_label, sayPrintedName: r.say_printed_name, colourMark: r.colour_mark ?? null,
     extraInstruction: r.extra_instruction, active: r.active, updatedAt: r.updated_at ?? null, createdAt: r.created_at ?? null,
   };
 }

@@ -37,7 +37,8 @@ export interface PersonRow {
   deleted: boolean;
 }
 
-export type MedicineKind = 'tablet' | 'capsule' | 'syrup' | 'other';
+/** v1.9 kinds drops, inhaler, sachet, injection (contracts MEDICINE_KINDS). */
+export type MedicineKind = 'tablet' | 'capsule' | 'syrup' | 'drops' | 'inhaler' | 'sachet' | 'injection' | 'other';
 
 export interface MedicineRow {
   id: string;
@@ -57,6 +58,8 @@ export interface MedicineRow {
   capColour: string | null;
   numberLabel: number | null;
   sayPrintedName: boolean;
+  /** v1.11: sticker or marker colour on a look-alike, 'none' = left plain in a marked group. Missing on older rows. */
+  colourMark?: string | null;
   extraInstruction: string | null;
   active: boolean;
   /** Last change (medicines.updated_at). Missing or null = unknown, and the call then describes the medicine (v1.6). */

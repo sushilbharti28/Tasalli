@@ -148,6 +148,11 @@ export interface StepLook {
   markings: Record<string, string>;
   strip: string; print: string; loose: string; bottle: string; cap: string;
   number: string; printed_name: string;
+  /**
+   * Optional (v1.11, founder 3 Dec 2026): a colour mark the family put on look-alikes ({colour}, masculine: nishaan), and
+   * "left plain"; the number on anything that is not a strip; the colour of an inhaler, a pen (injection) and a sachet.
+   */
+  mark?: string; no_mark?: string; number_any?: string; inhaler?: string; pen?: string; sachet?: string;
 }
 
 export const HI_TEMPLATES: ScriptTemplates = {
@@ -223,6 +228,8 @@ export const HI_TEMPLATES: ScriptTemplates = {
       strip: 'Iska patta {pack_colour} hai.', print: 'Patte par {print_colour} se likha hai.', loose: 'Yeh dibbe mein khuli rakhi hai.',
       bottle: 'Iski bottle {pack_colour} hai.', cap: 'Iska dhakkan {cap_colour} hai.',
       number: 'Iske patte par {number} number likha hai.', printed_name: 'Iske patte par {strip_letters} likha hai.',
+      mark: 'Is par {colour} nishaan hai.', no_mark: 'Is par koi nishaan nahi hai.', number_any: 'Is par {number} number likha hai.',
+      inhaler: 'Yeh {colour} inhaler hai.', pen: 'Yeh {colour} injection pen hai.', sachet: 'Iska pouch {pack_colour} hai.',
     },
   },
   consent: {

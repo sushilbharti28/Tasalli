@@ -136,6 +136,12 @@ reminder:
     cap: इसका ढक्कन {cap_colour} है।
     number: इसके पत्ते पर {number} नंबर लिखा है।
     printed_name: इसके पत्ते पर {strip_letters} लिखा है।
+    mark: इस पर {colour} निशान है।
+    no_mark: इस पर कोई निशान नहीं है।
+    number_any: इस पर {number} नंबर लिखा है।
+    inhaler: यह {colour} इनहेलर है।
+    pen: यह {colour} इंजेक्शन पेन है।
+    sachet: इसका पाउच {pack_colour} है।
   step_new_ordinal: नई दवाई
   step_no_answer: माफ़ कीजिए, आपका जवाब सुनाई नहीं दिया। हम फिर से बताते हैं।
 consent:
