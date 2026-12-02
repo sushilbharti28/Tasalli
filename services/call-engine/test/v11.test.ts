@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { RULES } from '../src/contracts-values.js';
 import { FakeClock } from '../src/clock.js';
 import { defaultConfig } from '../src/engine/deps.js';
 import { Engine } from '../src/engine/engine.js';
@@ -316,75 +315,3 @@ describe('Hindi punctuation cleanup', () => {
   });
 });
 
-describe('dose.remind (one more reminder from the API)', () => {
-  const setup = async (over: { subscription?: boolean } = {}) => {
-    const w = world();
-    if (over.subscription === false) w.store.state.subscriptions.length = 0;
-    w.med('Amlodac', '09:00');
-    await planned(w);
-    return w;
-  };
-  const remind = async (w: ReturnType<typeof world>) => { await w.queue.add('dose.remind', { doseId: w.store.allDoses()[0]!.id }); await w.settle(); };
-
-  it('places exactly one call for a missed dose, even when the job is delivered twice', async () => {
-    const w = await setup();
-    await w.advance(60 * 3); // nobody answers: 3 calls, then missed
-    expect(w.store.allDoses()[0]!.status).toBe('missed');
-    const before = w.provider.callsTo(PARENT).length;
-    w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }] });
-    await remind(w);
-    await w.engine.handleJob('dose.remind', { doseId: w.store.allDoses()[0]!.id });
-    await w.settle();
-    expect(w.provider.callsTo(PARENT)).toHaveLength(before + 1);
-    expect(w.store.allDoses()[0]!.status).toBe('confirmed');
-  });
-
-  it('no late reminder once a later dose of the same medicine is due (founder 2 Dec 2026, rule 1)', async () => {
-    const w = world();
-    w.med('Amlodac', '09:00');
-    const amlo = [...w.store.state.medicines.values()][0]!;
-    w.store.addSchedule({ medicineId: amlo.id, localTime: '13:15', amountText: 'ek goli' });
-    await planned(w);
-    await w.advance(60 * 5); // 13:59: both doses' calls went unanswered
-    const doses = w.store.allDoses().sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
-    expect(doses[0]!.status).toBe('missed');
-    const before = w.provider.callsTo(PARENT).length;
-    await w.queue.add('dose.remind', { doseId: doses[0]!.id });
-    await w.settle();
-    expect(w.provider.callsTo(PARENT)).toHaveLength(before); // the 9:00 dose is not reminded at 14:00
-  });
-
-  it('unanswered: one call only, no retries', async () => {
-    const w = await setup();
-    await w.advance(60 * 3);
-    const before = w.provider.callsTo(PARENT).length;
-    await remind(w);
-    await w.advance(60);
-    expect(w.provider.callsTo(PARENT)).toHaveLength(before + 1);
-  });
-
-  it('does nothing for a confirmed dose', async () => {
-    const w = await setup();
-    w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }] });
-    await w.advance(5);
-    const before = w.provider.callsTo(PARENT).length;
-    await remind(w);
-    expect(w.provider.callsTo(PARENT)).toHaveLength(before);
-  });
-
-  it('re-checks consent, block list, billing and the daily cap', async () => {
-    for (const block of ['consent', 'blocked', 'billing', 'cap'] as const) {
-      const w = await setup();
-      await w.advance(60 * 3);
-      const before = w.provider.callsTo(PARENT).length;
-      if (block === 'consent') w.store.state.people.get(w.mom.id)!.consent = 'declined';
-      if (block === 'blocked') await w.store.blockNumber(PARENT, 'key_9');
-      if (block === 'billing') w.store.state.subscriptions.length = 0;
-      if (block === 'cap') for (let i = 0; i < RULES.maxCallsPerNumberPerDay; i++) await w.store.insertCall({ personId: w.mom.id, purpose: 'reminder', callGroupId: null, attempt: 0, provider: 'fake', status: 'completed' }, w.clock.now());
-      w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }] });
-      await remind(w);
-      expect(w.provider.callsTo(PARENT), block).toHaveLength(before);
-      expect(w.store.allDoses()[0]!.status, block).not.toBe('confirmed');
-    }
-  });
-});

@@ -5,7 +5,7 @@ import { afterNoConfirmation, consentUnanswered, placeConsent, placeReminder, pl
 import { heartbeat, outageAlert, sweep } from './dispatch.js';
 import { type Deps, decodeAttempt, encodeAttempt } from './deps.js';
 import { handleInput } from './flows.js';
-import { doseDue, doseRemind, eveningSummary, planAll, planPerson } from './scheduler.js';
+import { doseDue, eveningSummary, planAll, planPerson } from './scheduler.js';
 import { fetchRecording } from '../recordings/fetch.js';
 import type { RecordingEvent } from '../providers/twilio.js';
 import { WebhookPayloadError, WebhookSignatureError } from '../providers/fake-telephony.js';
@@ -45,7 +45,6 @@ export class Engine {
         const j = data as EngineJobs['consent.retry'];
         return placeConsent(d, j.personId, j.attempt, j.answers);
       }
-      case 'dose.remind': return doseRemind(d, (data as EngineJobs['dose.remind']).doseId);
       case 'summary.evening': {
         const j = data as EngineJobs['summary.evening'];
         return eveningSummary(d, j.personId, j.localDate, j.at);

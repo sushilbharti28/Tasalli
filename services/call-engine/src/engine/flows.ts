@@ -169,7 +169,6 @@ async function reminderStep(d: Deps, call: CallRow, s: CallSession, person: Pers
   if (!cur) return bye(t.no_input_goodbye, 'none'); // already past the last medicine
   (r.heard[cur.doseId] ??= []).push(via === 'key' ? `key ${raw}` : raw.slice(0, 80));
   const n = r.items.length;
-  const openDoseIds = async () => (await d.store.getGroupDetails(gid)).filter((x) => x.dose.status === 'calling' || x.dose.status === 'upcoming').map((x) => x.dose.id);
 
   // Soft call-time limit: counted from answer, checked before any step that would start (next medicine, repeat, re-ask).
   const elapsedSeconds = (d.clock.now().getTime() - (s.answeredAtMs ?? d.clock.now().getTime())) / 1000;
@@ -226,12 +225,6 @@ async function reminderStep(d: Deps, call: CallRow, s: CallSession, person: Pers
     case 'stop':
       await stopNumber(d, s.to, via === 'key' ? 'key_9' : 'stop_phrase', via, call);
       return bye(t.stop_ack, 'stop');
-    case 'doctor_changed':
-    case 'unwell': {
-      const ids = await openDoseIds();
-      if ((await d.store.closeGroup(gid, 'missed')) > 0) await alertFor(d, person, intent, gid, ids, `${intent}_${gid}`);
-      return bye(line(intent === 'unwell' ? t.unwell_ack : t.doctor_changed_ack, { child_name: child }), intent);
-    }
     case 'confirm':
       await d.store.confirmDoses([cur.doseId], via, d.clock.now());
       return advance('confirmed', t.step_ack_next);

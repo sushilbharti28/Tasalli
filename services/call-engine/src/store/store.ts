@@ -62,11 +62,6 @@ export interface Store {
   setDoseStatus(ids: string[], from: DoseStatus[], to: DoseStatus): Promise<number>;
   /** Mark doses as part of a call group (status calling). Only upcoming, ungrouped doses change. */
   assignGroup(doseIds: string[], groupId: string): Promise<string[]>;
-  /**
-   * "One more reminder": move one dose that is upcoming or missed (never confirmed, never mid-call) into a new group, status calling.
-   * Atomic, so a duplicate request changes nothing. Returns false if the dose was not in such a state.
-   */
-  regroupDose(doseId: string, groupId: string): Promise<boolean>;
   getGroupDetails(groupId: string): Promise<DoseDetail[]>;
   /** Confirm the group's doses that are still upcoming/calling. Returns rows changed. */
   confirmGroup(groupId: string, via: 'key' | 'speech', at: Date): Promise<number>;

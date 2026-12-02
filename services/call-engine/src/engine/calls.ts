@@ -180,7 +180,8 @@ export async function placeConsent(d: Deps, personId: string, attempt: number, a
   const out = await place(d, { person, to: person.phone, zone: person.timeZone, purpose: 'consent', groupId: null, attempt, language: lang,
     session: question && greeting ? { ...blank, mainText: presencePrompt(greeting, question), fullText: text, presence: { state: 'pending', asks: 0, text: question, next } }
       : { ...blank, mainText: text, fullText: text } });
-  if (out === 'capped') return void await alertFor(d, person, 'consent_no_answer', null, [], `consent_noanswer_${person.id}`, 'daily_cap');
+  // Founder 3 Dec 2026: no push for an unanswered consent call; the Today consent card shows it.
+  if (out === 'capped') return;
   if (out === 'failed') await consentUnanswered(d, personId, attempt);
 }
 
@@ -193,7 +194,6 @@ export async function consentUnanswered(d: Deps, personId: string, attempt: numb
   const person = await d.store.getPerson(personId);
   if (!person || person.consent !== 'pending') return;
   await d.store.insertConsentEvent({ personId, result: 'no_answer', via: 'key', callId: null });
-  await alertFor(d, person, 'consent_no_answer', null, [], `consent_noanswer_${personId}`, 'retries_exhausted');
 }
 
 export async function placeTest(d: Deps, userId: string): Promise<void> {

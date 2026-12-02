@@ -127,10 +127,13 @@ Deleting a person's data on request: remove the file named in `calls.recording_u
 7. `subscriptions`: a `past_due_at timestamptz` column, so the 3-day grace period does not rely on `current_period_end`.
 8. Alert kind `evening_summary` with `localDate` (already in `packages/integrations`).
 
-## dose.remind
+## v1.10 (founder 3 Dec 2026)
 
-`dose.remind { doseId }` (from services/api, "send one more reminder"): one call for an upcoming (due within 30 minutes) or missed dose, no retries.
-Confirmed or mid-call doses are ignored; a duplicate job places no second call; consent, block list, billing and the 6/day cap are re-checked.
+- `dose.remind` is gone: the app's "Call again" for a dose became "Call Papa" (the family's own phone dialer).
+- Reminder calls no longer listen for "doctor changed" (key 3) or "unwell"; the call never offered them. Key 3 and
+  "doctor ne badli" are unclear (asked again); "tabiyat theek nahi" is a "nahi" (not taken, missed-dose push).
+- No `consent_no_answer` alert: an unanswered consent call shows only on the app's Today card. The
+  `consent_given`, `consent_declined` and `opted_out` alerts stay.
 
 ## Call pacing and speech (v1.4)
 

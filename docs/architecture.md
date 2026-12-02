@@ -37,7 +37,7 @@ flowchart LR
   ADMIN -- SQL --> PG
   API -- SQL --> PG
   CE -- SQL --> PG
-  API -- jobs: consent.call, schedule.replan, dose.remind, test.call --> RD
+  API -- jobs: consent.call, schedule.replan, test.call --> RD
   RD -- worker --> CE
   CE -- jobs: consent-recorded, number-blocked --> RD
   CE -- jobs: alerts --> RD
@@ -65,7 +65,7 @@ flowchart LR
 
 | Queue | Producer | Consumer | Jobs |
 | --- | --- | --- | --- |
-| `call-engine` | API, call engine itself | call engine (concurrency 20) | `schedule.plan_all` (hourly), `schedule.replan`, `dose.due`, `reminder.retry`, `reminder.snooze` (legacy only), `consent.call`, `consent.retry`, `dose.remind`, `summary.evening`, `recording.fetch`, `test.call` |
+| `call-engine` | API, call engine itself | call engine (concurrency 20) | `schedule.plan_all` (hourly), `schedule.replan`, `dose.due`, `reminder.retry`, `reminder.snooze` (legacy only), `consent.call`, `consent.retry`, `summary.evening`, `recording.fetch`, `test.call` |
 | `tasalli-api-events` | call engine | API `ApiEventsWorker` | `consent-recorded`, `number-blocked` |
 | `tasalli-api-maintenance` | API | API | `extend-dose-window` |
 | `integrations-alerts` | call engine | API `AlertsWorker` (since #105) | `dose_missed`, `evening_summary`, `opted_out`, `plan_lapsed`, and similar |

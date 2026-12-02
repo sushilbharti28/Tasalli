@@ -200,13 +200,6 @@ export class MemoryStore implements Store {
     }
     return out;
   }
-  async regroupDose(doseId: string, groupId: string) {
-    const d = this.state.doses.get(doseId);
-    if (!d || (d.status !== 'upcoming' && d.status !== 'missed')) return false;
-    d.status = 'calling';
-    d.callGroupId = groupId;
-    return true;
-  }
   async getGroupDetails(groupId: string): Promise<DoseDetail[]> {
     return [...this.state.doses.values()]
       .filter((d) => d.callGroupId === groupId)
