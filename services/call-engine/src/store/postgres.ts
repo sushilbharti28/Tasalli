@@ -140,11 +140,6 @@ export class PgStore implements Store {
         where id = any($1::uuid[]) and status = 'upcoming' and call_group_id is null returning id`, [doseIds, groupId]);
     return rows.map((r) => r.id as string);
   }
-  async regroupDose(doseId: string, groupId: string) {
-    const rows = await this.q(
-      `update doses set status = 'calling', call_group_id = $2 where id = $1 and status in ('upcoming', 'missed') returning id`, [doseId, groupId]);
-    return rows.length > 0;
-  }
   async getGroupDetails(groupId: string): Promise<DoseDetail[]> {
     const rows = await this.q(
       `select d.id as d_id, d.schedule_id as d_schedule_id, d.person_id as d_person_id, d.due_at as d_due_at,

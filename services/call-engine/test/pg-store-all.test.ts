@@ -78,8 +78,7 @@ describe.skipIf(!url)('PgStore: every method against Postgres', () => {
     expect(await store.confirmDoses([d1!], 'speech', at('2026-03-11T03:31:00Z'))).toBe(1);
     expect(await store.confirmGroup(g, 'key', at('2026-03-11T03:32:00Z'))).toBe(1);
     expect(await store.setDoseStatus([d3!], ['upcoming'], 'missed')).toBe(1);
-    expect(await store.regroupDose(d3!, '44444444-4444-4444-4444-444444444444')).toBe(true);
-    expect(await store.closeGroup('44444444-4444-4444-4444-444444444444', 'missed')).toBe(1);
+    expect(await store.closeGroup(g, 'missed')).toBe(0); // confirmed doses stay confirmed
     expect(await store.closeDoses([d4!], 'skipped_paused')).toBe(1);
     expect((await store.getDose(d5!))!.status).toBe('upcoming');
   });

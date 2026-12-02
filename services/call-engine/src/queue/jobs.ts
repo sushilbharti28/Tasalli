@@ -15,8 +15,6 @@ export interface EngineJobs {
   'schedule.replan': { personId: string };
   /** Sample reminder call to the account holder's own phone. */
   'test.call': { userId: string };
-  /** From services/api: "send one more reminder" for this dose. One call, no retries; consent, block list, billing and the daily cap are re-checked. */
-  'dose.remind': { doseId: string };
   /** Internal: re-plan every schedulable person (repeatable, hourly). */
   'schedule.plan_all': Record<string, never>;
   /** Internal: a dose is due now. */

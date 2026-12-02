@@ -4,7 +4,7 @@ import { jobId } from '../queue/jobs.js';
 import { localDay, nextLocalHour, occurrences, stillMatches } from '../scheduler/time.js';
 import { type PersonRow, type ScheduleRow } from '../types.js';
 import { fitsCall } from '../contracts-values.js';
-import { alertFor, newGroupId, placeReminder } from './calls.js';
+import { newGroupId, placeReminder } from './calls.js';
 import { engineWasUp, queueOutageAlert } from './dispatch.js';
 import { DateTime } from 'luxon';
 import { ownerEntitled } from './billing.js';
@@ -155,29 +155,4 @@ export async function doseDue(d: Deps, doseId: string, waited = false): Promise<
   });
   if (assigned.length === 0) return;
   await placeReminder(d, groupId, encodeAttempt(0, 0));
-}
-
-/**
- * API asked for one more reminder for a dose. One call only (attempt code = last retry, so an unanswered call is not retried).
- * placeReminder re-checks consent, paused, block list and billing; place() re-checks the block list and the 6/day cap.
- */
-export async function doseRemind(d: Deps, doseId: string): Promise<void> {
-  const dose = await d.store.getDose(doseId);
-  if (!dose || (dose.status !== 'upcoming' && dose.status !== 'missed')) return; // confirmed, mid-call, or skipped
-  const person = await d.store.getPerson(dose.personId);
-  if (!person || !(await schedulable(d, person))) return;
-  // A dose that is still far in the future is not "one more reminder"; the normal schedule will call at its time.
-  if (dose.status === 'upcoming' && dose.dueAt.getTime() - d.clock.now().getTime() > RULES.groupWindowMinutes * MINUTE) return;
-  // Founder 2 Dec 2026 (rule 1): no late reminder once a later dose of the same medicine is due (the API refuses too).
-  const sched = await d.store.getSchedule(dose.scheduleId);
-  const now = d.clock.now();
-  if (sched && dose.dueAt < now) {
-    for (const later of await d.store.listDoses(person.id, new Date(dose.dueAt.getTime() + 1), now)) {
-      const ls = await d.store.getSchedule(later.scheduleId);
-      if (ls?.medicineId === sched.medicineId) return;
-    }
-  }
-  const groupId = newGroupId();
-  if (!(await d.store.regroupDose(doseId, groupId))) return; // duplicate request: someone else already took it
-  await placeReminder(d, groupId, encodeAttempt(0, RULES.retryCount));
 }

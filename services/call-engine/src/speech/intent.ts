@@ -10,10 +10,11 @@ export const MIN_CONFIDENCE = 0.6;
  * Non-confirm intents in priority order (ties on match length). Stop always wins.
  * Every one of these is checked before 'confirm' (safety rule 4: "no" beats "yes").
  */
-const NON_CONFIRM_ORDER: MatchIntent[] = ['stop', 'doctor_changed', 'unwell', 'snooze', 'repeat', 'decline'];
+// v1.10 (founder 3 Dec 2026): no 'doctor_changed' or 'unwell'. The call never offered them; "tabiyat theek nahi" is a "nahi".
+const NON_CONFIRM_ORDER: MatchIntent[] = ['stop', 'snooze', 'repeat', 'decline'];
 
 const ALLOWED: Record<ReplyContext, MatchIntent[]> = {
-  reminder: ['stop', 'doctor_changed', 'unwell', 'snooze', 'repeat', 'decline', 'confirm'],
+  reminder: ['stop', 'snooze', 'repeat', 'decline', 'confirm'],
   consent: ['stop', 'repeat', 'decline', 'confirm'],
 };
 
@@ -55,7 +56,7 @@ export interface IntentResult {
  * Interpret a spoken reply.
  * 1. Empty, or below MIN_CONFIDENCE -> unclear.
  * 2. A stop phrase anywhere -> stop.
- * 3. Otherwise the longest non-confirm phrase (doctor_changed, unwell, snooze, repeat, decline).
+ * 3. Otherwise the longest non-confirm phrase (snooze, repeat, decline).
  * 4. Only then confirm, and only if no negation word appears anywhere in the reply.
  * A non-confirm intent that the context does not handle becomes unclear, never confirm.
  */

@@ -59,7 +59,7 @@ describe('consent call', () => {
     expect(w.mom.consent).toBe('pending');
   });
 
-  it('no answer: 2 retries 10 minutes apart, then a consent_no_answer alert', async () => {
+  it('no answer: 2 retries 10 minutes apart, then no alert (founder 3 Dec 2026: the Today card shows it)', async () => {
     const w = pendingWorld();
     await consentCall(w);
     await w.advance(9);
@@ -69,7 +69,7 @@ describe('consent call', () => {
     await w.advance(10);
     await w.advance(60);
     expect(w.provider.callsTo(PARENT)).toHaveLength(3);
-    expect(w.queue.alerts.map((a) => a.job.kind)).toEqual(['consent_no_answer']);
+    expect(w.queue.alerts).toHaveLength(0);
     expect(w.mom.consent).toBe('pending');
   });
 

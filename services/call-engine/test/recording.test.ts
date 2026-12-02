@@ -34,7 +34,7 @@ class FakeRecordingClient implements RecordingClient {
   shortBy = 0; // Content-Length says more than we got
   events: string[] = [];
   constructor(private readonly data = AUDIO) {}
-  async download(url: string) {
+  async download(_url: string) {
     this.downloads++;
     this.events.push('download');
     if (this.failDownload-- > 0) throw new Error('network down');
