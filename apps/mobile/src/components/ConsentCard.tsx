@@ -11,6 +11,7 @@ import type { Person } from '@/api/types';
 import { AppText, Button, Card, ErrorText } from '@/components/ui';
 import { noteConsentCall } from '@/features/consent/state';
 import { markAskedAgain, type ConsentCard as Kind } from '@/features/consent/today';
+import { MAX_CONSENT_CALLS_PER_DAY } from '@/features/medicine/schedule';
 import { forgetPerson } from '@/lib/storage';
 import { colors, space } from '@/theme';
 
@@ -40,6 +41,7 @@ export function ConsentCard({
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [error, setError] = useState(false);
+  const [capped, setCapped] = useState(false);
   const name = person.nickname ?? '';
   const id = person.id!;
   const look = LOOK[card.kind];
@@ -48,11 +50,16 @@ export function ConsentCard({
     setBusy(true);
     setError(false);
     try {
-      const { response } = await api.POST('/people/{personId}/consent-call', {
+      const { response, error: body } = await api.POST('/people/{personId}/consent-call', {
         params: { path: { personId: id } },
       });
       if (response.status === 429) {
-        // Already asked again today (the server enforces once a day): show "You can ask again tomorrow".
+        // Rule 5: this number already had the day's consent calls (code daily_cap). Say so; nothing else changes.
+        if ((body as { code?: string } | undefined)?.code === 'daily_cap') {
+          setCapped(true);
+          return;
+        }
+        // Already asked again today after a no (code asked_today): show "You can ask again tomorrow".
         await markAskedAgain(id, today);
         await onChanged();
         return;
@@ -116,6 +123,11 @@ export function ConsentCard({
         </View>
       </View>
       {error ? <ErrorText>{t('common.error')}</ErrorText> : null}
+      {capped ? (
+        <AppText accessibilityLiveRegion="polite" testID="consent-daily-cap">
+          {t('today.consent.dailyCap', { name, max: MAX_CONSENT_CALLS_PER_DAY })}
+        </AppText>
+      ) : null}
       {card.kind === 'waiting' ? (
         <>
           <Button

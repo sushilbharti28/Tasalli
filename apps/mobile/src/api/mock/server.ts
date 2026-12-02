@@ -60,6 +60,7 @@ interface Db {
   subscription: Subscription;
   devices: string[];
   testCallsToday: number;
+  consentCallsToday: Record<string, number>;
   seq: number;
 }
 
@@ -75,6 +76,7 @@ function freshDb(): Db {
     subscription: { plan: 'trial', status: 'trialing', trialEndsAt: null, currentPeriodEnd: null },
     devices: [],
     testCallsToday: 0,
+    consentCallsToday: {},
     seq: 1,
   };
 }
@@ -404,6 +406,10 @@ route('POST', '/people/:id/consent-call', ({ params }) => {
       return json(429, { code: 'asked_today', message: 'Already asked again today' });
     p.askedAgainOn = day;
   }
+  // Safety rule 5: at most 6 consent calls per number per day (same 429 code as the server).
+  if ((db.consentCallsToday[p.id!] ?? 0) >= 6)
+    return json(429, { code: 'daily_cap', message: 'Daily consent call limit reached' });
+  db.consentCallsToday[p.id!] = (db.consentCallsToday[p.id!] ?? 0) + 1;
   p.consent = 'pending';
   p.consentRequestedAt = now();
   return empty(202);

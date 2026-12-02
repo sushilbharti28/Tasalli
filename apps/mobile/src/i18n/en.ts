@@ -273,6 +273,8 @@ const en = {
         "We won't call {{name}} with reminders. Their medicines are saved. Talk to them, then ask again.",
       askAgain: 'Ask {{name}} again',
       askTomorrow: 'You can ask again tomorrow',
+      dailyCap:
+        "We've called {{name}} {{max}} times today, the most we make. You can try again tomorrow, or change the number.",
       optedOut: '{{name}} asked us to stop calling',
       optedOutSub:
         'They pressed 9, so we never call this number again, from any account. Their medicines are saved.',
