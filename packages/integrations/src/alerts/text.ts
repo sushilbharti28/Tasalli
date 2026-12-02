@@ -47,14 +47,6 @@ const PUSH: Record<Exclude<AlertJob['kind'], 'evening_summary'>, Record<AppLocal
         : `${c.time} की कॉल (${c.meds}) पर पुष्टि नहीं हुई।`,
     }),
   },
-  doctor_changed: {
-    en: (c) => ({ title: `${c.nick}: doctor changed a medicine`, body: `${c.nick} said the doctor changed a medicine. Please update it in the app.` }),
-    hi: (c) => ({ title: `${c.nick}: डॉक्टर ने दवाई बदली`, body: `${c.nick} ने बताया कि डॉक्टर ने दवाई बदली है। कृपया ऐप में बदल दीजिए।` }),
-  },
-  unwell: {
-    en: (c) => ({ title: `${c.nick} is not feeling well`, body: `${c.nick} said on the reminder call that they are not feeling well.` }),
-    hi: (c) => ({ title: `${c.nick} की तबीयत ठीक नहीं`, body: `${c.nick} ने कॉल पर बताया कि उनकी तबीयत ठीक नहीं है।` }),
-  },
   opted_out: {
     en: (c) => ({ title: `${c.nick} stopped the calls`, body: `${c.nick} asked to stop all calls. We will not call this number again.` }),
     hi: (c) => ({ title: `${c.nick} ने कॉल बंद कीं`, body: `${c.nick} ने सभी कॉल बंद करने को कहा। इस नंबर पर अब कॉल नहीं होंगी।` }),
@@ -77,10 +69,6 @@ const PUSH: Record<Exclude<AlertJob['kind'], 'evening_summary'>, Record<AppLocal
       title: `${c.nick}: reminder calls ruk gaye`,
       body: `${c.nick} ke dawai ke reminder calls ruk gaye hain kyunki payment baaki hai. App mein plan renew karein.`,
     }),
-  },
-  consent_no_answer: {
-    en: (c) => ({ title: `${c.nick} did not answer`, body: `${c.nick} did not answer the consent call. You can try again from the app.` }),
-    hi: (c) => ({ title: `${c.nick} ने फ़ोन नहीं उठाया`, body: `${c.nick} ने अनुमति वाली कॉल नहीं उठाई। ऐप से फिर से कोशिश कर सकते हैं।` }),
   },
 };
 

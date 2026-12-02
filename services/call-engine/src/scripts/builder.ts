@@ -78,13 +78,22 @@ export function spellOut(stripName: string): string {
 type Form = 'm' | 'f' | 'obl';
 type WordGroup = 'colours' | 'shapes' | 'sizes';
 
+/** The app's colour values that the script word lists name differently (app "gold" / "clear"). */
+const COLOUR_ALIAS: Record<string, string> = { gold: 'golden', clear: 'transparent' };
+const colourKey = (key: string) => COLOUR_ALIAS[key.toLowerCase()] ?? key;
+
+/** The Sunday "write the number on the new strip" line only fits strips (and older pill rows with no kept-in value). */
+const numberedStrip = (m: MedicineRow) =>
+  m.keptIn === 'strip' || (!m.keptIn && (m.kind === 'tablet' || m.kind === 'capsule'));
+
 /**
  * Word for a key. In Hindi the colour, shape and size words agree with the noun they describe
  * (tablet: feminine, capsule: masculine, strip: oblique, bottle: feminine, cap: masculine); the forms come from
  * `words_gendered`. A word without a gendered entry (e.g. white) is the same in every form.
  */
-function word(t: ScriptTemplates, group: WordGroup, key: string | null, form?: Form): string {
-  if (!key) return '';
+function word(t: ScriptTemplates, group: WordGroup, raw: string | null, form?: Form): string {
+  if (!raw) return '';
+  const key = group === 'colours' ? colourKey(raw) : raw;
   const k = t.words[group][key] !== undefined ? key : key.toLowerCase();
   const g = form ? t.words_gendered?.[group]?.[k]?.[form] : undefined;
   return g ?? t.words[group][k] ?? key; // unknown values are spoken as entered
@@ -126,7 +135,8 @@ export function disambiguator(t: ScriptTemplates, m: MedicineRow): string {
 export function lookSentences(t: ScriptTemplates, L: StepLook, m: MedicineRow): { appearance: string; pack: string; disambiguator: string } {
   const g = (form: 'f' | 'm' | 'obl', key: string | null | undefined) => {
     if (!key) return '';
-    const stem = L.colours[key] ?? L.colours[key.toLowerCase()] ?? key; // unknown values are spoken as entered
+    const k = colourKey(key);
+    const stem = L.colours[k] ?? L.colours[k.toLowerCase()] ?? key; // unknown values are spoken as entered
     return render(L.coloured[form], { colour: stem });
   };
   const sizeWord = (f: 'f' | 'm') => {
@@ -159,7 +169,7 @@ export function lookSentences(t: ScriptTemplates, L: StepLook, m: MedicineRow): 
   if (m.keptIn === 'loose') pack.push(L.loose);
   // v1.11: one way per medicine (tell-apart clears the others). A number on anything but a strip: "is par".
   // Pills with no kept-in value (older rows) keep the strip wording.
-  const onStrip = !L.number_any || m.keptIn === 'strip' || (m.keptIn == null && (m.kind === 'tablet' || m.kind === 'capsule'));
+  const onStrip = !L.number_any || m.keptIn === 'strip' || (!m.keptIn && (m.kind === 'tablet' || m.kind === 'capsule'));
   const dis = m.numberLabel !== null && m.numberLabel !== undefined ? render(onStrip ? L.number : L.number_any!, { number: m.numberLabel })
     : m.sayPrintedName ? render(L.printed_name, { strip_letters: spellOut(m.stripName) })
     : m.colourMark === 'none' && L.no_mark ? L.no_mark
@@ -296,7 +306,7 @@ export function buildReminderSteps(input: ReminderScriptInput): ReminderSteps {
     const full = withAsk(spoken(joinSentences([render(one ? r.step_item_one : r.step_item, {
       ...common, appearance_phrase: look ? look.appearance : appearancePhrase(t, m), pack_phrase: look ? look.pack : packPhrase(t, m) }), food])));
     const short = withAsk(spoken(joinSentences([render(one ? r.step_item_short_one : r.step_item_short, common), food])));
-    const sunday = input.isSunday && m.numberLabel !== null && m.numberLabel !== undefined && !seenNumbers.has(m.id)
+    const sunday = input.isSunday && m.numberLabel !== null && m.numberLabel !== undefined && numberedStrip(m) && !seenNumbers.has(m.id)
       ? spoken(render(r.sunday_line, { number: m.numberLabel, spoken_name: m.spokenName })) : ''; // said once per medicine per day
     if (sunday) seenNumbers.add(m.id);
     const describe = input.describeMedicineIds ? input.describeMedicineIds.includes(m.id) : input.mode === 'full';
@@ -356,7 +366,7 @@ export function sundayLines(input: ReminderScriptInput): string[] {
   const out: string[] = [];
   for (const it of input.items) {
     const m = it.medicine;
-    if (m.numberLabel === null || m.numberLabel === undefined || seen.has(m.id)) continue;
+    if (m.numberLabel === null || m.numberLabel === undefined || !numberedStrip(m) || seen.has(m.id)) continue;
     seen.add(m.id);
     out.push(render(input.templates.reminder.sunday_line, { number: m.numberLabel, spoken_name: m.spokenName }));
   }

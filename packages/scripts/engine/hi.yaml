@@ -6,7 +6,7 @@ reminder:
   full_intro: नमस्ते {person_name} जी, {child_name} की तरफ़ से दवाई का समय। अभी {count} दवाइयाँ लेनी हैं।
   full_intro_one: नमस्ते {person_name} जी, {child_name} की तरफ़ से दवाई का समय। अभी एक दवाई लेनी है।
   full_item: "{ordinal}, {spoken_name}: {amount_text}, {appearance_phrase}, {pack_phrase}, {disambiguator}। {food_phrase}। {extra_instruction}"
-  full_outro: दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनने के लिए "फिर से" बोलिए, या 0 दबाइए। पंद्रह मिनट बाद याद दिलाने के लिए 2। डॉक्टर ने दवाई बदली हो, तो 3 दबाइए।
+  full_outro: दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनने के लिए "फिर से" बोलिए, या 0 दबाइए। पंद्रह मिनट बाद याद दिलाने के लिए 2।
   short_intro: "{person_name} जी, दवाई का समय।"
   short_item: "{spoken_name}: {amount_text}, {food_phrase}।"
   short_outro: दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनने के लिए "फिर से" बोलिए, या 0 दबाइए।
@@ -19,8 +19,6 @@ reminder:
   snooze_used: पंद्रह मिनट वाली याद एक ही बार होती है। दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए।
   declined_ack: ठीक है जी। {child_name} को बता देंगे। नमस्ते।
   not_taken_ack: ठीक है जी। दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। पंद्रह मिनट बाद याद दिलाने के लिए 2 दबाइए।
-  doctor_changed_ack: ठीक है जी। {child_name} को बता देंगे कि डॉक्टर ने दवाई बदली है। नमस्ते।
-  unwell_ack: ठीक है जी। {child_name} को बता देंगे। ज़रूरत हो, तो अपने डॉक्टर से बात कीजिए। नमस्ते।
   stop_ack: ठीक है जी। अब हम आपको कभी फ़ोन नहीं करेंगे। {child_name} को भी बता देंगे। नमस्ते।
   no_input_goodbye: जवाब नहीं मिला। नमस्ते।
   step_greeting: नमस्ते {person_name} जी।
@@ -365,25 +363,6 @@ phrases:
       - samajh nahi aaya
       - kya
       - kya bola
-    doctor_changed:
-      - डॉक्टर ने बदली
-      - डॉक्टर ने बदल दी
-      - डॉक्टर ने बंद की
-      - डॉक्टर ने बंद कर दी
-      - दवाई बदल गई
-      - doctor ne badli
-      - doctor ne badal di
-      - doctor ne band ki
-      - doctor ne band kar di
-      - dawai badal gayi
-    unwell:
-      - तबीयत ख़राब
-      - तबियत ख़राब
-      - तबीयत ठीक नहीं
-      - तबियत ठीक नहीं
-      - tabiyat kharab
-      - tabiyat theek nahi
-      - tabiyat thik nahi
     stop: &a1
       - बंद करो
       - फ़ोन मत करो

@@ -6,7 +6,7 @@ reminder:
   full_intro: नमस्कार {person_name} जी. औषधाची वेळ झाली आहे. {child_name} यांनी आठवण करून द्यायला सांगितलं आहे. आता {count} औषधं घ्यायची आहेत.
   full_intro_one: नमस्कार {person_name} जी. औषधाची वेळ झाली आहे. {child_name} यांनी आठवण करून द्यायला सांगितलं आहे. आता एक औषध घ्यायचं आहे.
   full_item: "{ordinal}, {spoken_name}: {amount_text}, {appearance_phrase}, {pack_phrase}, {disambiguator}. {food_phrase}. {extra_instruction}"
-  full_outro: औषध घ्या, मग "घेतलं" म्हणा, किंवा 1 दाबा. पुन्हा ऐकण्यासाठी 0. पंधरा मिनिटांनी आठवण करून देण्यासाठी 2. डॉक्टरांनी औषध बदललं असेल, तर 3 दाबा.
+  full_outro: औषध घ्या, मग "घेतलं" म्हणा, किंवा 1 दाबा. पुन्हा ऐकण्यासाठी 0. पंधरा मिनिटांनी आठवण करून देण्यासाठी 2.
   short_intro: "{person_name} जी, औषधाची वेळ झाली."
   short_item: "{spoken_name}: {amount_text}, {food_phrase}."
   short_outro: घेतलं असेल, तर "घेतलं" म्हणा, किंवा 1 दाबा.
@@ -19,8 +19,6 @@ reminder:
   snooze_used: पंधरा मिनिटांची आठवण एकदाच मिळते. औषध घेतलं की "घेतलं" म्हणा, किंवा 1 दाबा.
   declined_ack: ठीक आहे. {child_name} यांना कळवू. नमस्कार.
   not_taken_ack: ठीक आहे. औषध घेतलं की "घेतलं" म्हणा, किंवा 1 दाबा. पंधरा मिनिटांनी आठवण हवी असेल, तर 2 दाबा.
-  doctor_changed_ack: ठीक आहे. डॉक्टरांनी औषध बदललं आहे, हे {child_name} यांना कळवू. नमस्कार.
-  unwell_ack: ठीक आहे. {child_name} यांना कळवू. गरज असेल, तर तुमच्या डॉक्टरांशी बोला. नमस्कार.
   stop_ack: ठीक आहे. आता आम्ही कधीच फोन करणार नाही. {child_name} यांनाही कळवू. नमस्कार.
   no_input_goodbye: उत्तर मिळालं नाही. नमस्कार.
 consent:
@@ -230,22 +228,6 @@ phrases:
       - parat sanga
       - samajla nahi
       - kay
-    doctor_changed:
-      - डॉक्टरांनी बदललं
-      - डॉक्टरांनी बदलली
-      - औषध बदललं
-      - डॉक्टरांनी बंद केलं
-      - doctoranni badalla
-      - doctor ne badalla
-      - aushadh badalla
-      - doctoranni band kela
-    unwell:
-      - बरं नाही
-      - बरं वाटत नाही
-      - तब्येत बरी नाही
-      - bara nahi
-      - bara vatat nahi
-      - tabyet bari nahi
     stop: &a1
       - फोन बंद करा
       - फोन करू नका

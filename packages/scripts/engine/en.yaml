@@ -6,7 +6,7 @@ reminder:
   full_intro: Namaste {person_name} ji. It is medicine time. {child_name} asked us to remind you. You have {count} medicines to take now.
   full_intro_one: Namaste {person_name} ji. It is medicine time. {child_name} asked us to remind you. You have one medicine to take now.
   full_item: "{ordinal}, {spoken_name}: {amount_text}, {appearance_phrase}, {pack_phrase}, {disambiguator}. {food_phrase}. {extra_instruction}"
-  full_outro: Take your medicine, then say "taken", or press 1. To hear it again, press 0. To be reminded in fifteen minutes, press 2. If the doctor changed your medicine, press 3.
+  full_outro: Take your medicine, then say "taken", or press 1. To hear it again, press 0. To be reminded in fifteen minutes, press 2.
   short_intro: "{person_name} ji, it is medicine time."
   short_item: "{spoken_name}: {amount_text}, {food_phrase}."
   short_outro: When you have taken them, say "taken", or press 1.
@@ -19,8 +19,6 @@ reminder:
   snooze_used: The fifteen minute reminder is only once. When you take the medicine, say "taken", or press 1.
   declined_ack: All right. We will let {child_name} know. Goodbye.
   not_taken_ack: Okay. When you take the medicine, say "taken", or press 1. To be reminded in fifteen minutes, press 2.
-  doctor_changed_ack: Okay. We will tell {child_name} that the doctor changed the medicine. Namaste.
-  unwell_ack: Okay. We will tell {child_name}. If you need, please talk to your doctor. Namaste.
   stop_ack: Okay. We will never call you again. We will tell {child_name} too. Namaste.
   no_input_goodbye: We did not get an answer. Namaste.
   step_greeting: Namaste {person_name} ji.
@@ -208,18 +206,6 @@ phrases:
       - did not understand
       - didn t understand
       - didnt understand
-    doctor_changed:
-      - doctor changed
-      - doctor changed it
-      - doctor changed the medicine
-      - medicine changed
-      - doctor stopped it
-    unwell:
-      - not feeling well
-      - i am unwell
-      - unwell
-      - feeling sick
-      - i am sick
     stop: &a1
       - stop
       - stop calling

@@ -41,12 +41,9 @@ export type EngineJobName = keyof EngineJobs;
 
 export type AlertKind =
   | 'dose_missed'        // 2 retries unanswered/unconfirmed, or parent said not taken after the snooze
-  | 'doctor_changed'     // key 3 / "doctor ne badli"
-  | 'unwell'             // parent said they are unwell
   | 'opted_out'          // key 9 / stop phrase: number blocked across all accounts
   | 'consent_given'
   | 'consent_declined'
-  | 'consent_no_answer'  // consent call unanswered after 2 retries
   | 'evening_summary'    // once per person per local day, 20:00 parent's time
   | 'plan_lapsed';       // reminder skipped, plan not entitled; once per owner per local day
 

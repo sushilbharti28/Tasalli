@@ -53,8 +53,6 @@ function matches(transcript: string, list: string[] | undefined): boolean {
 /** Order matters: first match wins, and confirm is always last. */
 export const REMINDER_ORDER: ReadonlyArray<[ReplyListName, ReplyIntent]> = [
   ['stop', 'stop'],
-  ['doctor_changed', 'doctor_changed'],
-  ['unwell', 'unwell'],
   ['repeat', 'repeat'],
   ['snooze', 'snooze'],
   ['negative', 'decline'], // "not taken": the dose stays unconfirmed

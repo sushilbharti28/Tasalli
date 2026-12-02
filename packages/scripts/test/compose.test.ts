@@ -47,7 +47,7 @@ describe.each(LANGUAGES)('%s composition', (lang) => {
     expect(all).not.toMatch(/[{}[\]]|undefined|null|NaN/);
     for (const line of lines) expect(line.trim()).not.toBe('');
     expect(all).toContain(script.blocks.counts[3]!); // "4 medicines"
-    expect(lines).toHaveLength(2 + meds.length + 2);
+    expect(lines).toHaveLength(2 + meds.length + 1); // greeting, count, medicines, ask (no "press 3" since v1.10)
   });
 
   it('one medicine uses the singular count line', () => {

@@ -6,7 +6,7 @@ reminder:
   full_intro: নমস্কার {person_name}। ওষুধের সময় হয়েছে। {child_name} মনে করিয়ে দিতে বলেছেন। এখন {count} ওষুধ খেতে হবে।
   full_intro_one: নমস্কার {person_name}। ওষুধের সময় হয়েছে। {child_name} মনে করিয়ে দিতে বলেছেন। এখন একটা ওষুধ খেতে হবে।
   full_item: "{ordinal}, {spoken_name}: {amount_text}, {appearance_phrase}, {pack_phrase}, {disambiguator}। {food_phrase}। {extra_instruction}"
-  full_outro: ওষুধ খেয়ে নিন, তারপর "খেয়েছি" বলুন, বা 1 টিপুন। আবার শুনতে 0। পনেরো মিনিট পরে মনে করাতে 2। ডাক্তার ওষুধ বদলে দিলে 3 টিপুন।
+  full_outro: ওষুধ খেয়ে নিন, তারপর "খেয়েছি" বলুন, বা 1 টিপুন। আবার শুনতে 0। পনেরো মিনিট পরে মনে করাতে 2।
   short_intro: "{person_name}, ওষুধের সময় হয়েছে।"
   short_item: "{spoken_name}: {amount_text}, {food_phrase}।"
   short_outro: খেয়ে নিলে "খেয়েছি" বলুন, বা 1 টিপুন।
@@ -19,8 +19,6 @@ reminder:
   snooze_used: পনেরো মিনিট পরে মনে করানো একবারই হয়। ওষুধ খেয়ে নিলে "খেয়েছি" বলুন, বা 1 টিপুন।
   declined_ack: ঠিক আছে। {child_name}-কে জানিয়ে দেব। নমস্কার।
   not_taken_ack: ঠিক আছে। ওষুধ খেয়ে নিলে "খেয়েছি" বলুন, বা 1 টিপুন। পনেরো মিনিট পরে মনে করাতে 2 টিপুন।
-  doctor_changed_ack: ঠিক আছে। ডাক্তার ওষুধ বদলেছেন, এটা {child_name}-কে জানিয়ে দেব। নমস্কার।
-  unwell_ack: ঠিক আছে। {child_name}-কে জানিয়ে দেব। দরকার হলে আপনার ডাক্তারের সঙ্গে কথা বলুন। নমস্কার।
   stop_ack: ঠিক আছে। আমরা আর কখনও ফোন করব না। {child_name}-কেও জানিয়ে দেব। নমস্কার।
   no_input_goodbye: উত্তর পেলাম না। নমস্কার।
 consent:
@@ -160,23 +158,6 @@ phrases:
       - abar bolun
       - bujhte parini
       - ki bollen
-    doctor_changed:
-      - ডাক্তার বদলে দিয়েছে
-      - ডাক্তার বদলেছে
-      - ডাক্তার ওষুধ বদলেছে
-      - ওষুধ বদলে গেছে
-      - ডাক্তার বন্ধ করে দিয়েছে
-      - daktar bodle diyeche
-      - doctor bodle diyeche
-      - oshudh bodle geche
-      - doctor bondho kore diyeche
-    unwell:
-      - শরীর খারাপ
-      - শরীর ভালো নেই
-      - শরীরটা ভালো নেই
-      - sharir kharap
-      - shorir kharap
-      - shorir bhalo nei
     stop: &a1
       - ফোন বন্ধ করুন
       - ফোন করবেন না

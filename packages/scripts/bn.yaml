@@ -32,7 +32,6 @@ templates:
     count_many: 'এখন {count} ওষুধ খেতে হবে।'
     item: '{ordinal}, {spoken_name}: {amount_text}[, {appearance_phrase}][, {pack_phrase}][, {disambiguator}]।[ {food_phrase}।][ {extra_instruction}]'
     ask: 'ওষুধ খেয়ে নিন, তারপর "খেয়েছি" বলুন, বা 1 টিপুন। আবার শুনতে 0। পনেরো মিনিট পরে মনে করাতে 2।'
-    more_options: 'ডাক্তার ওষুধ বদলে দিলে 3 টিপুন।'
 
   reminder_short:
     single: '{person_name}, {spoken_name} খাওয়ার সময়। {amount_text}[, {food_phrase}]। খেয়ে নিলে "খেয়েছি" বলুন, বা 1 টিপুন।'
@@ -56,8 +55,6 @@ templates:
     snoozed: 'ঠিক আছে। পনেরো মিনিট পরে আবার মনে করাব। নমস্কার।'
     snooze_used_up: 'পনেরো মিনিট পরে মনে করানো একবারই হয়। ওষুধ খেয়ে নিলে "খেয়েছি" বলুন, বা 1 টিপুন।'
     not_taken: 'ঠিক আছে। ওষুধ খেয়ে নিলে "খেয়েছি" বলুন, বা 1 টিপুন। পনেরো মিনিট পরে মনে করাতে 2 টিপুন।'
-    doctor_changed: 'ঠিক আছে। ডাক্তার ওষুধ বদলেছেন, এটা {child_name}-কে জানিয়ে দেব। নমস্কার।'
-    unwell: 'ঠিক আছে। {child_name}-কে জানিয়ে দেব। দরকার হলে আপনার ডাক্তারের সঙ্গে কথা বলুন। নমস্কার।'
     stop: 'ঠিক আছে। আমরা আর কখনও ফোন করব না। {child_name}-কেও জানিয়ে দেব। নমস্কার।'
     goodbye: 'নমস্কার।'
 
@@ -137,8 +134,6 @@ replies:
   negative: ['না', 'খাইনি', 'খাই নি', 'এখনও খাইনি', 'এখন না', 'শেষ', 'na', 'khaini', 'khai ni', 'ekhono khaini', 'ekhon na', 'shesh', 'no']
   snooze: ['পরে', 'একটু পরে', 'পরে খাব', 'pore', 'ektu pore', 'pore khabo']
   repeat: ['আবার', 'আবার বলুন', 'বুঝতে পারিনি', 'কী বললেন', 'abar', 'abar bolun', 'bujhte parini', 'ki bollen']
-  doctor_changed: ['ডাক্তার বদলে দিয়েছে', 'ডাক্তার বদলেছে', 'ডাক্তার ওষুধ বদলেছে', 'ওষুধ বদলে গেছে', 'ডাক্তার বন্ধ করে দিয়েছে', 'daktar bodle diyeche', 'doctor bodle diyeche', 'oshudh bodle geche', 'doctor bondho kore diyeche']
-  unwell: ['শরীর খারাপ', 'শরীর ভালো নেই', 'শরীরটা ভালো নেই', 'sharir kharap', 'shorir kharap', 'shorir bhalo nei']
   stop: ['ফোন বন্ধ করুন', 'ফোন করবেন না', 'আর ফোন করবেন না', 'বন্ধ করুন', 'phone bondho korun', 'phone korben na', 'bondho korun', 'stop']
   consent_yes: ['হ্যাঁ', 'রাজি', 'হ্যাঁ রাজি', 'ঠিক আছে', 'haan', 'ha', 'raji', 'thik ache', 'yes', 'ok']
   consent_no: ['না', 'চাই না', 'দরকার নেই', 'na', 'chai na', 'dorkar nei', 'no']

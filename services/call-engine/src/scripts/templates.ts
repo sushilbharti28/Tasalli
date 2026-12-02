@@ -32,8 +32,6 @@ export interface ScriptTemplates {
     /** Optional: "not taken" while the snooze is still available: take it, press 1, or 2 to be reminded. */
     not_taken_ack?: string;
     declined_ack: string;    // not taken, snooze already used: {child_name} will be told
-    doctor_changed_ack: string; // {child_name}
-    unwell_ack: string;      // {child_name}
     stop_ack: string;
     no_input_goodbye: string;
     /**
@@ -172,8 +170,6 @@ export const HI_TEMPLATES: ScriptTemplates = {
     snooze_ack: 'Theek hai, {minutes} minute baad phir yaad dilayenge.',
     snooze_used: 'Ab dawai le lijiye. Le li ho to 1 dabaiye.',
     declined_ack: 'Theek hai. Hum {child_name} ko bata denge.',
-    doctor_changed_ack: 'Theek hai. Hum {child_name} ko bata denge ki doctor ne dawai badli hai.',
-    unwell_ack: 'Apna khayal rakhiye. Hum {child_name} ko abhi bata rahe hain.',
     stop_ack: 'Theek hai. Ab hum aapko phone nahi karenge. Namaste.',
     no_input_goodbye: 'Hum thodi der mein phir phone karenge. Namaste.',
     step_greeting: 'Namaste {person_name}.',
@@ -296,8 +292,6 @@ export const EN_TEMPLATES: ScriptTemplates = {
     snooze_ack: 'All right, I will remind you again in {minutes} minutes.',
     snooze_used: 'Please take it now. When you have taken it, press 1.',
     declined_ack: 'All right. We will let {child_name} know.',
-    doctor_changed_ack: 'All right. We will let {child_name} know that the doctor changed the medicine.',
-    unwell_ack: 'Please take care. We are letting {child_name} know now.',
     stop_ack: 'All right. We will not call you again. Goodbye.',
     no_input_goodbye: 'We will call again in a little while. Goodbye.',
     step_greeting: 'Namaste {person_name}.',

@@ -7,7 +7,7 @@ import { LANGUAGES, SCRIPTS_DIR, loadScript, templateVariables, toEngineTemplate
 // Mirrors services/call-engine/src/scripts/templates.ts (ScriptTemplates) and loader.ts (ALLOWED_VARS).
 const REQUIRED: Record<string, string[]> = {
   reminder: ['full_intro', 'full_item', 'full_outro', 'short_intro', 'short_item', 'short_outro', 'sunday_line', 'unclear',
-    'keypad_only', 'confirm_ack', 'snooze_ack', 'snooze_used', 'declined_ack', 'doctor_changed_ack', 'unwell_ack', 'stop_ack', 'no_input_goodbye'],
+    'keypad_only', 'confirm_ack', 'snooze_ack', 'snooze_used', 'declined_ack', 'stop_ack', 'no_input_goodbye'],
   consent: ['prompt', 'unclear', 'keypad_only', 'yes_ack', 'no_ack', 'stop_ack', 'no_input_goodbye'],
   test: ['prompt', 'ack'],
   words: ['person_suffix', 'child_fallback', 'dose_unit', 'ordinals', 'list_joiner', 'list_last_joiner', 'food', 'appearance', 'two_colour',

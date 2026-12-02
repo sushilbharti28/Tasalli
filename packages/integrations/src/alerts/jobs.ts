@@ -13,12 +13,9 @@ export const ALERT_JOB_NAME = 'alert';
 
 export type AlertKind =
   | 'dose_missed'        // 2 retries unanswered/unconfirmed, or parent said not taken after the snooze
-  | 'doctor_changed'     // key 3 / "doctor ne badli"
-  | 'unwell'             // parent said they are unwell
   | 'opted_out'          // key 9 / stop phrase: number blocked across all accounts
   | 'consent_given'
   | 'consent_declined'
-  | 'consent_no_answer'  // consent call unanswered after 2 retries
   | 'evening_summary'    // PROPOSED: once per person per local day
   | 'plan_lapsed';       // reminder skipped because the owner's plan is not entitled; once per owner per local day (jobId plan_lapsed_<userId>_<localDate>)
 

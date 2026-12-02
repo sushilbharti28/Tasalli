@@ -31,7 +31,6 @@ templates:
     count_many: 'अभी {count} दवाइयाँ लेनी हैं।'
     item: '{ordinal}, {spoken_name}: {amount_text}[, {appearance_phrase}][, {pack_phrase}][, {disambiguator}]।[ {food_phrase}।][ {extra_instruction}]'
     ask: 'दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनने के लिए "फिर से" बोलिए, या 0 दबाइए। पंद्रह मिनट बाद याद दिलाने के लिए 2।'
-    more_options: 'डॉक्टर ने दवाई बदली हो, तो 3 दबाइए।'
 
   reminder_short:
     single: '{person_name} जी, {spoken_name} का समय। {amount_text}[, {food_phrase}]। दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनने के लिए "फिर से" बोलिए, या 0 दबाइए।'
@@ -55,8 +54,6 @@ templates:
     snoozed: 'ठीक है जी। पंद्रह मिनट बाद फिर याद दिलाएँगे। नमस्ते।'
     snooze_used_up: 'पंद्रह मिनट वाली याद एक ही बार होती है। दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए।'
     not_taken: 'ठीक है जी। दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। पंद्रह मिनट बाद याद दिलाने के लिए 2 दबाइए।'
-    doctor_changed: 'ठीक है जी। {child_name} को बता देंगे कि डॉक्टर ने दवाई बदली है। नमस्ते।'
-    unwell: 'ठीक है जी। {child_name} को बता देंगे। ज़रूरत हो, तो अपने डॉक्टर से बात कीजिए। नमस्ते।'
     stop: 'ठीक है जी। अब हम आपको कभी फ़ोन नहीं करेंगे। {child_name} को भी बता देंगे। नमस्ते।'
     goodbye: 'नमस्ते।'
 
@@ -225,8 +222,6 @@ replies:
   negative: ['नहीं', 'नहीं ली', 'नहीं लिया', 'नहीं खाई', 'अभी नहीं', 'ख़त्म', 'nahi', 'nahin', 'nai', 'nahi li', 'nahi liya', 'abhi nahi', 'khatam', 'khatm', 'no']
   snooze: ['बाद में', 'थोड़ी देर में', 'थोड़ी देर बाद', 'रुको', 'baad mein', 'baad me', 'thodi der mein', 'thodi der baad', 'ruko']
   repeat: ['फिर से', 'दोबारा', 'समझ नहीं आया', 'क्या', 'क्या बोला', 'phir se', 'dobara', 'samajh nahi aaya', 'kya', 'kya bola']
-  doctor_changed: ['डॉक्टर ने बदली', 'डॉक्टर ने बदल दी', 'डॉक्टर ने बंद की', 'डॉक्टर ने बंद कर दी', 'दवाई बदल गई', 'doctor ne badli', 'doctor ne badal di', 'doctor ne band ki', 'doctor ne band kar di', 'dawai badal gayi']
-  unwell: ['तबीयत ख़राब', 'तबियत ख़राब', 'तबीयत ठीक नहीं', 'तबियत ठीक नहीं', 'tabiyat kharab', 'tabiyat theek nahi', 'tabiyat thik nahi']
   stop: ['बंद करो', 'फ़ोन मत करो', 'मत करो फ़ोन', 'फ़ोन बंद करो', 'band karo', 'phone mat karo', 'mat karo phone', 'phone band karo', 'stop']
   consent_yes: ['हाँ', 'हाँ जी', 'ठीक है', 'हाँ ठीक है', 'haan', 'haa', 'han', 'haan ji', 'theek hai', 'thik hai', 'yes', 'ok']
   consent_no: ['नहीं', 'नहीं चाहिए', 'मत करो', 'nahi', 'nahin', 'nahi chahiye', 'mat karo', 'no']
