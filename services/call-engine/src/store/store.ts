@@ -99,7 +99,8 @@ export interface Store {
   /** Groups whose doses are 'calling', due before `before`, with no call row at all (crash between grouping and dialling). */
   listOrphanGroups(before: Date): Promise<string[]>;
   /** Calls placed (or being placed) to people with this number since `since`, across all accounts. */
-  countCallsToPhoneSince(phone: string, since: Date): Promise<number>;
+  /** Calls to this number since `since` that count toward a daily cap: consent calls, or all the others (founder 2 Dec 2026). */
+  countCallsToPhoneSince(phone: string, since: Date, kind?: 'consent' | 'reminder'): Promise<number>;
   /**
    * Answered reminder calls for this person in [from, to), excluding one group,
    * and the medicines those calls announced. Drives full-vs-short and the Sunday line.

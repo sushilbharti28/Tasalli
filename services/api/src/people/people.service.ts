@@ -1,5 +1,6 @@
 import { BadRequestException, HttpException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CALL_LANGUAGES, RULES } from '@tasalli/contracts';
+import { DateTime } from 'luxon';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/decorators';
 import { Clock, CLOCK } from '../common/clock';
@@ -199,6 +200,17 @@ export class PeopleService {
     if (p.consent === 'consented') throw conflict('already_consented', 'Already consented');
     if (p.consent === 'opted_out' || (await this.isBlocked(this.db, p.phone_e164))) {
       throw conflict('number_blocked', 'This number has asked not to be called');
+    }
+    // Rule 5 (founder 2 Dec 2026): consent calls have their own daily cap, apart from the 8 reminder calls.
+    const dayStart = DateTime.fromJSDate(this.clock.now(), { zone: p.time_zone }).startOf('day').toJSDate();
+    const consentCalls = await this.db.one<{ n: string }>(
+      this.db,
+      `select count(*) as n from calls c join people q on q.id = c.person_id
+        where q.phone_e164 = $1 and c.purpose = 'consent' and c.created_at >= $2`,
+      [p.phone_e164, dayStart],
+    );
+    if (Number(consentCalls!.n) >= RULES.maxConsentCallsPerNumberPerDay) {
+      throw new HttpException({ statusCode: 429, code: 'daily_cap', message: 'Daily consent call limit reached' }, 429);
     }
     if (p.consent === 'declined') {
       // v1.9: after a no, the family can ask again at most once a calendar day (in the person's time zone).

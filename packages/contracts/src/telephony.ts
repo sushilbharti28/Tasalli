@@ -90,5 +90,7 @@ export const RULES = {
   mergeWindowMinutes: 30,
   /** Founder 2 Dec 2026: 8 (was 6), so every-4-hours plus two other times fits. Retries count too. */
   maxCallsPerNumberPerDay: 8,
+  /** Founder 2 Dec 2026: consent calls are counted on their own, not toward the 8 (retries and "Call again" included). */
+  maxConsentCallsPerNumberPerDay: 6,
   maxPeoplePerAccount: 4,
 } as const;

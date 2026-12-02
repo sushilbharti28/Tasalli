@@ -38,7 +38,10 @@ async function place(d: Deps, o: { person: PersonRow | null; to: string; zone: s
   const gate = await d.store.transaction(async (tx) => {
     await tx.lockPhone(o.to);
     if (await tx.isBlocked(o.to)) return { out: 'blocked' as const };
-    if (o.purpose !== 'test' && await tx.countCallsToPhoneSince(o.to, localDay(now, o.zone).start) + (o.reserve ?? 0) >= RULES.maxCallsPerNumberPerDay) {
+    // Rule 5: reminder calls and consent calls each have their own daily cap (founder 2 Dec 2026).
+    const consent = o.purpose === 'consent';
+    const cap = consent ? RULES.maxConsentCallsPerNumberPerDay : RULES.maxCallsPerNumberPerDay;
+    if (o.purpose !== 'test' && await tx.countCallsToPhoneSince(o.to, localDay(now, o.zone).start, consent ? 'consent' : 'reminder') + (o.reserve ?? 0) >= cap) {
       return { out: 'capped' as const };
     }
     const row = await tx.insertCall({ personId: o.person?.id ?? null, purpose: o.purpose, callGroupId: o.groupId, attempt: o.attempt,

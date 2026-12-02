@@ -34,7 +34,7 @@ Work only inside the paths your agent owns. If you need a change elsewhere, open
 2. **The app never compares what is inside medicines** (composition, brand equivalence). The look-alike check compares appearance fields only.
 3. **No call before consent.** A person must be `consented` before any reminder is scheduled. Key 9 (or a stop phrase) blocks the number across all accounts immediately.
 4. **"No" beats "yes".** Speech handling checks negative phrases ("nahi", "nahi li", "baad mein") before positive ones. Unclear speech is never a confirmation: ask once more (speech or keypad), and if it is still unclear leave the dose unconfirmed.
-5. **Caps:** at most 8 calls per phone number per day across all accounts (founder 2 Dec 2026, was 6); at most 4 people per account.
+5. **Caps:** at most 8 reminder calls per phone number per day across all accounts (founder 2 Dec 2026, was 6), and separately at most 6 consent calls; at most 4 people per account.
 6. **Exactly once.** Every provider webhook is idempotent. A repeated webhook never creates a second call or a second confirmation.
 7. **Times are stored in the parent's time zone** and converted only at the edges.
 8. **No secrets in the repository.** Read keys from environment variables by name. Never log phone numbers in full (mask all but the last 4 digits).

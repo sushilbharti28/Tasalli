@@ -19,7 +19,7 @@ export interface OpsMetrics {
   unansweredAfterRetries: { missed: number; ended: number; rate: number | null };
   /** Doses missed without any call (engine down, or retries cut by the daily cap). */
   missedWithoutCall: number;
-  /** Phone numbers that reached the daily cap (rule 5, 8 calls) on an IST day. */
+  /** Phone numbers that reached the daily reminder cap (rule 5, 8 calls; consent calls counted apart) on an IST day. */
   numbersAtDailyCap: number;
   /** Calls with no final status 15+ minutes after dialling, right now (the sweeper should leave none). */
   stuckCallsNow: number;
@@ -76,7 +76,7 @@ export async function getOpsMetrics(opts: { now?: Date; days?: number; db?: Pool
       `select count(*)::int as n from (
          select p.phone_e164, (c.created_at at time zone '${TZ}')::date as day
            from calls c join people p on p.id = c.person_id
-          where c.purpose <> 'test' and ${inWindow('c.created_at')}
+          where c.purpose not in ('test', 'consent') and ${inWindow('c.created_at')}
             and not (c.status = 'failed' and c.provider_call_id is null)
           group by 1, 2 having count(*) >= ${DAILY_CAP}) x`,
       args,
