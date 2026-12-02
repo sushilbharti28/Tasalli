@@ -34,6 +34,8 @@ export function personToApi(p: PersonRow) {
     nickname: p.nickname,
     fullName: p.full_name ?? '',
     phoneMasked: maskPhoneForDisplay(p.phone_e164),
+    // v1.10: full number for the app's "Call Papa" (dialer). Only the owner ever gets their own people. Never log it (rule 8).
+    phone: p.phone_e164,
     language: p.language,
     timeZone: p.time_zone,
     canReadStrip: p.can_read_strip,

@@ -1,8 +1,4 @@
-import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { RULES } from '@tasalli/contracts';
-import { createHash } from 'crypto';
-import Redis from 'ioredis';
-import { REDIS } from '../auth/otp-store';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DateTime } from 'luxon';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/decorators';
@@ -15,7 +11,6 @@ import { localDateRangeToUtc } from './dose-times';
 
 export const MAX_RANGE_DAYS = 92;
 /** Extra reminder requests per number per day, so the queue cannot be flooded; call-engine enforces the daily cap (rule 5) itself. */
-export const MAX_EXTRA_REMINDERS_PER_DAY = 3;
 /** A dose may be marked taken up to this long before it is due (parent took it early). */
 export const MARK_TAKEN_EARLY_MINUTES = 120;
 
@@ -54,7 +49,6 @@ export class DosesService {
     private readonly audit: AuditService,
     private readonly events: EventsService,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
   /**
@@ -108,49 +102,6 @@ export class DosesService {
     });
     if (changed) await this.events.doseManuallyConfirmed({ doseId, personId: dose.person_id, byUserId: user.id, at: now.toISOString() });
     return doseToApi(dose);
-  }
-
-  /**
-   * One extra reminder call. Only for missed or upcoming doses of a consented, unpaused,
-   * unblocked person (safety rule 3). Counts toward the daily calls per number cap (rule 5)
-   * across all accounts (rule 5): refused here if the number already had the day's maximum, and
-   * call-engine checks again when it places the call.
-   * Founder 2 Dec 2026 (safety rule 1): refused once a later dose of the same medicine has come due, so a late
-   * reminder never leads to two doses close together (409 next_dose_due).
-   */
-  async remind(user: AuthUser, doseId: string) {
-    const d = await this.getOwned(this.db, user, doseId);
-    if (d.status !== 'missed' && d.status !== 'upcoming') throw conflict('dose_not_remindable', 'Only missed or upcoming doses can be reminded');
-    const p = (await this.db.one<{ consent: string; paused: boolean; phone_e164: string; time_zone: string }>(
-      this.db, 'select consent, paused, phone_e164, time_zone from people where id = $1', [d.person_id],
-    ))!;
-    if (p.consent !== 'consented') throw conflict('not_consented', 'This person has not agreed to calls');
-    if (await this.people.isBlocked(this.db, p.phone_e164)) throw conflict('number_blocked', 'This number has asked not to be called');
-    if (p.paused) throw conflict('person_paused', 'Reminders are paused for this person');
-    const laterDue = await this.db.one(
-      this.db,
-      `select 1 from doses x join schedules sx on sx.id = x.schedule_id
-         where sx.medicine_id = $1 and x.person_id = $2 and x.due_at > $3 and x.due_at <= $4
-           and x.status <> 'cancelled' limit 1`,
-      [d.medicine_id, d.person_id, d.due_at, this.clock.now()],
-    );
-    if (laterDue) throw conflict('next_dose_due', 'The next dose of this medicine is already due');
-
-    const now = DateTime.fromJSDate(this.clock.now(), { zone: p.time_zone });
-    const placed = await this.db.one<{ n: string }>(
-      this.db,
-      `select count(*) as n from calls c join people q on q.id = c.person_id where q.phone_e164 = $1 and c.created_at >= $2 and c.purpose <> 'consent'`,
-      [p.phone_e164, now.startOf('day').toJSDate()],
-    );
-    const key = `tasalli:extra-reminders:${createHash('sha256').update(p.phone_e164).digest('hex').slice(0, 24)}:${now.toISODate()}`;
-    const queued = Number((await this.redis.get(key)) ?? 0);
-    if (Number(placed!.n) >= RULES.maxCallsPerNumberPerDay || queued >= MAX_EXTRA_REMINDERS_PER_DAY) {
-      throw new HttpException({ statusCode: 429, code: 'daily_cap', message: 'Daily call limit reached' }, HttpStatus.TOO_MANY_REQUESTS);
-    }
-    await this.audit.record(this.db, { actorUserId: user.id, actorKind: 'user', entity: 'dose', entityId: doseId, action: 'extra_reminder_requested', after: { status: d.status } });
-    await this.events.doseRemindRequested(doseId);
-    await this.redis.multi().incr(key).expire(key, 2 * 86400).exec();
-    return { status: 'queued' };
   }
 
   /** Reminder call attempts for the call this dose was grouped into. */

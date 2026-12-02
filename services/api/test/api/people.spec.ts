@@ -25,6 +25,9 @@ describe('auth, people, consent', () => {
     const person = (await h.http().post('/people').set(auth(a)).send(P(1)).expect(201)).body;
     expect(person.consent).toBe('pending');
     expect(person.phoneMasked).not.toContain('98765');
+    // v1.10: the owner gets the full number for "Call Papa"; the other family only ever gets 404s below.
+    expect(person.phone).toMatch(/^\+91\d{10}$/);
+    expect((await h.http().get(`/people/${person.id}`).set(auth(a)).expect(200)).body.phone).toBe(person.phone);
     expect((await h.http().get('/people').set(auth(b)).expect(200)).body).toEqual([]);
     for (const [m, path] of [['get', `/people/${person.id}`], ['delete', `/people/${person.id}`], ['get', `/people/${person.id}/medicines`], ['post', `/people/${person.id}/consent-call`]] as const) {
       await (h.http() as any)[m](path).set(auth(b)).expect(404);
