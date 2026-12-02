@@ -28,7 +28,21 @@ export const HIDDEN_KINDS = ['drops', 'inhaler', 'injection', 'cream'] as const;
 export type OtherForm = 'drops' | 'inhaler' | 'sachet' | 'injection';
 export const OTHER_FORMS: OtherForm[] = ['drops', 'inhaler', 'sachet', 'injection'];
 
-export const COLOURS = ['white', 'yellow', 'orange', 'pink', 'red', 'brown', 'green', 'blue', 'purple', 'black', 'silver', 'gold', 'clear'] as const;
+export const COLOURS = [
+  'white',
+  'yellow',
+  'orange',
+  'pink',
+  'red',
+  'brown',
+  'green',
+  'blue',
+  'purple',
+  'black',
+  'silver',
+  'gold',
+  'clear',
+] as const;
 export const SHAPES: Shape[] = ['round', 'oval', 'long', 'square'];
 export const SIZES: Size[] = ['very_small', 'small', 'large'];
 export const MARKINGS: Marking[] = ['plain', 'line', 'letters', 'unknown'];
@@ -72,6 +86,8 @@ export interface MedicineDraft {
   numberLabel?: number | null;
   sayPrintedName?: boolean;
   printColour?: string;
+  /** v1.11: sticker or marker colour, 'none' = left plain. Left out of an edit = kept by the server. */
+  colourMark?: string | null;
 }
 
 export function emptyDraft(startDate: string): MedicineDraft {
@@ -167,12 +183,17 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
         need('bottleColour', d.bottleColour);
       } else if (d.kind === 'other') {
         need('form', d.form);
-        need('description', d.description.trim(), 'required');
+        // v1.11: the colour the call says (inhaler / pen: colourPrimary; drops / sachet: bottleColour). Description is optional.
+        if (d.form === 'inhaler' || d.form === 'injection') need('colourPrimary', d.colourPrimary);
+        if (d.form === 'drops' || d.form === 'sachet') need('bottleColour', d.bottleColour);
       }
       break;
     case 'kept':
       need('keptIn', d.keptIn);
       if (d.keptIn === 'strip') need('stripColour', d.stripColour);
+      // v1.11: a pill bottle needs its colour (cap optional).
+      if (d.keptIn === 'bottle' && (d.kind === 'tablet' || d.kind === 'capsule'))
+        need('bottleColour', d.bottleColour);
       break;
     case 'when':
       if (!d.when.perTime) need('amountText', d.dose > 0 && d.amountText.trim(), 'required');
@@ -183,13 +204,15 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
       need('often', oftenProblems(d.when).length === 0);
       break;
     case 'check':
-      for (const s of stepsFor(d.kind).filter((x) => x !== 'check')) Object.assign(e, validateStep(s, d));
+      for (const s of stepsFor(d.kind).filter((x) => x !== 'check'))
+        Object.assign(e, validateStep(s, d));
       break;
   }
   return e;
 }
 
-export const isStepValid = (step: StepId, d: MedicineDraft) => Object.keys(validateStep(step, d)).length === 0;
+export const isStepValid = (step: StepId, d: MedicineDraft) =>
+  Object.keys(validateStep(step, d)).length === 0;
 
 /** How much one tap of − / + changes the dosage, and the most it can go to. */
 export function doseSteps(
@@ -277,20 +300,45 @@ export function toMedicineCreate(d: MedicineDraft): MedicineCreate {
   const kind = d.kind;
   const appearance: NonNullable<MedicineCreate['appearance']> = {};
   if (kind === 'tablet') {
-    Object.assign(appearance, { colourPrimary: d.colourPrimary, shape: d.shape, size: d.size, marking: d.marking ?? 'unknown' });
+    Object.assign(appearance, {
+      colourPrimary: d.colourPrimary,
+      shape: d.shape,
+      size: d.size,
+      marking: d.marking ?? 'unknown',
+    });
   } else if (kind === 'capsule') {
-    Object.assign(appearance, { colourPrimary: d.colourPrimary, colourSecondary: d.colourSecondary, size: d.size, marking: d.marking ?? 'unknown' });
+    Object.assign(appearance, {
+      colourPrimary: d.colourPrimary,
+      colourSecondary: d.colourSecondary,
+      size: d.size,
+      marking: d.marking ?? 'unknown',
+    });
   } else if (kind === 'syrup') {
-    Object.assign(appearance, { packColour: d.bottleColour, capColour: d.capColour, colourPrimary: d.labelColour });
+    Object.assign(appearance, {
+      packColour: d.bottleColour,
+      capColour: d.capColour,
+      colourPrimary: d.labelColour,
+    });
+  } else if (kind === 'other' && (d.form === 'inhaler' || d.form === 'injection')) {
+    appearance.colourPrimary = d.colourPrimary;
+  } else if (kind === 'other' && (d.form === 'drops' || d.form === 'sachet')) {
+    Object.assign(appearance, {
+      packColour: d.bottleColour,
+      capColour: d.form === 'drops' ? d.capColour : undefined,
+    });
   }
   if (kind === 'syrup') appearance.keptIn = 'bottle';
   else if (d.keptIn) appearance.keptIn = d.keptIn;
   if (d.keptIn === 'strip' && kind !== 'syrup') appearance.packColour = d.stripColour;
+  // v1.11: a pill bottle's colour and cap.
+  if (d.keptIn === 'bottle' && (kind === 'tablet' || kind === 'capsule'))
+    Object.assign(appearance, { packColour: d.bottleColour, capColour: d.capColour });
   if (d.printColour) appearance.printColour = d.printColour;
 
   const extras: string[] = [];
   if (kind === 'other' && d.description.trim()) extras.push(d.description.trim());
-  if (kind === 'syrup' && d.measuredWith) extras.push(`${MEASURED_PHRASE[d.measuredWith]} naapiye.`);
+  if (kind === 'syrup' && d.measuredWith)
+    extras.push(`${MEASURED_PHRASE[d.measuredWith]} naapiye.`);
   if (kind === 'syrup' && d.shakeFirst) extras.push('Pehle bottle hilaiye.');
   if (d.extraInstruction.trim()) extras.push(d.extraInstruction.trim());
 
@@ -306,6 +354,7 @@ export function toMedicineCreate(d: MedicineDraft): MedicineCreate {
     appearance: stripUndefined(appearance),
     numberLabel: d.numberLabel ?? null,
     sayPrintedName: d.sayPrintedName ?? false,
+    ...(d.colourMark !== undefined ? { colourMark: d.colourMark } : {}),
     ...(extras.length ? { extraInstruction: extras.join(' ') } : {}),
     schedules,
   };

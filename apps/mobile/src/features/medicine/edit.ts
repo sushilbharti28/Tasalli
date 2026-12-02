@@ -65,11 +65,22 @@ export function draftFromMedicine(m: Medicine, today: string): MedicineDraft {
     d.capColour = a.capColour;
     d.labelColour = a.colourPrimary;
   }
+  // v1.11: colours of the other forms, and of a pill bottle.
+  if (kind === 'inhaler' || kind === 'injection') d.colourPrimary = a.colourPrimary;
+  if (kind === 'drops' || kind === 'sachet') {
+    d.bottleColour = a.packColour;
+    d.capColour = a.capColour;
+  }
   d.keptIn = a.keptIn;
   if (a.keptIn === 'strip' && kind !== 'syrup') d.stripColour = a.packColour;
+  if (a.keptIn === 'bottle' && (kind === 'tablet' || kind === 'capsule')) {
+    d.bottleColour = a.packColour;
+    d.capColour = a.capColour;
+  }
   d.printColour = a.printColour;
   d.numberLabel = m.numberLabel ?? null;
   d.sayPrintedName = m.sayPrintedName ?? false;
+  d.colourMark = m.colourMark ?? null;
 
   // extraInstruction holds the syrup phrases and the "something else" description (draft.ts builds it that way).
   let extra = (m.extraInstruction ?? '').trim();

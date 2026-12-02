@@ -22,7 +22,7 @@ import type {
   User,
 } from '../types';
 import { duplicateOf } from '@/features/medicine/edit';
-import { findLookAlikes } from '@/features/medicine/lookalike';
+import { findLookAlikes, lookAlikeGroups } from '@/features/medicine/lookalike';
 import { buildPreviewText } from '@/features/medicine/preview';
 import { maskPhone } from '@/lib/phone';
 import { addDays, dateInZone, isoWeekday, zonedTimeToUtc } from '@/lib/time';
@@ -468,6 +468,56 @@ route('PATCH', '/medicines/:id', ({ params, body }) => {
     medicine: publicMedicine(m),
     lookAlike: findLookAlikes(m, others, p.canReadStrip),
   });
+});
+// v1.11: look-alike groups and telling a whole group apart (same rules as the server).
+const groupsOf = (personId: string) => {
+  const p = personOr404(personId)!;
+  const meds = db.medicines.filter((m) => m.personId === personId && m.active !== false);
+  return lookAlikeGroups(meds, p.canReadStrip);
+};
+route('GET', '/people/:id/look-alikes', ({ params }) =>
+  personOr404(params[0]!) ? json(200, groupsOf(params[0]!)) : empty(404),
+);
+route('POST', '/people/:id/look-alikes/tell-apart', ({ params, body }) => {
+  if (!personOr404(params[0]!)) return empty(404);
+  const b = body as {
+    method: string;
+    medicines: { id: string; numberLabel?: number; colourMark?: string }[];
+  };
+  const meds = b.medicines.map((x) =>
+    db.medicines.find((m) => m.id === x.id && m.personId === params[0] && m.active !== false),
+  );
+  if (meds.some((m) => !m)) return empty(404);
+  const bad = (code: string) => json(400, { statusCode: 400, code, message: code });
+  if (b.method === 'number_label') {
+    const nums = b.medicines.map((x) => x.numberLabel);
+    if (nums.some((n) => n == null)) return bad('fields');
+    if (new Set(nums).size !== nums.length) return bad('number_taken');
+    const ids = new Set(b.medicines.map((x) => x.id));
+    if (
+      db.medicines.some(
+        (m) =>
+          m.personId === params[0] &&
+          m.active !== false &&
+          !ids.has(m.id!) &&
+          nums.includes(m.numberLabel ?? undefined),
+      )
+    )
+      return bad('number_taken');
+  } else if (b.method === 'colour_mark') {
+    const marks = b.medicines.map((x) => x.colourMark);
+    if (marks.some((x) => x == null)) return bad('fields');
+    if (marks.filter((x) => x === 'none').length > 1) return bad('one_unmarked_only');
+    if (new Set(marks).size !== marks.length) return bad('colour_taken');
+  }
+  b.medicines.forEach((x, i) =>
+    Object.assign(meds[i]!, {
+      numberLabel: b.method === 'number_label' ? x.numberLabel : null,
+      colourMark: b.method === 'colour_mark' ? x.colourMark : null,
+      sayPrintedName: b.method === 'say_printed_name',
+    }),
+  );
+  return json(200, groupsOf(params[0]!));
 });
 route('DELETE', '/medicines/:id', ({ params }) => {
   const m = db.medicines.find((x) => x.id === params[0]);

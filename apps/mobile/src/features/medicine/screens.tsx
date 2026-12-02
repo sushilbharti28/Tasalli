@@ -86,6 +86,7 @@ export const SWATCH: Record<string, string> = {
   silver: '#C0C0C0',
   gold: '#C9A227',
   clear: '#F4F4F4',
+  grey: '#8E8E8E',
 };
 
 export interface MedStepProps {
@@ -446,9 +447,33 @@ export function LooksStep({ draft: d, update, person }: MedStepProps) {
           />
         </>
       ) : null}
+      {d.kind === 'other' && (d.form === 'inhaler' || d.form === 'injection') ? (
+        <Colours
+          label={t(d.form === 'inhaler' ? 'addMed.looks.colourInhaler' : 'addMed.looks.colourPen')}
+          value={d.colourPrimary}
+          onChange={(v) => update({ colourPrimary: v })}
+          prefix="colour"
+        />
+      ) : null}
+      {d.kind === 'other' && (d.form === 'drops' || d.form === 'sachet') ? (
+        <Colours
+          label={t(d.form === 'drops' ? 'med.bottleColour' : 'addMed.looks.colourSachet')}
+          value={d.bottleColour}
+          onChange={(v) => update({ bottleColour: v })}
+          prefix="bottle"
+        />
+      ) : null}
+      {d.kind === 'other' && d.form === 'drops' ? (
+        <Colours
+          label={`${t('med.capColour')} (${t('common.optional')})`}
+          value={d.capColour}
+          onChange={(v) => update({ capColour: v })}
+          prefix="cap"
+        />
+      ) : null}
       {d.kind === 'other' ? (
         <View style={{ gap: 6 }}>
-          <Label text={t('med.describe')} />
+          <Label text={`${t('med.describe')} (${t('common.optional')})`} />
           <Input
             value={d.description}
             onChangeText={(v) => update({ description: v })}
@@ -481,7 +506,13 @@ export function KeptStep({ draft: d, update, person }: MedStepProps) {
           title={t(`med.kept.${k}`)}
           picked={d.keptIn === k}
           onPress={() =>
-            update({ keptIn: k, stripColour: k === 'strip' ? d.stripColour : undefined })
+            update({
+              keptIn: k,
+              stripColour: k === 'strip' ? d.stripColour : undefined,
+              // v1.11: a pill bottle has its own colour and cap.
+              bottleColour: k === 'bottle' ? d.bottleColour : undefined,
+              capColour: k === 'bottle' ? d.capColour : undefined,
+            })
           }
           testID={`kept-${k}`}
         >
@@ -492,6 +523,22 @@ export function KeptStep({ draft: d, update, person }: MedStepProps) {
               onChange={(v) => update({ stripColour: v })}
               prefix="strip"
             />
+          ) : null}
+          {k === 'bottle' && d.keptIn === 'bottle' ? (
+            <>
+              <Colours
+                label={t('med.bottleColour')}
+                value={d.bottleColour}
+                onChange={(v) => update({ bottleColour: v })}
+                prefix="pillbottle"
+              />
+              <Colours
+                label={`${t('med.capColour')} (${t('common.optional')})`}
+                value={d.capColour}
+                onChange={(v) => update({ capColour: v })}
+                prefix="pillcap"
+              />
+            </>
           ) : null}
         </RadioCard>
       ))}
@@ -1274,6 +1321,18 @@ export function CheckStep({
             : t('addMed.check.ifNo', { name: person.nickname })}
         </Text>
       </View>
+      {conflicts.some((x) => !x.autoResolvedBy) ? (
+        // v1.11: only a warning here; the look-alike screen comes once the family has finished adding medicines.
+        <Hint
+          warn
+          text={t('med.lookAlikeAhead', {
+            others: conflicts
+              .filter((x) => !x.autoResolvedBy)
+              .map((x) => meds.find((o) => o.id === x.otherMedicineId)?.spokenName ?? '')
+              .join(', '),
+          })}
+        />
+      ) : null}
       {conflicts
         .filter((x) => x.autoResolvedBy)
         .map((x) => (

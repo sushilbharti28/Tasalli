@@ -2,65 +2,149 @@
  * Look-alike check. Safety rule 2: compares APPEARANCE FIELDS ONLY. It never looks at the
  * name, strength or anything about what is inside a medicine.
  *
- * Used by the check screen to preview a likely conflict before saving, and by the mock API.
- * The real API's `lookAlike` response is authoritative after saving.
+ * Same rules as services/api/src/medicines/look-alike.ts (v1.11, founder 3 Dec 2026). Used by the check screen
+ * to warn before saving and by the mock API. The real API (GET /people/{id}/look-alikes) is authoritative.
  */
-import type { CanReadStrip, LookAlikeConflict, MedicineCreate } from '@/api/types';
+import type { CanReadStrip, LookAlikeConflict, LookAlikeGroup, MedicineCreate } from '@/api/types';
 
-type Comparable = Pick<MedicineCreate, 'kind' | 'appearance' | 'numberLabel' | 'sayPrintedName'> & { id?: string };
+type Comparable = Pick<
+  MedicineCreate,
+  'kind' | 'appearance' | 'numberLabel' | 'sayPrintedName' | 'colourMark'
+> & {
+  id?: string;
+};
 
-const norm = (v?: string | null) => (v ?? '').trim().toLowerCase();
+const norm = (v?: string | null) => {
+  const t = (v ?? '').trim().toLowerCase();
+  return t ? t : null;
+};
+/** Unknown counts as "could be the same": when in doubt, flag it. */
+const sameOrUnknown = (a: string | null, b: string | null) => a === null || b === null || a === b;
+const bothKnownAndSame = (a: string | null, b: string | null) =>
+  a !== null && b !== null && a === b;
+const bothKnownAndDifferent = (a: string | null, b: string | null) =>
+  a !== null && b !== null && a !== b;
 
-/** Same body: colour(s), shape and size all known and equal. */
-function sameBody(a: Comparable, b: Comparable): boolean {
+function looks(c: Comparable) {
+  const a = c.appearance ?? {};
+  return {
+    kind: c.kind,
+    colourPrimary: norm(a.colourPrimary),
+    colourSecondary: norm(a.colourSecondary),
+    shape: norm(a.shape),
+    size: norm(a.size),
+    marking: norm(a.marking) === 'unknown' ? null : norm(a.marking),
+    keptIn: norm(a.keptIn),
+    packColour: norm(a.packColour),
+    printColour: norm(a.printColour),
+    capColour: norm(a.capColour),
+  };
+}
+
+/** Would the parent possibly mix these two up, judging by what they look like? */
+export function looksAlike(x: Comparable, y: Comparable): boolean {
+  const a = looks(x);
+  const b = looks(y);
   if (a.kind !== b.kind) return false;
-  if (a.kind === 'syrup') {
-    const pa = norm(a.appearance?.packColour);
-    const pb = norm(b.appearance?.packColour);
-    return !!pa && pa === pb && norm(a.appearance?.capColour) === norm(b.appearance?.capColour);
+  switch (a.kind) {
+    case 'other':
+      return false;
+    case 'syrup':
+      return sameOrUnknown(a.packColour, b.packColour) && sameOrUnknown(a.capColour, b.capColour);
+    case 'drops':
+      return (
+        bothKnownAndSame(a.packColour, b.packColour) && sameOrUnknown(a.capColour, b.capColour)
+      );
+    case 'sachet':
+      return bothKnownAndSame(a.packColour, b.packColour);
+    case 'inhaler':
+    case 'injection':
+      return bothKnownAndSame(a.colourPrimary, b.colourPrimary);
+    default:
+      return (
+        sameOrUnknown(a.colourPrimary, b.colourPrimary) &&
+        sameOrUnknown(a.colourSecondary, b.colourSecondary) &&
+        sameOrUnknown(a.shape, b.shape) &&
+        sameOrUnknown(a.size, b.size)
+      );
   }
-  if (a.kind === 'other') return false; // free description: no reliable fields to compare
-  const keys = ['colourPrimary', 'colourSecondary', 'shape', 'size'] as const;
-  const fa = a.appearance ?? {};
-  const fb = b.appearance ?? {};
-  if (!norm(fa.colourPrimary) || !fa.size) return false;
-  return keys.every((k) => norm(fa[k]) === norm(fb[k]));
 }
 
-/** Already told apart by numbers or by printed names. */
-function alreadyDisambiguated(a: Comparable, b: Comparable): boolean {
-  if (a.numberLabel != null && b.numberLabel != null && a.numberLabel !== b.numberLabel) return true;
-  if (a.sayPrintedName && b.sayPrintedName) return true;
-  return false;
+/** For two look-alike pills, a pack difference the call can say. */
+export function autoResolve(x: Comparable, y: Comparable): LookAlikeConflict['autoResolvedBy'] {
+  const a = looks(x);
+  const b = looks(y);
+  if (a.kind !== 'tablet' && a.kind !== 'capsule') return null;
+  const packaged = a.keptIn !== 'loose' && b.keptIn !== 'loose';
+  if (packaged && bothKnownAndDifferent(a.packColour, b.packColour)) return 'pack_colour';
+  if (
+    a.keptIn === 'bottle' &&
+    b.keptIn === 'bottle' &&
+    bothKnownAndDifferent(a.capColour, b.capColour)
+  )
+    return 'cap_colour';
+  if (packaged && bothKnownAndDifferent(a.printColour, b.printColour)) return 'print_colour';
+  if (bothKnownAndDifferent(a.marking, b.marking)) return 'marking';
+  return null;
 }
 
-function differs(x?: string | null, y?: string | null) {
-  return !!norm(x) && !!norm(y) && norm(x) !== norm(y);
+/** Already told apart by the family: different numbers, different colour marks, or printed names on both. */
+function toldApart(a: Comparable, b: Comparable): boolean {
+  if (a.numberLabel != null && b.numberLabel != null && a.numberLabel !== b.numberLabel)
+    return true;
+  const ma = a.colourMark ?? null;
+  const mb = b.colourMark ?? null;
+  if (ma !== null && mb !== null && ma !== mb) return true;
+  return !!a.sayPrintedName && !!b.sayPrintedName;
 }
 
+const recommend = (canReadStrip: CanReadStrip | undefined) =>
+  canReadStrip === 'yes' ? ('say_printed_name' as const) : ('number_label' as const);
+
+/** Conflicts for one medicine (the check screen's warning and green notes). */
 export function findLookAlikes(
   candidate: Comparable,
   others: Comparable[],
   canReadStrip: CanReadStrip | undefined,
 ): LookAlikeConflict[] {
-  const conflicts: LookAlikeConflict[] = [];
+  const out: LookAlikeConflict[] = [];
   for (const other of others) {
     if (other.id && other.id === candidate.id) continue;
-    if (!sameBody(candidate, other) || alreadyDisambiguated(candidate, other)) continue;
-    const a = candidate.appearance ?? {};
-    const b = other.appearance ?? {};
-    let autoResolvedBy: LookAlikeConflict['autoResolvedBy'] = null;
-    if (a.keptIn === 'strip' && b.keptIn === 'strip' && differs(a.packColour, b.packColour)) autoResolvedBy = 'pack_colour';
-    else if (differs(a.printColour, b.printColour)) autoResolvedBy = 'print_colour';
-    else if (a.marking && b.marking && a.marking !== 'unknown' && b.marking !== 'unknown' && a.marking !== b.marking)
-      autoResolvedBy = 'marking';
-    conflicts.push({
+    if (!looksAlike(candidate, other) || toldApart(candidate, other)) continue;
+    out.push({
       otherMedicineId: other.id,
-      autoResolvedBy,
-      recommended: canReadStrip === 'yes' ? 'say_printed_name' : 'number_label',
+      autoResolvedBy: autoResolve(candidate, other),
+      recommended: recommend(canReadStrip),
     });
   }
-  return conflicts;
+  return out;
+}
+
+/** All look-alikes as groups: three that look the same are one group (mock API; same as the server). */
+export function lookAlikeGroups(
+  meds: (Comparable & { id: string })[],
+  canReadStrip: CanReadStrip | undefined,
+): LookAlikeGroup[] {
+  const parent = meds.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  const linked = new Set<number>();
+  for (let i = 0; i < meds.length; i++)
+    for (let j = i + 1; j < meds.length; j++) {
+      const a = meds[i]!;
+      const b = meds[j]!;
+      if (!looksAlike(a, b) || autoResolve(a, b) || toldApart(a, b)) continue;
+      parent[find(j)] = find(i);
+      linked.add(i).add(j);
+    }
+  const groups = new Map<number, string[]>();
+  for (const i of [...linked].sort((x, y) => x - y)) {
+    const r = find(i);
+    groups.set(r, [...(groups.get(r) ?? []), meds[i]!.id]);
+  }
+  return [...groups.values()].map((medicineIds) => ({
+    medicineIds,
+    recommended: recommend(canReadStrip),
+  }));
 }
 
 /** Smallest positive number label not used by this person's medicines. */

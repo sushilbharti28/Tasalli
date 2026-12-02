@@ -482,6 +482,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/people/{personId}/look-alikes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personId: components["parameters"]["personId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * v1.11: groups of this person's active medicines that look the same and are not told apart yet
+         * @description Appearance only (safety rule 2). Same kind only. A pair whose pack, bottle or cap colour differs is told apart automatically and is not listed. The app asks once the family has finished adding medicines, and shows a "Looks like" note on the person page while a group is listed.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    personId: components["parameters"]["personId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LookAlikeGroup"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people/{personId}/look-alikes/tell-apart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personId: components["parameters"]["personId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** v1.11: save how the family tells a group apart (all medicines in one change) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    personId: components["parameters"]["personId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TellApart"];
+                };
+            };
+            responses: {
+                /** @description Saved. Body: the groups still listed for this person. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LookAlikeGroup"][];
+                    };
+                };
+                /** @description code number_taken: another medicine of this person has that number; code colour_taken: two medicines would share a colour mark (or one already has it); code one_unmarked_only: more than one medicine with colourMark none; code fields: numberLabel missing for number_label or colourMark missing for colour_mark */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A medicine is not this person's active medicine */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/medicines/{medicineId}": {
         parameters: {
             query?: never;
@@ -1206,10 +1307,12 @@ export interface components {
             stripName: string;
             strengthText?: string;
             spokenName: string;
-            /** @description v1.6: required look fields by kind (400 when missing). tablet: colourPrimary, shape, size, keptIn. capsule: colourPrimary, size, keptIn. syrup: keptIn, packColour. A strip (keptIn=strip) also needs packColour. other: none. */
+            /** @description v1.6: required look fields by kind (400 when missing). tablet: colourPrimary, shape, size, keptIn. capsule: colourPrimary, size, keptIn. syrup: keptIn, packColour. A strip (keptIn=strip) also needs packColour. v1.11: a pill bottle (tablet or capsule, keptIn=bottle) needs packColour (bottle; capColour optional); drops: packColour (bottle; capColour optional); inhaler and injection: colourPrimary (the inhaler or pen); sachet: packColour. other: none. */
             appearance?: components["schemas"]["Appearance"];
             numberLabel?: number | null;
             sayPrintedName?: boolean;
+            /** @description v1.11: a sticker or marker dot the family put on the pack to tell look-alikes apart. One of MARK_COLOURS, or none = deliberately left plain in a marked group. The call says "jis par laal nishaan hai" / "jis par koi nishaan nahi hai". */
+            colourMark?: string | null;
             extraInstruction?: string;
             schedules: components["schemas"]["ScheduleInput"][];
         };
@@ -1217,13 +1320,33 @@ export interface components {
             id?: string;
             active?: boolean;
         };
-        /** @description Appearance-only comparison (safety rule 2). */
+        /** @description Appearance-only comparison (safety rule 2). Kept for the save response; v1.11 apps use GET /people/{personId}/look-alikes. */
         LookAlikeConflict: {
             otherMedicineId?: string;
             /** @enum {string|null} */
-            autoResolvedBy?: "pack_colour" | "print_colour" | "marking" | null;
+            autoResolvedBy?: "pack_colour" | "cap_colour" | "print_colour" | "marking" | null;
             /** @enum {string} */
-            recommended?: "number_label" | "say_printed_name" | "print_colour";
+            recommended?: "number_label" | "say_printed_name" | "colour_mark";
+        };
+        /** @description v1.11: two or more active medicines of one person that look the same (same kind) and are not told apart by pack colour, numbers, colour marks or printed names. */
+        LookAlikeGroup: {
+            medicineIds: string[];
+            /**
+             * @description say_printed_name when the person can read the strip, else number_label
+             * @enum {string}
+             */
+            recommended: "number_label" | "say_printed_name";
+        };
+        TellApart: {
+            /** @enum {string} */
+            method: "number_label" | "colour_mark" | "say_printed_name";
+            medicines: {
+                id: string;
+                /** @description method number_label */
+                numberLabel?: number;
+                /** @description method colour_mark: one of MARK_COLOURS or none */
+                colourMark?: string;
+            }[];
         };
         MedicineSaved: {
             medicine?: components["schemas"]["Medicine"];

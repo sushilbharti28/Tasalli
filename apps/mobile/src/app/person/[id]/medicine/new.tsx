@@ -67,6 +67,8 @@ export default function AddMedicine() {
   const [step, setStep] = useState<StepId>('name');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  // v1.11: medicines saved in this visit; the look-alike check runs once the family is done adding.
+  const [savedIds, setSavedIds] = useState<string[]>([]);
 
   const current = useMemo<MedicineDraft | null>(() => {
     if (draft) return draft;
@@ -161,11 +163,20 @@ export default function AddMedicine() {
         : await unwrap(
             api.POST('/people/{personId}/medicines', { params: { path: { personId: id } }, body }),
           );
-      const open = (saved.lookAlike ?? []).find((x) => !x.autoResolvedBy);
-      if (open && saved.medicine?.id) {
+      const ids = saved.medicine?.id ? [...savedIds, saved.medicine.id] : savedIds;
+      setSavedIds(ids);
+      // v1.11 (founder 3 Dec 2026): once the family has finished adding, one look-alike screen for every group that
+      // includes a medicine saved now. Then the flow carries on where it was going.
+      const groups = another
+        ? []
+        : await unwrap(
+            api.GET('/people/{personId}/look-alikes', { params: { path: { personId: id } } }),
+          ).catch(() => []);
+      const after = setup === '1' ? 'day' : data?.editing ? 'back' : 'person';
+      if (groups.some((g) => g.medicineIds.some((x) => ids.includes(x)))) {
         router.replace({
           pathname: '/person/[id]/look-alike',
-          params: { id, medicineId: saved.medicine.id, otherId: open.otherMedicineId ?? '' },
+          params: { id, saved: ids.join(','), next: after },
         });
       } else if (data?.editing) {
         router.back();

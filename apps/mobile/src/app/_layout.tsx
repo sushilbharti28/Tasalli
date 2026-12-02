@@ -126,7 +126,7 @@ function Routes({
         <Stack.Screen name="person/[id]/medicine/new" options={{ headerShown: false }} />
         <Stack.Screen name="person/[id]/day" options={{ headerShown: false }} />
         <Stack.Screen name="person/[id]/all-set" options={{ headerShown: false }} />
-        <Stack.Screen name="person/[id]/look-alike" options={{ title: '' }} />
+        <Stack.Screen name="person/[id]/look-alike" options={{ headerShown: false }} />
         <Stack.Screen name="person/[id]/medicine/[medicineId]" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
