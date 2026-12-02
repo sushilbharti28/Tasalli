@@ -76,15 +76,14 @@ describe('reminder flow', () => {
     expect(doses(w)[0]!.status).toBe('confirmed');
   });
 
-  it('key 3 alerts the child that the doctor changed the medicine and does not confirm', async () => {
+  it('key 3 is not an option any more (v1.10): it counts as unclear, the call asks again, and nobody is alerted', async () => {
     const w = world();
     w.med('Amlodac', '09:00');
-    w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '3' }] });
+    w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '3' }, { key: '1' }] });
     await planned(w);
     await w.advance(1);
-    expect(w.queue.alerts.map((a) => a.job.kind)).toEqual(['doctor_changed']);
-    expect(doses(w)[0]!.status).not.toBe('confirmed');
-    await w.advance(60);
+    expect(doses(w)[0]!.status).toBe('confirmed');
+    expect(w.queue.alerts).toHaveLength(0);
     expect(w.provider.callsTo(PARENT)).toHaveLength(1);
   });
 

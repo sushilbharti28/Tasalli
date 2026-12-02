@@ -325,12 +325,7 @@ export class ReferenceEngine implements EngineUnderTest {
         call.outcome = 'stop';
         this.block(p.phone, 'key_9');
         return { action: 'hangup', finalAudioUrl: 'https://audio.test/never-again.mp3' };
-      case 'doctor_changed':
-        call.outcome = 'doctor_changed';
-        this.alerts.push({ personId: p.personId, kind: 'doctor_changed', doseIds: [...g.doseIds], at: this.now().toISOString() });
-        return { action: 'hangup' };
       case 'decline':
-      case 'unwell':
         // Not taken: keep the call open on the keypad; the call ending unconfirmed triggers a retry.
         return { action: 'play', step: this.step('reminder', false) };
       default:

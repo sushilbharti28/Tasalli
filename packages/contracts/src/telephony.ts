@@ -62,6 +62,8 @@ export interface SpeechProvider {
 /**
  * Result of interpreting a spoken reply. Safety rule 4:
  * negative phrases are checked before positive ones; anything unclear is 'unclear'.
+ * v1.10: calls no longer listen for 'doctor_changed' or 'unwell' (founder 3 Dec 2026: the call never offered them).
+ * The values stay in the type because older call rows may carry them as their result.
  */
 export type ReplyIntent = 'confirm' | 'snooze' | 'repeat' | 'doctor_changed' | 'unwell' | 'stop' | 'decline' | 'unclear';
 
@@ -70,7 +72,6 @@ export const REMINDER_KEYS: Record<string, ReplyIntent> = {
   '1': 'confirm',
   '2': 'snooze',
   '0': 'repeat',
-  '3': 'doctor_changed',
   '9': 'stop',
 };
 

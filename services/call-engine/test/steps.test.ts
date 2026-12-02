@@ -176,16 +176,6 @@ describe('one medicine at a time', () => {
     expect(w.provider.callsTo(PARENT)).toHaveLength(1);
   });
 
-  it('key 3 (doctor changed) closes the unconfirmed doses and alerts the family; earlier confirmations stay', async () => {
-    const w = three();
-    w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }, { key: '3' }] });
-    await planned(w);
-    await w.advance(60);
-    expect(status(w)).toEqual({ 'BP wali': 'confirmed', 'Sugar wali': 'missed', 'Pet wali': 'missed' });
-    expect(w.queue.alerts.map((a) => a.job.kind)).toEqual(['doctor_changed']);
-    expect(w.provider.callsTo(PARENT)).toHaveLength(1);
-  });
-
   it('single medicine: singular intro without "ek-ek karke", plain closing line', async () => {
     const w = world();
     w.med('BP wali', '09:00');

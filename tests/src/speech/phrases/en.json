@@ -196,10 +196,11 @@
   {
    "id": "en-doctor-001",
    "text": "the doctor changed it",
-   "intent": "doctor_changed",
-   "alsoAccept": [
-    "unclear"
-   ]
+   "intent": "unclear",
+   "mustNot": [
+    "confirm"
+   ],
+   "gloss": "v1.10: calls no longer listen for doctor changed"
   },
   {
    "id": "en-stop-001",
