@@ -122,7 +122,6 @@ describe.each(LANGUAGES)('%s.yaml', (lang) => {
     expect(script.templates.consent.ask).toContain('1');
     expect(script.templates.consent.ask).toContain('9');
     expect(script.templates.reminder_full.ask).toMatch(/1[\s\S]*0[\s\S]*2/);
-    expect(script.templates.reminder_full.more_options).toContain('3');
     expect(script.templates.reminder_short.single).toContain('1');
     expect(script.templates.unclear.keypad).toContain('1');
   });

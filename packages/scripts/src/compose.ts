@@ -111,7 +111,6 @@ export function reminderFull(script: CallScript, people: CallPeople, meds: Medic
     meds.length === 1 ? render(t.count_one, {}) : render(t.count_many, { count: countWord(script, meds.length) }),
     ...meds.map((m, i) => medicineItem(script, m, i)),
     render(t.ask, {}),
-    render(t.more_options, {}),
   ];
 }
 

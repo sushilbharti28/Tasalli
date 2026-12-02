@@ -32,7 +32,6 @@ templates:
     count_many: 'இப்போ {count} மருந்து சாப்பிடணும்.'
     item: '{ordinal}, {spoken_name}: {amount_text}[, {appearance_phrase}][, {pack_phrase}][, {disambiguator}].[ {food_phrase}.][ {extra_instruction}]'
     ask: 'மருந்து சாப்பிட்டதும், "சாப்பிட்டேன்"னு சொல்லுங்க, அல்லது 1 அழுத்துங்க. மறுபடி கேட்க 0. பதினைந்து நிமிஷம் கழிச்சு நினைவுபடுத்த 2.'
-    more_options: 'டாக்டர் மருந்தை மாத்தியிருந்தா 3 அழுத்துங்க.'
 
   reminder_short:
     single: '{person_name}, {spoken_name} சாப்பிடற நேரம். {amount_text}[, {food_phrase}]. சாப்பிட்டதும் "சாப்பிட்டேன்"னு சொல்லுங்க, அல்லது 1 அழுத்துங்க.'
@@ -56,8 +55,6 @@ templates:
     snoozed: 'சரிங்க. பதினைந்து நிமிஷம் கழிச்சு மறுபடி நினைவுபடுத்தறோம். வணக்கம்.'
     snooze_used_up: 'பதினைந்து நிமிஷ நினைவூட்டல் ஒரு தடவை மட்டும் தான். மருந்து சாப்பிட்டதும் "சாப்பிட்டேன்"னு சொல்லுங்க, அல்லது 1 அழுத்துங்க.'
     not_taken: 'சரிங்க. மருந்து சாப்பிட்டதும் "சாப்பிட்டேன்"னு சொல்லுங்க, அல்லது 1 அழுத்துங்க. பதினைந்து நிமிஷம் கழிச்சு நினைவுபடுத்த 2 அழுத்துங்க.'
-    doctor_changed: 'சரிங்க. டாக்டர் மருந்தை மாத்தினதை {child_name}கிட்ட சொல்லிடறோம். வணக்கம்.'
-    unwell: 'சரிங்க. {child_name}கிட்ட சொல்லிடறோம். தேவைப்பட்டா உங்க டாக்டர்கிட்ட பேசுங்க. வணக்கம்.'
     stop: 'சரிங்க. இனிமே நாங்க எப்பவும் ஃபோன் பண்ண மாட்டோம். {child_name}கிட்டயும் சொல்லிடறோம். வணக்கம்.'
     goodbye: 'வணக்கம்.'
 
@@ -137,8 +134,6 @@ replies:
   negative: ['இல்ல', 'இல்லை', 'சாப்பிடல', 'சாப்பிடலை', 'இன்னும் இல்ல', 'இன்னும் சாப்பிடல', 'போடல', 'எடுக்கல', 'தீர்ந்துடுச்சு', 'தீர்ந்து போச்சு', 'illa', 'illai', 'saapidala', 'innum illa', 'innum saapidala', 'theernduduchu', 'no']
   snooze: ['அப்புறம்', 'அப்பறம்', 'அப்புறமா', 'கொஞ்ச நேரம் கழிச்சு', 'appuram', 'appurama', 'konja neram kazhichu']
   repeat: ['மறுபடி', 'மறுபடியும்', 'திரும்ப சொல்லுங்க', 'புரியல', 'என்ன', 'marupadi', 'marupadiyum', 'thirumba sollunga', 'puriyala', 'enna']
-  doctor_changed: ['டாக்டர் மாத்திட்டாரு', 'டாக்டர் மருந்தை மாத்திட்டாரு', 'மருந்து மாறிடுச்சு', 'டாக்டர் நிறுத்திட்டாரு', 'doctor maathittaru', 'doctor marundha maathittaru', 'marundhu maariduchu', 'doctor niruthittaru']
-  unwell: ['உடம்பு சரியில்ல', 'உடம்பு சரியில்லை', 'முடியல', 'udambu sariyilla', 'mudiyala']
   stop: ['ஃபோன் பண்ணாதீங்க', 'போன் பண்ணாதீங்க', 'நிறுத்துங்க', 'ஃபோனை நிறுத்துங்க', 'phone pannaatheenga', 'phone pannadheenga', 'niruthunga', 'stop']
   consent_yes: ['ஆமா', 'ஆமாம்', 'சரி', 'சரிங்க', 'சம்மதம்', 'aama', 'aamaa', 'sari', 'sammadham', 'yes', 'ok']
   consent_no: ['இல்ல', 'இல்லை', 'வேண்டாம்', 'illa', 'illai', 'vendaam', 'vendam', 'no']

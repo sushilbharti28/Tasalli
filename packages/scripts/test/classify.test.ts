@@ -42,9 +42,9 @@ describe.each(LANGUAGES)('%s replies (safety rule 4: "no" beats "yes")', (lang) 
     }
   });
 
-  it('snooze, repeat, doctor_changed, unwell and stop each win over confirm', () => {
+  it('snooze, repeat and stop each win over confirm', () => {
     const yes = replies.confirm[0]!;
-    for (const list of ['snooze', 'repeat', 'doctor_changed', 'unwell', 'stop'] as const) {
+    for (const list of ['snooze', 'repeat', 'stop'] as const) {
       for (const p of replies[list]) {
         expect(r(p), `${list}: ${p}`).toBe(list);
         expect(r(`${yes} ${p}`), `${yes} ${p}`).not.toBe('confirm');
@@ -89,10 +89,10 @@ describe('specific phrases', () => {
     expect(r('dawai khatam ho gayi')).not.toBe('confirm'); // ran out
     expect(r('ख़त्म हो गया')).not.toBe('confirm');
     expect(r('samajh nahi aaya')).toBe('repeat');
-    expect(r('doctor ne badli')).toBe('doctor_changed');
+    expect(r('doctor ne badli')).not.toBe('confirm'); // v1.10: no doctor-changed reply
     expect(r('band karo')).toBe('stop');
     expect(r('mat karo phone')).toBe('stop');
-    expect(r('tabiyat theek nahi hai')).toBe('unwell');
+    expect(r('tabiyat theek nahi hai')).toBe('decline'); // v1.10: a "nahi", not "unwell"
   });
 
   it('English', () => {

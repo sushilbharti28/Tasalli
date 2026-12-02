@@ -31,7 +31,6 @@ templates:
     count_many: 'आता {count} औषधं घ्यायची आहेत.'
     item: '{ordinal}, {spoken_name}: {amount_text}[, {appearance_phrase}][, {pack_phrase}][, {disambiguator}].[ {food_phrase}.][ {extra_instruction}]'
     ask: 'औषध घ्या, मग "घेतलं" म्हणा, किंवा 1 दाबा. पुन्हा ऐकण्यासाठी 0. पंधरा मिनिटांनी आठवण करून देण्यासाठी 2.'
-    more_options: 'डॉक्टरांनी औषध बदललं असेल, तर 3 दाबा.'
 
   reminder_short:
     single: '{person_name} जी, {spoken_name} घ्यायची वेळ झाली. {amount_text}[, {food_phrase}]. घेतलं असेल, तर "घेतलं" म्हणा, किंवा 1 दाबा.'
@@ -55,8 +54,6 @@ templates:
     snoozed: 'ठीक आहे. पंधरा मिनिटांनी पुन्हा आठवण करून देऊ. नमस्कार.'
     snooze_used_up: 'पंधरा मिनिटांची आठवण एकदाच मिळते. औषध घेतलं की "घेतलं" म्हणा, किंवा 1 दाबा.'
     not_taken: 'ठीक आहे. औषध घेतलं की "घेतलं" म्हणा, किंवा 1 दाबा. पंधरा मिनिटांनी आठवण हवी असेल, तर 2 दाबा.'
-    doctor_changed: 'ठीक आहे. डॉक्टरांनी औषध बदललं आहे, हे {child_name} यांना कळवू. नमस्कार.'
-    unwell: 'ठीक आहे. {child_name} यांना कळवू. गरज असेल, तर तुमच्या डॉक्टरांशी बोला. नमस्कार.'
     stop: 'ठीक आहे. आता आम्ही कधीच फोन करणार नाही. {child_name} यांनाही कळवू. नमस्कार.'
     goodbye: 'नमस्कार.'
 
@@ -136,8 +133,6 @@ replies:
   negative: ['नाही', 'नाही घेतलं', 'नाही घेतली', 'अजून नाही', 'संपलं', 'संपली', 'संपल्या', 'nahi', 'nahi ghetla', 'ajun nahi', 'sampla', 'sampli', 'no']
   snooze: ['नंतर', 'थोड्या वेळाने', 'नंतर घेतो', 'नंतर घेते', 'nantar', 'thodya velane', 'nantar gheto', 'nantar ghete']
   repeat: ['पुन्हा', 'पुन्हा सांगा', 'परत सांगा', 'समजलं नाही', 'काय', 'punha', 'punha sanga', 'parat sanga', 'samajla nahi', 'kay']
-  doctor_changed: ['डॉक्टरांनी बदललं', 'डॉक्टरांनी बदलली', 'औषध बदललं', 'डॉक्टरांनी बंद केलं', 'doctoranni badalla', 'doctor ne badalla', 'aushadh badalla', 'doctoranni band kela']
-  unwell: ['बरं नाही', 'बरं वाटत नाही', 'तब्येत बरी नाही', 'bara nahi', 'bara vatat nahi', 'tabyet bari nahi']
   stop: ['फोन बंद करा', 'फोन करू नका', 'परत फोन करू नका', 'बंद करा', 'phone band kara', 'phone karu naka', 'band kara', 'stop']
   consent_yes: ['हो', 'हो चालेल', 'चालेल', 'ठीक आहे', 'ho', 'chalel', 'ho chalel', 'thik ahe', 'theek aahe', 'yes', 'ok']
   consent_no: ['नाही', 'नको', 'नको आहे', 'nahi', 'nako', 'nako ahe', 'no']

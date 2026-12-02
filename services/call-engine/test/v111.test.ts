@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeMedicineIds, lookSentences } from '../src/scripts/builder.js';
+import { describeMedicineIds, lookSentences, sundayLines } from '../src/scripts/builder.js';
 import { DEFAULT_SCRIPTS_DIR, ScriptLibrary } from '../src/scripts/loader.js';
 import type { MedicineRow } from '../src/types.js';
 
@@ -37,5 +37,17 @@ describe('v1.11 call lines', () => {
     const m = med({ colourMark: 'red', updatedAt: new Date('2026-01-01T00:00:00Z') });
     const ids = describeMedicineIds({ items: [{ medicine: m, schedule: { startDate: '2026-01-01' } } as never], allActive: [m], canReadStrip: 'yes', now: new Date('2026-12-03T00:00:00Z'), localToday: '2026-12-03' });
     expect(ids).toEqual(['m']);
+  });
+
+  it('W8: app colours "gold" and "clear" are spoken as words, not in English', () => {
+    expect(lookSentences(t, L, med({ colourPrimary: 'gold' })).appearance).toContain('सुनहरे रंग की');
+    expect(lookSentences(t, L, med({ keptIn: 'strip', packColour: 'clear' })).pack).toContain('शीशे जैसे');
+  });
+
+  it('W8: the Sunday "number the new strip" line is only for strips', () => {
+    const lines = (m: MedicineRow) => sundayLines({ templates: t, items: [{ medicine: m, schedule: {} } as never], isSunday: true, announcedTodayMedicineIds: [] } as never);
+    expect(lines(med({ numberLabel: 2 }))).toHaveLength(1);
+    expect(lines(med({ numberLabel: 2, keptIn: 'bottle', packColour: 'white' }))).toEqual([]);
+    expect(lines(med({ numberLabel: 2, kind: 'inhaler', keptIn: null }))).toEqual([]);
   });
 });

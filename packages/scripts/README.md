@@ -34,7 +34,7 @@ What the engine format cannot express, and what the call-engine agent should cha
 
 ## Reply order (safety rule 4)
 
-stop, doctor_changed, unwell, repeat, snooze, **negative**, then confirm last. Empty or unmatched speech is unclear, never a confirmation. Words for "ran out" or "finished" are in `negative` on purpose.
+stop, repeat, snooze, **negative**, then confirm last. Empty or unmatched speech is unclear, never a confirmation. Words for "ran out" or "finished" are in `negative` on purpose.
 
 ## Review process
 

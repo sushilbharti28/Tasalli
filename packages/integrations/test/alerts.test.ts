@@ -157,13 +157,19 @@ describe('dose_missed alert', () => {
 });
 
 describe('other alert kinds', () => {
+  it('kinds removed in v1.10 (doctor changed, unwell, consent not answered) are skipped if one is still queued', async () => {
+    const w = world();
+    for (const kind of ['doctor_changed', 'unwell', 'consent_no_answer']) {
+      const job = { kind: kind as AlertJob['kind'], personId: 'p1', ownerUserId: 'u1', callGroupId: null, doseIds: [], at: '2026-11-19T04:00:00Z' };
+      expect(await handleAlertJob(`${kind}_p1`, job, w.deps)).toMatchObject({ status: 'skipped' });
+    }
+    expect(w.push.sent).toHaveLength(0);
+  });
+
   it.each([
-    ['doctor_changed', 'Papa: doctor changed a medicine'],
-    ['unwell', 'Papa is not feeling well'],
     ['opted_out', 'Papa stopped the calls'],
     ['consent_given', 'Papa said yes'],
     ['consent_declined', 'Papa said no'],
-    ['consent_no_answer', 'Papa did not answer'],
   ])('%s sends a push only', async (kind, title) => {
     const w = world();
     const job: AlertJob = { kind: kind as AlertJob['kind'], personId: 'p1', ownerUserId: 'u1', callGroupId: null, doseIds: [], at: '2026-11-19T04:00:00Z' };

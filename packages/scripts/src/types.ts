@@ -35,7 +35,6 @@ export interface ScriptTemplates {
     count_many: string;
     item: string;
     ask: string;
-    more_options: string;
   };
   reminder_short: {
     single: string;
@@ -51,8 +50,6 @@ export interface ScriptTemplates {
     snoozed: string;
     snooze_used_up: string;
     not_taken: string;
-    doctor_changed: string;
-    unwell: string;
     stop: string;
     goodbye: string;
   };
@@ -98,7 +95,8 @@ export interface ScriptBlocks {
 }
 
 export const REMINDER_REPLY_LISTS = [
-  'confirm', 'negative', 'snooze', 'repeat', 'doctor_changed', 'unwell', 'stop',
+  // v1.10 (founder 3 Dec 2026): no doctor_changed / unwell lists; the call never offered them.
+  'confirm', 'negative', 'snooze', 'repeat', 'stop',
 ] as const;
 export const CONSENT_REPLY_LISTS = ['consent_yes', 'consent_no', 'stop'] as const;
 export type ReplyListName =
