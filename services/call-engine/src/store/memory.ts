@@ -320,10 +320,11 @@ export class MemoryStore implements Store {
     }
     return [...out];
   }
-  async countCallsToPhoneSince(phone: string, since: Date) {
+  async countCallsToPhoneSince(phone: string, since: Date, kind: 'consent' | 'reminder' = 'reminder') {
     const ids = new Set([...this.state.people.values()].filter((p) => p.phone === phone).map((p) => p.id));
     return [...this.state.calls.values()].filter(
-      (c) => c.personId !== null && ids.has(c.personId) && c.createdAt >= since && countsTowardCap(c)).length;
+      (c) => c.personId !== null && ids.has(c.personId) && c.createdAt >= since && countsTowardCap(c) &&
+        (c.purpose === 'consent') === (kind === 'consent')).length;
   }
   async answeredRemindersBetween(personId: string, from: Date, to: Date, excludeGroupId: string | null) {
     const calls = [...this.state.calls.values()].filter(

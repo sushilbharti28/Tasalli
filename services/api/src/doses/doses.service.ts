@@ -139,7 +139,7 @@ export class DosesService {
     const now = DateTime.fromJSDate(this.clock.now(), { zone: p.time_zone });
     const placed = await this.db.one<{ n: string }>(
       this.db,
-      `select count(*) as n from calls c join people q on q.id = c.person_id where q.phone_e164 = $1 and c.created_at >= $2`,
+      `select count(*) as n from calls c join people q on q.id = c.person_id where q.phone_e164 = $1 and c.created_at >= $2 and c.purpose <> 'consent'`,
       [p.phone_e164, now.startOf('day').toJSDate()],
     );
     const key = `tasalli:extra-reminders:${createHash('sha256').update(p.phone_e164).digest('hex').slice(0, 24)}:${now.toISODate()}`;

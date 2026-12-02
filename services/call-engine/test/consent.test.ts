@@ -154,6 +154,25 @@ describe('caps (rule 5)', () => {
     expect(w.queue.alerts.some((a) => a.job.reason === 'daily_cap')).toBe(true);
   });
 
+  it('consent calls are counted apart (founder 2 Dec 2026): they never use up the 8 reminder calls, and have their own cap of 6', async () => {
+    const w = world();
+    w.mom.consent = 'consented';
+    for (let i = 0; i < 3; i++) await w.store.insertCall({ personId: w.mom.id, purpose: 'consent', callGroupId: null, attempt: i, provider: 'fake', status: 'no_answer' }, new Date(w.clock.now().getTime() - 2 * 3600_000)); // earlier today, finished
+    for (let i = 0; i < RULES.maxCallsPerNumberPerDay - 1; i++) await w.store.insertCall({ personId: w.mom.id, purpose: 'reminder', callGroupId: null, attempt: 0, provider: 'fake', status: 'completed' }, new Date(w.clock.now().getTime() - 2 * 3600_000)); // earlier today, finished
+    w.med('A', '09:00');
+    w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }] });
+    await w.queue.add('schedule.replan', { personId: w.mom.id });
+    await w.advance(5);
+    expect(w.provider.callsTo(PARENT).filter((c) => c.request.purpose === 'reminder')).toHaveLength(1); // the 8th reminder call still goes out
+
+    const w2 = world();
+    w2.mom.consent = 'pending';
+    for (let i = 0; i < RULES.maxConsentCallsPerNumberPerDay; i++) await w2.store.insertCall({ personId: w2.mom.id, purpose: 'consent', callGroupId: null, attempt: 0, provider: 'fake', status: 'no_answer' }, w2.clock.now());
+    await w2.queue.add('consent.call', { personId: w2.mom.id });
+    await w2.settle();
+    expect(w2.provider.callsTo(PARENT)).toHaveLength(0); // the 7th consent call today is not made
+  });
+
   it('the cap day is the parent local day, not UTC', async () => {
     const w = world('2026-03-10T18:00:00Z'); // 23:30 IST on the 10th
     w.med('A', '23:45');

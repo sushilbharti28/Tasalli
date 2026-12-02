@@ -249,11 +249,12 @@ export class PgStore implements Store {
         where d.status = 'calling' and d.call_group_id is not null and d.due_at < $1
           and not exists (select 1 from calls c where c.call_group_id = d.call_group_id)`, [before])).map((r) => r.g as string);
   }
-  async countCallsToPhoneSince(phone: string, since: Date) {
+  async countCallsToPhoneSince(phone: string, since: Date, kind: 'consent' | 'reminder' = 'reminder') {
     const [r] = await this.q(
       `select count(*)::int as n from calls c join people p on p.id = c.person_id
         where p.phone_e164 = $1 and c.created_at >= $2
-          and not (c.status = 'failed' and c.provider_call_id is null)`, [phone, since]);
+          and not (c.status = 'failed' and c.provider_call_id is null)
+          and (c.purpose = 'consent') = $3`, [phone, since, kind === 'consent']);
     return r!.n as number;
   }
   async answeredRemindersBetween(personId: string, from: Date, to: Date, excludeGroupId: string | null) {
