@@ -168,6 +168,15 @@ export async function doseRemind(d: Deps, doseId: string): Promise<void> {
   if (!person || !(await schedulable(d, person))) return;
   // A dose that is still far in the future is not "one more reminder"; the normal schedule will call at its time.
   if (dose.status === 'upcoming' && dose.dueAt.getTime() - d.clock.now().getTime() > RULES.groupWindowMinutes * MINUTE) return;
+  // Founder 2 Dec 2026 (rule 1): no late reminder once a later dose of the same medicine is due (the API refuses too).
+  const sched = await d.store.getSchedule(dose.scheduleId);
+  const now = d.clock.now();
+  if (sched && dose.dueAt < now) {
+    for (const later of await d.store.listDoses(person.id, new Date(dose.dueAt.getTime() + 1), now)) {
+      const ls = await d.store.getSchedule(later.scheduleId);
+      if (ls?.medicineId === sched.medicineId) return;
+    }
+  }
   const groupId = newGroupId();
   if (!(await d.store.regroupDose(doseId, groupId))) return; // duplicate request: someone else already took it
   await placeReminder(d, groupId, encodeAttempt(0, RULES.retryCount));

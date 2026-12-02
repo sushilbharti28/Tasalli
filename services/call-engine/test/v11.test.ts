@@ -339,6 +339,21 @@ describe('dose.remind (one more reminder from the API)', () => {
     expect(w.store.allDoses()[0]!.status).toBe('confirmed');
   });
 
+  it('no late reminder once a later dose of the same medicine is due (founder 2 Dec 2026, rule 1)', async () => {
+    const w = world();
+    w.med('Amlodac', '09:00');
+    const amlo = [...w.store.state.medicines.values()][0]!;
+    w.store.addSchedule({ medicineId: amlo.id, localTime: '13:15', amountText: 'ek goli' });
+    await planned(w);
+    await w.advance(60 * 5); // 13:59: both doses' calls went unanswered
+    const doses = w.store.allDoses().sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
+    expect(doses[0]!.status).toBe('missed');
+    const before = w.provider.callsTo(PARENT).length;
+    await w.queue.add('dose.remind', { doseId: doses[0]!.id });
+    await w.settle();
+    expect(w.provider.callsTo(PARENT)).toHaveLength(before); // the 9:00 dose is not reminded at 14:00
+  });
+
   it('unanswered: one call only, no retries', async () => {
     const w = await setup();
     await w.advance(60 * 3);

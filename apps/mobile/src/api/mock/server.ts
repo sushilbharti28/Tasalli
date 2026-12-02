@@ -527,6 +527,27 @@ route('GET', '/doses/:id/calls', ({ params }) => {
 // PENDING CONTRACT: not in openapi.yaml yet (see src/api/pending.ts).
 route('POST', '/doses/:id/remind', ({ params }) => {
   const id = decodeURIComponent(params[0]);
+  // Same as the server (founder 2 Dec 2026): not once a later dose of the same medicine is due.
+  const dose = findDose(id);
+  if (dose) {
+    const m = db.medicines.find((x) => x.id === dose.medicineId)!;
+    const later = dosesFor(
+      m.personId,
+      id.split('.')[1]!,
+      dateInZone(new Date(now()), 'Asia/Kolkata'),
+    ).some(
+      (e) =>
+        e.medicineId === dose.medicineId &&
+        e.dueAt! > dose.dueAt! &&
+        new Date(e.dueAt!).getTime() <= now(),
+    );
+    if (later)
+      return json(409, {
+        statusCode: 409,
+        code: 'next_dose_due',
+        message: 'next dose already due',
+      });
+  }
   db.extraReminders[id] = (db.extraReminders[id] ?? 0) + 1;
   return empty(202);
 });
