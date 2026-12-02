@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tasalli API
-  version: 0.1.10-draft
+  version: 0.1.11-draft
   description: >
     Version 1 API for the child app and admin console. DRAFT: needs founder approval
     before agents build against it. Field names mirror packages/contracts/schema.sql.
@@ -71,6 +71,21 @@ paths:
       summary: Add a medicine with its schedules. Response includes any look-alike conflict.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MedicineCreate' } } } }
       responses: { '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/MedicineSaved' } } } }, '409': { description: 'code too_many_calls (founder 2 Dec 2026): the change takes the person over the daily call limit (rule 5) and adds calls; body.times lists the call times. code duplicate_medicine: the person already has an active medicine with the same name and strength (case and spaces ignored); code duplicate_spoken_name: another active medicine has the same name on the call. Body has id: the other medicine.' } }
+  /people/{personId}/look-alikes:
+    parameters: [ { $ref: '#/components/parameters/personId' } ]
+    get:
+      summary: 'v1.11: groups of this person''s active medicines that look the same and are not told apart yet'
+      description: 'Appearance only (safety rule 2). Same kind only. A pair whose pack, bottle or cap colour differs is told apart automatically and is not listed. The app asks once the family has finished adding medicines, and shows a "Looks like" note on the person page while a group is listed.'
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/LookAlikeGroup' } } } } } }
+  /people/{personId}/look-alikes/tell-apart:
+    parameters: [ { $ref: '#/components/parameters/personId' } ]
+    post:
+      summary: 'v1.11: save how the family tells a group apart (all medicines in one change)'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TellApart' } } } }
+      responses:
+        '200': { description: 'Saved. Body: the groups still listed for this person.', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/LookAlikeGroup' } } } } }
+        '400': { description: 'code number_taken: another medicine of this person has that number; code colour_taken: two medicines would share a colour mark (or one already has it); code one_unmarked_only: more than one medicine with colourMark none; code fields: numberLabel missing for number_label or colourMark missing for colour_mark' }
+        '404': { description: A medicine is not this person's active medicine }
   /medicines/{medicineId}:
     parameters: [ { name: medicineId, in: path, required: true, schema: { type: string, format: uuid } } ]
     patch: { summary: Edit a medicine, requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/MedicineCreate' } } } }, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MedicineSaved' } } } }, '409': { description: 'duplicate_medicine or duplicate_spoken_name, as for POST (the medicine itself is not counted)' } } }
@@ -218,9 +233,13 @@ components:
         spokenName: { type: string }
         appearance:
           allOf: [{ $ref: '#/components/schemas/Appearance' }]
-          description: 'v1.6: required look fields by kind (400 when missing). tablet: colourPrimary, shape, size, keptIn. capsule: colourPrimary, size, keptIn. syrup: keptIn, packColour. A strip (keptIn=strip) also needs packColour. other: none.'
+          description: 'v1.6: required look fields by kind (400 when missing). tablet: colourPrimary, shape, size, keptIn. capsule: colourPrimary, size, keptIn. syrup: keptIn, packColour. A strip (keptIn=strip) also needs packColour. v1.11: a pill bottle (tablet or capsule, keptIn=bottle) needs packColour (bottle; capColour optional); drops: packColour (bottle; capColour optional); inhaler and injection: colourPrimary (the inhaler or pen); sachet: packColour. other: none.'
         numberLabel: { type: integer, nullable: true }
         sayPrintedName: { type: boolean }
+        colourMark:
+          type: string
+          nullable: true
+          description: 'v1.11: a sticker or marker dot the family put on the pack to tell look-alikes apart. One of MARK_COLOURS, or none = deliberately left plain in a marked group. The call says "jis par laal nishaan hai" / "jis par koi nishaan nahi hai".'
         extraInstruction: { type: string }
         schedules: { type: array, items: { $ref: '#/components/schemas/ScheduleInput' } }
     Medicine:
@@ -230,11 +249,33 @@ components:
           properties: { id: { type: string }, active: { type: boolean } }
     LookAlikeConflict:
       type: object
-      description: Appearance-only comparison (safety rule 2).
+      description: Appearance-only comparison (safety rule 2). Kept for the save response; v1.11 apps use GET /people/{personId}/look-alikes.
       properties:
         otherMedicineId: { type: string }
-        autoResolvedBy: { type: string, nullable: true, enum: [pack_colour, print_colour, marking, null] }
-        recommended: { type: string, enum: [number_label, say_printed_name, print_colour] }
+        autoResolvedBy: { type: string, nullable: true, enum: [pack_colour, cap_colour, print_colour, marking, null] }
+        recommended: { type: string, enum: [number_label, say_printed_name, colour_mark] }
+    LookAlikeGroup:
+      type: object
+      required: [medicineIds, recommended]
+      description: 'v1.11: two or more active medicines of one person that look the same (same kind) and are not told apart by pack colour, numbers, colour marks or printed names.'
+      properties:
+        medicineIds: { type: array, items: { type: string }, minItems: 2 }
+        recommended: { type: string, enum: [number_label, say_printed_name], description: 'say_printed_name when the person can read the strip, else number_label' }
+    TellApart:
+      type: object
+      required: [method, medicines]
+      properties:
+        method: { type: string, enum: [number_label, colour_mark, say_printed_name] }
+        medicines:
+          type: array
+          minItems: 2
+          items:
+            type: object
+            required: [id]
+            properties:
+              id: { type: string }
+              numberLabel: { type: integer, minimum: 1, maximum: 99, description: 'method number_label' }
+              colourMark: { type: string, description: 'method colour_mark: one of MARK_COLOURS or none' }
     MedicineSaved:
       type: object
       properties:

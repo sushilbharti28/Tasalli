@@ -82,6 +82,7 @@ create table medicines (
   -- disambiguation chosen in the look-alike step
   number_label       int,                           -- "1 number wali"
   say_printed_name   boolean not null default false,
+  colour_mark        text,                          -- v1.11: sticker/marker colour (MARK_COLOURS) or 'none'
   -- free text the family typed, repeated verbatim
   extra_instruction  text,
   photo_url          text,

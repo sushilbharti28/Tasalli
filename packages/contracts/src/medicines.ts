@@ -21,3 +21,11 @@ export const MAX_REPEAT_EVERY = 12;
 
 /** The Terms version the app asks the account holder to accept (18 or older). Bump when the Terms change. */
 export const TERMS_VERSION = 'v1-2026-12';
+
+/**
+ * v1.11 (founder 3 Dec 2026): colours of a sticker or marker dot the family puts on look-alike medicines.
+ * The first four are shown first in the app, the rest under "More". 'none' = deliberately left plain in a marked group.
+ */
+export const MARK_COLOURS = ['red', 'green', 'blue', 'yellow', 'orange', 'pink', 'purple', 'brown', 'black', 'grey'] as const;
+export type MarkColour = (typeof MARK_COLOURS)[number];
+export const NO_MARK = 'none' as const;
