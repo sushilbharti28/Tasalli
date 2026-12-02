@@ -57,7 +57,6 @@ interface Db {
   people: MockPerson[];
   medicines: MockMedicine[];
   overrides: Record<string, DoseOverride>;
-  extraReminders: Record<string, number>;
   subscription: Subscription;
   devices: string[];
   testCallsToday: number;
@@ -73,7 +72,6 @@ function freshDb(): Db {
     people: [],
     medicines: [],
     overrides: {},
-    extraReminders: {},
     subscription: { plan: 'trial', status: 'trialing', trialEndsAt: null, currentPeriodEnd: null },
     devices: [],
     testCallsToday: 0,
@@ -198,8 +196,8 @@ function refreshConsent(p: MockPerson) {
 
 function publicPerson(p: MockPerson): Person {
   refreshConsent(p);
-  const { phone: _phone, consentRequestedAt: _c, createdAt: _d, askedAgainOn: _a, ...rest } = p;
-  return rest;
+  const { consentRequestedAt: _c, createdAt: _d, askedAgainOn: _a, ...rest } = p;
+  return rest; // v1.10: includes the full phone (the owner's own people only)
 }
 
 function publicMedicine(m: MockMedicine): Medicine {
@@ -299,14 +297,6 @@ function callsFor(dose: Dose): CallAttempt[] {
         attempt(2, 'rejected', ['speech', 'nahi li']),
         attempt(3, 'no_answer'),
       ];
-      const extra = db.extraReminders[dose.id ?? ''] ?? 0;
-      for (let i = 0; i < extra; i++)
-        list.push({
-          ...attempt(4 + i, 'no_answer'),
-          status: 'queued',
-          result: null,
-          startedAt: new Date(now()).toISOString(),
-        });
       return list;
     }
     case 'calling':
@@ -523,33 +513,6 @@ route('POST', '/doses/:id/mark-taken', ({ params }) => {
 route('GET', '/doses/:id/calls', ({ params }) => {
   const d = findDose(decodeURIComponent(params[0]));
   return d ? json(200, callsFor(d)) : empty(404);
-});
-// PENDING CONTRACT: not in openapi.yaml yet (see src/api/pending.ts).
-route('POST', '/doses/:id/remind', ({ params }) => {
-  const id = decodeURIComponent(params[0]);
-  // Same as the server (founder 2 Dec 2026): not once a later dose of the same medicine is due.
-  const dose = findDose(id);
-  if (dose) {
-    const m = db.medicines.find((x) => x.id === dose.medicineId)!;
-    const later = dosesFor(
-      m.personId,
-      id.split('.')[1]!,
-      dateInZone(new Date(now()), 'Asia/Kolkata'),
-    ).some(
-      (e) =>
-        e.medicineId === dose.medicineId &&
-        e.dueAt! > dose.dueAt! &&
-        new Date(e.dueAt!).getTime() <= now(),
-    );
-    if (later)
-      return json(409, {
-        statusCode: 409,
-        code: 'next_dose_due',
-        message: 'next dose already due',
-      });
-  }
-  db.extraReminders[id] = (db.extraReminders[id] ?? 0) + 1;
-  return empty(202);
 });
 route('POST', '/test-call', () => (db.testCallsToday++ >= 3 ? empty(429) : empty(202)));
 route('GET', '/subscription', () => json(200, db.subscription));

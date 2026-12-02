@@ -52,19 +52,3 @@ export async function unwrap<T>(p: Promise<{ data?: T; error?: unknown; response
   if (!response.ok) throw new ApiError(response.status);
   return data as T;
 }
-
-/**
- * PENDING CONTRACT: endpoints the design needs that are not in openapi.yaml yet.
- * Requested in the PR description. Until approved they work only against the mock;
- * against the real API they report `unsupported` and the UI hides or explains the action.
- */
-export const pendingApi = {
-  async remindAgain(doseId: string): Promise<'queued' | 'unsupported'> {
-    const headers = new Headers();
-    if (authToken) headers.set('Authorization', `Bearer ${authToken}`);
-    const res = await fetchImpl(new Request(`${baseUrl}/doses/${encodeURIComponent(doseId)}/remind`, { method: 'POST', headers }));
-    if (res.status === 404 || res.status === 405) return 'unsupported';
-    if (!res.ok) throw new ApiError(res.status);
-    return 'queued';
-  },
-};

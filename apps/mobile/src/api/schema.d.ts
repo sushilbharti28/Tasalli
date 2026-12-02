@@ -467,6 +467,13 @@ export interface paths {
                         "application/json": components["schemas"]["MedicineSaved"];
                     };
                 };
+                /** @description code too_many_calls (founder 2 Dec 2026): the change takes the person over the daily call limit (rule 5) and adds calls; body.times lists the call times. code duplicate_medicine: the person already has an active medicine with the same name and strength (case and spaces ignored); code duplicate_spoken_name: another active medicine has the same name on the call. Body has id: the other medicine. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         delete?: never;
@@ -534,6 +541,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["MedicineSaved"];
                     };
+                };
+                /** @description duplicate_medicine or duplicate_spoken_name, as for POST (the medicine itself is not counted) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -695,68 +709,6 @@ export interface paths {
             responses: {
                 /** @description OK */
                 200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/doses/{doseId}/remind": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                doseId: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * One extra reminder call for this dose (counts toward the 6 calls per number per day cap)
-         * @description Only for doses that are missed or upcoming, and only for people who are consented, not paused and not blocked. Another account's dose returns 404.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    doseId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Queued */
-                202: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Dose not missed/upcoming, person not consented, or number blocked (code: dose_not_remindable | not_consented | number_blocked) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Daily call cap reached */
-                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1166,6 +1118,8 @@ export interface components {
             fullName?: string;
             /** @description e.g. +91 ••••• •2861 */
             phoneMasked?: string;
+            /** @description v1.10: full number, E.164. Only ever returned to the account owner for their own people (the app opens the phone dialer with it: "Call Papa"). Never logged in full (safety rule 8). */
+            phone?: string;
             language?: components["schemas"]["CallLanguage"];
             timeZone?: string;
             /** @enum {string} */

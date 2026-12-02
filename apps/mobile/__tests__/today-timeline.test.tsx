@@ -1,5 +1,6 @@
 /** Today as a timeline (founder 2 Dec 2026): day bar on top, read-only track; buttons only on a call not taken. */
 import { render } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import i18n from '@/i18n';
 import { api, unwrap } from '@/api/client';
@@ -8,7 +9,6 @@ import { mockControl } from '@/api/mock/server';
 import { Timeline } from '@/components/DayTimeline';
 import {
   dayFraction,
-  nextDoseDue,
   nowIndex,
   timelineCalls,
   timelineSummary,
@@ -90,7 +90,7 @@ describe('Today screen', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('day bar and timeline; nothing opens another screen; a not-taken call has Mark as taken and Call again', async () => {
+  it('day bar and timeline; nothing opens another screen; a not-taken call has Mark as taken and Call Papa', async () => {
     mockControl.reset();
     const session = await unwrap(
       api.POST('/auth/otp/verify', { body: { phone: '+919876543210', code: '123456' } }),
@@ -115,7 +115,7 @@ describe('Today screen', () => {
     expect(screen.getAllByText(/^Not taken/).length).toBeGreaterThan(0);
     const mark = screen.getAllByTestId(/^timeline-mark-/);
     expect(mark).toHaveLength(1);
-    expect(screen.getAllByTestId(/^timeline-again-/)).toHaveLength(1);
+    expect(screen.getAllByTestId(/^timeline-call-/)).toHaveLength(1);
     // The only buttons on the timeline are the two on the call that was not taken.
     expect(
       screen.queryAllByRole('button').filter((b) => /^timeline-/.test(b.props.testID ?? '')),
@@ -130,59 +130,57 @@ describe('Today screen', () => {
   });
 });
 
-describe('no "Call again" once the next dose of the same medicine is due (founder 2 Dec 2026, rule 1)', () => {
-  const doses = [
-    dose('m1', 'amlo', '09:30', 'missed'),
-    dose('m2', 'amlo', '13:15', 'calling'),
-    dose('g1', 'gly', '08:00', 'missed'),
-  ];
-  it('flags only the missed dose whose later same-medicine dose has come due', () => {
-    expect([...nextDoseDue(doses, new Date(at('14:00')).getTime())]).toEqual(['m1']);
-    expect([...nextDoseDue(doses, new Date(at('12:00')).getTime())]).toEqual([]);
-  });
-  it('the timeline hides Call again for it and says why; Mark as taken stays', async () => {
+describe('Call Papa (founder 3 Dec 2026): the family calls from their own phone; Tasalli does not call again', () => {
+  const missed = dose('m1', 'amlo', '09:30', 'missed');
+  it('opens the phone dialer with the full number; nothing else happens', async () => {
     await i18n.changeLanguage('en');
-    const calls = timelineCalls([doses[0]!], meds, IST);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const marked = jest.fn(async () => {});
     await render(
       <Timeline
-        calls={calls}
+        calls={timelineCalls([missed], meds, IST)}
+        nowHhmm="14:00"
+        timeZone={IST}
+        onMarkTaken={marked}
+        callPerson={{ name: 'Papa', phone: '+919876512861' }}
+      />,
+    );
+    await settle();
+    expect(screen.getByText('📞 Call Papa')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('timeline-call-09:30'));
+    await settle();
+    expect(open).toHaveBeenCalledWith('tel:+919876512861');
+    expect(marked).not.toHaveBeenCalled();
+    expect(screen.getByTestId('timeline-mark-09:30')).toBeTruthy();
+    open.mockRestore();
+  });
+  it('"Me" (no person to call): only Mark as taken', async () => {
+    await i18n.changeLanguage('en');
+    await render(
+      <Timeline
+        calls={timelineCalls([missed], meds, IST)}
         nowHhmm="14:00"
         timeZone={IST}
         onMarkTaken={async () => {}}
-        noCallAgain={new Set(['m1'])}
       />,
     );
     await settle();
-    expect(screen.queryByTestId('timeline-again-09:30')).toBeNull();
-    expect(screen.getByText('Next dose of this medicine is already due')).toBeTruthy();
+    expect(screen.queryByTestId('timeline-call-09:30')).toBeNull();
     expect(screen.getByTestId('timeline-mark-09:30')).toBeTruthy();
   });
-});
-
-describe('Call again when the daily call limit is reached', () => {
-  it('says the number had 8 calls today instead of a generic error', async () => {
-    await i18n.changeLanguage('en');
-    const client = jest.requireActual('@/api/client');
-    const spy = jest
-      .spyOn(client.pendingApi, 'remindAgain')
-      .mockRejectedValue(new client.ApiError(429));
-    const d = dose('m1', 'amlo', '09:30', 'missed');
+  it('Hindi label', async () => {
+    await i18n.changeLanguage('hi');
     await render(
       <Timeline
-        calls={timelineCalls([d], meds, IST)}
-        nowHhmm="11:00"
+        calls={timelineCalls([missed], meds, IST)}
+        nowHhmm="14:00"
         timeZone={IST}
         onMarkTaken={async () => {}}
+        callPerson={{ name: 'पापा', phone: '+919876512861' }}
       />,
     );
     await settle();
-    await fireEvent.press(screen.getByTestId('timeline-again-09:30'));
-    await settle();
-    expect(
-      screen.getByText(
-        'This number has had 8 calls today, the most we make. Calls start again tomorrow.',
-      ),
-    ).toBeTruthy();
-    spy.mockRestore();
+    expect(screen.getByText('📞 पापा को कॉल करें')).toBeTruthy();
+    await i18n.changeLanguage('en');
   });
 });
