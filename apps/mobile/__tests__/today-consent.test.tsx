@@ -73,6 +73,26 @@ describe('consent cards on Today', () => {
     expect(screen.getByTestId('consent-ask-tomorrow')).toBeTruthy();
   });
 
+  it('waiting: Call again at the 6-a-day consent limit says so (was silent)', async () => {
+    await openToday(() => {
+      const p = mockControl.db.people[0]!;
+      p.consent = 'pending';
+      p.consentRequestedAt = Date.now() + 86_400_000; // the mock never answers for him
+      mockControl.db.consentCallsToday[p.id!] = 6;
+      noteConsentCall(p.id!, 0); // forget the call an earlier test placed: the card shows waiting
+    });
+    expect(screen.getByTestId('today-consent-waiting')).toBeTruthy();
+    await press('consent-call-again');
+    await settle();
+    expect(screen.getByTestId('consent-daily-cap')).toBeTruthy();
+    expect(
+      screen.getByText(
+        "We've called Papa 6 times today, the most we make. You can try again tomorrow, or change the number.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByTestId('today-consent-waiting')).toBeTruthy();
+  });
+
   it('"pressed 9": no Ask again, only another number or Remove', async () => {
     await openToday(() => {
       mockControl.db.people[0]!.consent = 'opted_out';

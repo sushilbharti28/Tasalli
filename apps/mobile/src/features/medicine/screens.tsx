@@ -1005,7 +1005,7 @@ function OftenEditor({
 }
 
 export function OftenStep({ draft: d, update, person, limit }: MedStepProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const w = d.when;
   const setWhen = (next: WhenDraft) => update((x) => ({ ...x, when: next }));
   const amount = amountTextOf(d);

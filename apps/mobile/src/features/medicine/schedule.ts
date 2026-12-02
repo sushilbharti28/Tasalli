@@ -64,6 +64,8 @@ export type ScheduleOut = ScheduleInput & { repeat?: Repeat };
 
 /** Safety rule 5: calls per number per day (founder 2 Dec 2026: 8, was 6). Same as RULES.maxCallsPerNumberPerDay. */
 export const MAX_CALLS_PER_DAY = 8;
+/** Safety rule 5 (founder 2 Dec 2026): consent calls have their own limit per number per day. */
+export const MAX_CONSENT_CALLS_PER_DAY = 6;
 /** "Every X hours" choices: 2 or 3 hours would be more than MAX_CALLS_PER_DAY calls. */
 export const HOUR_STEPS = [4, 6, 8, 12] as const;
 

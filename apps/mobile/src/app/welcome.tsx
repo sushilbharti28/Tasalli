@@ -78,6 +78,10 @@ export default function Welcome() {
     }).start(() => setPhase('closing'));
   }
 
+  // The latest goTo for the timer effect below (it changes every render; the effect should not re-run for it).
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+
   // One clock per scene; the scene moves on when its time is up.
   useEffect(() => {
     setElapsed(0);
@@ -91,7 +95,7 @@ export default function Welcome() {
     const auto = stillMode !== null && !stillMode.reduce && !stillMode.reader;
     if (phase !== 'story') return;
     const n = autoNext(index, elapsed, auto);
-    if (n !== null) goTo(n);
+    if (n !== null) goToRef.current(n);
   }, [index, elapsed, stillMode, phase]);
 
   useEffect(() => {
