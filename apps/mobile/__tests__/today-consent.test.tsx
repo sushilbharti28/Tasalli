@@ -4,7 +4,7 @@ import { api, unwrap } from '@/api/client';
 import { mockControl } from '@/api/mock/server';
 import type { Person } from '@/api/types';
 import { consentCard } from '@/features/consent/today';
-import { noteConsentCall } from '@/features/consent/state';
+import { noteConsentCall, notSetUp } from '@/features/consent/state';
 import { KEYS, setItem } from '@/lib/storage';
 
 jest.setTimeout(30_000);
@@ -73,21 +73,25 @@ describe('consent cards on Today', () => {
     expect(screen.getByTestId('consent-ask-tomorrow')).toBeTruthy();
   });
 
-  it('waiting: Call again at the 6-a-day consent limit says so (was silent)', async () => {
+  it('waiting: Call again at the 3-a-day consent limit says so (founder 4 Dec 2026, was 6)', async () => {
     await openToday(() => {
       const p = mockControl.db.people[0]!;
       p.consent = 'pending';
       p.consentRequestedAt = Date.now() + 86_400_000; // the mock never answers for him
-      mockControl.db.consentCallsToday[p.id!] = 6;
+      mockControl.db.consentCallsToday[p.id!] = 3;
       noteConsentCall(p.id!, 0); // forget the call an earlier test placed: the card shows waiting
     });
     expect(screen.getByTestId('today-consent-waiting')).toBeTruthy();
+    // D5: not set up yet, said on the card and on the chip; Remove is offered while waiting too.
+    expect(screen.getByText("Not set up yet: waiting for Papa's yes")).toBeTruthy();
+    expect(screen.getByLabelText('Papa, not set up yet')).toBeTruthy();
+    expect(screen.getByTestId('consent-remove')).toBeTruthy();
     await press('consent-call-again');
     await settle();
     expect(screen.getByTestId('consent-daily-cap')).toBeTruthy();
     expect(
       screen.getByText(
-        "We've called Papa 6 times today, the most we make. You can try again tomorrow, or change the number.",
+        "We've called Papa 3 times today, the most we make. You can try again tomorrow, or change the number.",
       ),
     ).toBeTruthy();
     expect(screen.getByTestId('today-consent-waiting')).toBeTruthy();
@@ -113,5 +117,15 @@ describe('consent cards on Today', () => {
     await settle();
     expect(mockControl.db.user!.name).toBe('Rahul Verma');
     expect(screen.queryByTestId('name-card')).toBeNull();
+  });
+});
+
+describe('D5: not set up yet (founder 4 Dec 2026)', () => {
+  it('a loved one without a yes is not set up; a yes or yourself is', () => {
+    expect(notSetUp({ isSelf: false, consent: 'pending' })).toBe('waiting');
+    expect(notSetUp({ isSelf: false, consent: 'declined' })).toBe('declined');
+    expect(notSetUp({ isSelf: false, consent: 'opted_out' })).toBe('optedOut');
+    expect(notSetUp({ isSelf: false, consent: 'consented' })).toBeNull();
+    expect(notSetUp({ isSelf: true, consent: 'consented' })).toBeNull();
   });
 });

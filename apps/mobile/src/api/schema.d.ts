@@ -394,7 +394,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description code asked_today: already asked again today after a no; try tomorrow */
+                /** @description code asked_today: already asked again today after a no; try tomorrow. code daily_cap (founder 4 Dec 2026): 3 consent calls to this number today (the call, its retry 20 minutes later, one Call again); try tomorrow */
                 429: {
                     headers: {
                         [name: string]: unknown;

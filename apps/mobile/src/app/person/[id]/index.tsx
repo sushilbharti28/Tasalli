@@ -11,7 +11,7 @@ import { api, unwrap } from '@/api/client';
 import type { Medicine } from '@/api/types';
 import { LightHeader } from '@/components/LightHeader';
 import { Button, LoadError, Loading, Screen, Toggle } from '@/components/ui';
-import { consentView } from '@/features/consent/state';
+import { consentView, notSetUp } from '@/features/consent/state';
 import { fullNameOf, looksOf, whenLinesOf } from '@/features/medicine/describe';
 import { dayCalls } from '@/features/medicine/day';
 import { dosageLabel } from '@/features/medicine/draft';
@@ -135,6 +135,11 @@ export default function PersonDetail() {
           />
         }
       >
+        {notSetUp(person) ? (
+          <Text style={s.notSetUp} testID="person-not-set-up">
+            {t(`people.notSetUp.${notSetUp(person)}`, { name })} {t('people.noCallsYet')}
+          </Text>
+        ) : null}
         {calls.length ? (
           <>
             <Text style={s.section}>
@@ -240,6 +245,7 @@ export default function PersonDetail() {
 }
 
 const s = StyleSheet.create({
+  notSetUp: { color: colors.calling, fontWeight: '600', fontSize: 16, lineHeight: 22 },
   sub: { color: dark.soft, fontSize: 14 },
   badge: {
     alignSelf: 'flex-start',

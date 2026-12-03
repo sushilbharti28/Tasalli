@@ -263,7 +263,7 @@ const en = {
       callingSub: 'Reminder calls start only after they say yes.',
       waiting: "{{name}} hasn't said yes yet",
       waitingSub:
-        "We try 3 times, 10 minutes apart. If {{name}} still hasn't picked up, let them know a call from Tasalli is coming, then call again.",
+        "We call twice, 20 minutes apart, and tell you if {{name}} doesn't pick up. Let them know a call from Tasalli is coming, then call once more.",
       callAgain: 'Call again',
       yes: '{{name}} said yes to reminder calls',
       yesSub: 'The first call is today at {{time}}.',
@@ -541,6 +541,13 @@ const en = {
     saveSelf: 'Save and add medicines',
   },
   people: {
+    notSetUp: {
+      waiting: "Not set up yet: waiting for {{name}}'s yes",
+      declined: 'Not set up yet: {{name}} said no',
+      optedOut: 'Not set up yet: {{name}} asked us to stop calling',
+    },
+    notSetUpA11y: '{{name}}, not set up yet',
+    noCallsYet: 'No reminder calls until then.',
     add: '+ Add',
     addSomeone: '+ Add someone',
     count: '{{n}} of {{max}} people added',
