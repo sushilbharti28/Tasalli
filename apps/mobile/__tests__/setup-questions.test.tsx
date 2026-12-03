@@ -199,6 +199,33 @@ describe('setup screen', () => {
     expect(takeAfterSetup()).toEqual({ pathname: '/person/[id]/calling', params: { id: p.id } });
   });
 
+  it('a number already in the account says so, and the message goes once the number changes (founder 4 Dec 2026)', async () => {
+    await mount();
+    await you();
+    await press('who-loved');
+    await fireEvent.changeText(screen.getByTestId('setup-name'), 'Sunita Sharma');
+    await press('rel-maa');
+    await press('setup-next');
+    await press('setup-next');
+    mockControl.db.people.push({
+      ...mockControl.db.people[0],
+      id: 'already-there',
+      isSelf: false,
+      nickname: 'Mummy',
+      phone: '+919876543210',
+      consent: 'pending',
+    } as (typeof mockControl.db.people)[number]);
+    await fireEvent.changeText(screen.getByTestId('setup-phone'), '98765 43210');
+    await press('setup-next');
+    await act(async () => {});
+    expect(screen.getByText('This number is already in your account.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('setup-phone'), '98765 43219');
+    expect(screen.queryByText('This number is already in your account.')).toBeNull();
+    await press('setup-next');
+    await act(async () => {});
+    expect(mockControl.db.people.some((x) => x.phone === '+919876543219')).toBe(true);
+  });
+
   it('takes their own family word with "Other", and falls back to the name when it is left empty', async () => {
     await mount();
     await you();

@@ -354,8 +354,13 @@ route('GET', '/call-languages', () => json(200, MOCK_CALL_LANGUAGES));
 route('GET', '/people', () => json(200, db.people.map(publicPerson)));
 route('POST', '/people', ({ body }) => {
   const b = body as PersonCreate;
-  if (db.people.length >= MAX_PEOPLE) return json(409, { message: 'limit' });
+  // Same 409 codes as the API (people.service create).
+  if (db.people.length >= MAX_PEOPLE) return json(409, { code: 'limit_reached', message: 'limit' });
+  if (b.isSelf && db.people.some((x) => x.isSelf))
+    return json(409, { code: 'self_exists', message: 'self exists' });
   const phone = b.isSelf ? db.user!.phone! : (b.phone ?? '');
+  if (!b.isSelf && db.people.some((x) => x.phone === phone))
+    return json(409, { code: 'duplicate_number', message: 'This number is already added' });
   if (!b.isSelf && !/^\+\d{8,15}$/.test(phone)) return json(400, { message: 'bad phone' });
   if (!MOCK_CALL_LANGUAGES.some((l) => l.code === b.language && l.status === 'available'))
     return json(400, { message: 'language not available' });

@@ -5,6 +5,7 @@
  * consent call (safety rule 3: no reminder call before they agree).
  */
 import React, { useEffect, useState } from 'react';
+import { addPersonError } from '@/features/people/addError';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -117,8 +118,8 @@ export function SetupFlow({ mode }: { mode: 'first' | 'add' }) {
     setError(null);
     try {
       const body = personBody(draft, relLabel, phone ?? undefined);
-      const { data, response } = await api.POST('/people', { body });
-      if (response.status === 409) return setError(t('person.blocked'));
+      const { data, error: refused, response } = await api.POST('/people', { body });
+      if (response.status === 409) return setError(addPersonError(t, refused));
       if (!response.ok || !data?.id) return setError(t('common.error'));
       if (body.phone) {
         await rememberPhone(data.id, body.phone);
@@ -381,7 +382,10 @@ export function SetupFlow({ mode }: { mode: 'first' | 'add' }) {
                 </View>
                 <TextInput
                   value={local}
-                  onChangeText={setLocal}
+                  onChangeText={(v) => {
+                    setLocal(v);
+                    setError(null); // a new number: the old refusal no longer applies
+                  }}
                   keyboardType="phone-pad"
                   maxLength={12}
                   accessibilityLabel={t('person.phone')}
