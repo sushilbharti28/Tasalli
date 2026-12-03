@@ -1,4 +1,5 @@
 import { DEFAULT_TIME_ZONE } from '@/lib/time';
+import { addPersonError } from '@/features/people/addError';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -106,7 +107,11 @@ export default function ConsentStatus() {
     setBusy(true);
     setMsg(null);
     try {
-      const { data, response } = await api.POST('/people', {
+      const {
+        data,
+        error: refused,
+        response,
+      } = await api.POST('/people', {
         body: {
           isSelf: false,
           nickname: person!.nickname ?? '',
@@ -118,7 +123,7 @@ export default function ConsentStatus() {
         },
       });
       if (!response.ok || !data?.id)
-        return setMsg(response.status === 409 ? t('person.blocked') : t('common.error'));
+        return setMsg(response.status === 409 ? addPersonError(t, refused) : t('common.error'));
       await api.DELETE('/people/{personId}', { params: { path: { personId: id } } });
       await forgetPerson(id);
       await rememberPhone(data.id, phone);
@@ -179,7 +184,10 @@ export default function ConsentStatus() {
                 label={t('consent.newNumber')}
                 hint={t('person.indiaOnly')}
                 value={local}
-                onChangeText={setLocal}
+                onChangeText={(v) => {
+                  setLocal(v);
+                  setMsg(null);
+                }}
                 keyboardType="phone-pad"
                 maxLength={15}
                 testID="new-number"
