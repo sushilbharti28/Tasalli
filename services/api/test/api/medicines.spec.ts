@@ -2,7 +2,7 @@ import { ApiEventsWorker } from '../../src/doses/api-events.worker';
 import { auth, createApp, Harness } from './harness';
 
 const tablet = (over: any = {}, app: any = {}) => ({
-  kind: 'tablet', stripName: 'Amlodac', spokenName: 'BP wali',
+  kind: 'tablet', stripName: 'Amlodac', strengthText: '5 mg', spokenName: 'BP wali',
   appearance: { colourPrimary: 'white', shape: 'round', size: 'small', marking: 'plain', keptIn: 'strip', packColour: 'green', ...app },
   schedules: [{ localTime: '09:00', amountText: '1 tablet', food: 'after' }],
   ...over,
@@ -37,34 +37,43 @@ describe('medicines, look-alike, doses, consent gating', () => {
     (await h.http().get(`/people/${personId}/doses?from=${from}&to=${to}`).set(auth(token)).expect(200)).body as any[];
 
   it('same name (with strength, any case/spaces) or same name on the call is refused, on add and edit (founder 2 Dec 2026)', async () => {
-    const first = (await addMed(tablet({ stripName: 'Glycomet', strengthText: '500', spokenName: 'Sugar wali' })).expect(201)).body.medicine;
-    const dup = await addMed(tablet({ stripName: '  glycomet ', strengthText: '500', spokenName: 'Raat wali' })).expect(409);
+    const first = (await addMed(tablet({ stripName: 'Glycomet', strengthText: '500 mg', spokenName: 'Sugar wali' })).expect(201)).body.medicine;
+    const dup = await addMed(tablet({ stripName: '  glycomet ', strengthText: '500 mg', spokenName: 'Raat wali' })).expect(409);
     expect(dup.body).toMatchObject({ code: 'duplicate_medicine', id: first.id });
-    await addMed(tablet({ stripName: 'Glycomet', strengthText: '1000', spokenName: 'Badi sugar wali' })).expect(201); // other strength: fine
-    // D3: the same name with no strength may be the same medicine: refused, with the other one's id.
-    const noStrength = await addMed(tablet({ stripName: 'glycomet', spokenName: 'Teesri sugar wali' })).expect(409);
-    expect(noStrength.body).toMatchObject({ code: 'duplicate_strength', id: first.id });
-    const ecosprin = (await addMed(tablet({ stripName: 'Ecosprin', spokenName: 'Khoon patla' })).expect(201)).body.medicine;
-    expect((await addMed(tablet({ stripName: 'Ecosprin', strengthText: '75', spokenName: 'Khoon wali' })).expect(409)).body)
+    await addMed(tablet({ stripName: 'Glycomet', strengthText: '1000 mg', spokenName: 'Badi sugar wali' })).expect(201); // other strength: fine
+    await addMed(tablet({ stripName: 'Glycomet', strengthText: '500 mcg', spokenName: 'Chhoti sugar wali' })).expect(201); // other unit: fine
+    // D3 for medicines saved before v1.12: no strength, or the strength typed in the name.
+    const ecosprin = (await addMed(tablet({ stripName: 'Ecosprin', strengthText: '75 mg', spokenName: 'Khoon patla' })).expect(201)).body.medicine;
+    await h.db.query('update medicines set strength_text = null where id = $1', [ecosprin.id]);
+    expect((await addMed(tablet({ stripName: 'Ecosprin', strengthText: '150 mg', spokenName: 'Khoon wali' })).expect(409)).body)
       .toMatchObject({ code: 'duplicate_strength', id: ecosprin.id });
-    // Founder 4 Dec 2026: the strength typed in the name, spaces left out, is still the same medicine.
     const amlodac = (await addMed(tablet({ stripName: 'Amlodac', strengthText: '5 mg', spokenName: 'BP' })).expect(201)).body.medicine;
-    expect((await addMed(tablet({ stripName: 'amlodac 5MG', spokenName: 'BP 2' })).expect(409)).body)
+    await h.db.query(`update medicines set strip_name = 'Amlodac 5mg', strength_text = null where id = $1`, [amlodac.id]);
+    expect((await addMed(tablet({ stripName: 'amlodac', strengthText: '5 mg', spokenName: 'BP 2' })).expect(409)).body)
       .toMatchObject({ code: 'duplicate_medicine', id: amlodac.id });
-    expect((await addMed(tablet({ stripName: 'Amlodac', spokenName: 'BP 3' })).expect(409)).body)
-      .toMatchObject({ code: 'duplicate_strength', id: amlodac.id });
-    await addMed(tablet({ stripName: 'Amlodac 10mg', spokenName: 'BP 4' })).expect(201); // other strength: fine
-    await addMed(tablet({ stripName: 'Amlodac AT', spokenName: 'BP 5' })).expect(201); // other name: fine
+    await addMed(tablet({ stripName: 'Amlodac', strengthText: '10 mg', spokenName: 'BP 4' })).expect(201); // other strength: fine
     const said = await addMed(tablet({ stripName: 'Amlong', spokenName: 'sugar  WALI' })).expect(409);
     expect(said.body).toMatchObject({ code: 'duplicate_spoken_name', id: first.id });
     const amlong = (await addMed(tablet({ stripName: 'Amlong', spokenName: 'BP wali' })).expect(201)).body.medicine;
     // Editing: keeping its own name is fine; taking another medicine's name is not.
     await h.http().patch(`/medicines/${amlong.id}`).set(auth(token)).send(tablet({ stripName: 'Amlong', spokenName: 'BP wali goli' })).expect(200);
-    const edit = await h.http().patch(`/medicines/${amlong.id}`).set(auth(token)).send(tablet({ stripName: 'Glycomet', strengthText: '500', spokenName: 'BP wali goli' })).expect(409);
+    const edit = await h.http().patch(`/medicines/${amlong.id}`).set(auth(token)).send(tablet({ stripName: 'Glycomet', strengthText: '500 mg', spokenName: 'BP wali goli' })).expect(409);
     expect(edit.body).toMatchObject({ code: 'duplicate_medicine', id: first.id });
     // A stopped medicine doesn't count.
     await h.http().delete(`/medicines/${first.id}`).set(auth(token)).expect(204);
-    await addMed(tablet({ stripName: 'Glycomet', strengthText: '500', spokenName: 'Sugar wali' })).expect(201);
+    await addMed(tablet({ stripName: 'Glycomet', strengthText: '500 mg', spokenName: 'Sugar wali' })).expect(201);
+  });
+
+  it('v1.12: strength is required as "<number> <unit>", on add and edit (founder 4 Dec 2026)', async () => {
+    const { strengthText: _none, ...noStrength } = tablet({ stripName: 'Telma', spokenName: 'BP 2' });
+    await addMed(noStrength).expect(400);
+    for (const bad of ['', '5', '5mg', '5 MG', 'five mg', '5 tablets', '5 mg extra'])
+      await addMed(tablet({ stripName: 'Telma', strengthText: bad, spokenName: 'BP 2' })).expect(400);
+    for (const [i, ok] of ['40 mg', '250 mcg', '1 g', '5 ml', '100 units', '0.5 %', '50/500 mg', '2.5 mg'].entries())
+      await addMed(tablet({ stripName: `Telma ${String.fromCharCode(65 + i)}`, strengthText: ok, spokenName: `BP ${i + 10}` })).expect(201);
+    const telma = (await addMed(tablet({ stripName: 'Telma', strengthText: '40 mg', spokenName: 'BP 30' })).expect(201)).body.medicine;
+    expect(telma.strengthText).toBe('40 mg');
+    await h.http().patch(`/medicines/${telma.id}`).set(auth(token)).send(noStrength).expect(400);
   });
 
   it('daily call limit at save: over 8 and adding calls is refused with the times; close times merge (founder 2 Dec 2026)', async () => {
@@ -151,14 +160,14 @@ describe('medicines, look-alike, doses, consent gating', () => {
 
   it('supports all four kinds and rejects fields that do not fit the kind', async () => {
     await addMed(tablet({ kind: 'capsule', appearance: { colourPrimary: 'red', colourSecondary: 'white', shape: 'long', size: 'small', keptIn: 'loose' } })).expect(201);
-    await addMed({ kind: 'syrup', stripName: 'Cough syrup', spokenName: 'Khansi ki dawa', appearance: { keptIn: 'bottle', packColour: 'brown', capColour: 'white' },
+    await addMed({ kind: 'syrup', stripName: 'Cough syrup', strengthText: '10 ml', spokenName: 'Khansi ki dawa', appearance: { keptIn: 'bottle', packColour: 'brown', capColour: 'white' },
       schedules: [{ localTime: '21:00', amountText: '1 chammach (5 ml)', food: 'after' }] }).expect(201);
-    await addMed({ kind: 'other', stripName: 'Inhaler', spokenName: 'Inhaler', schedules: [{ localTime: '08:00', amountText: '2 puffs', food: 'any' }] }).expect(201);
+    await addMed({ kind: 'other', stripName: 'Inhaler', strengthText: '200 mcg', spokenName: 'Inhaler', schedules: [{ localTime: '08:00', amountText: '2 puffs', food: 'any' }] }).expect(201);
     await addMed(tablet({ kind: 'syrup', appearance: { shape: 'round' } })).expect(400);
   });
 
   it('a syrup can carry its label colour in colourPrimary (what the app sends)', async () => {
-    const r = await addMed({ kind: 'syrup', stripName: 'Cremaffin', spokenName: 'Pet wali', appearance: { keptIn: 'bottle', packColour: 'brown', capColour: 'red', colourPrimary: 'white' },
+    const r = await addMed({ kind: 'syrup', stripName: 'Cremaffin', strengthText: '10 ml', spokenName: 'Pet wali', appearance: { keptIn: 'bottle', packColour: 'brown', capColour: 'red', colourPrimary: 'white' },
       schedules: [{ localTime: '21:00', amountText: '1 chammach (5 ml)', food: 'after' }] }).expect(201);
     expect(r.body.medicine.appearance.colourPrimary).toBe('white');
   });
