@@ -609,6 +609,8 @@ const en = {
       placeholder: 'Type at least 2 letters',
       addAs: 'Add "{{q}}" as a name',
       exact: 'Pick the exact name: similar names can be different medicines.',
+      strength: 'Strength (optional)',
+      strengthHint: 'e.g. 5 mg, 500 mg',
     },
     looks: {
       say: 'The call says how it looks, so {{name}} picks the right one.',

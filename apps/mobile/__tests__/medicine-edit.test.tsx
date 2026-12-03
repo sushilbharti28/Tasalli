@@ -308,6 +308,21 @@ describe('medicine page, change and stop', () => {
     expect(screen).toHavePathname(`/person/${papa.id}/medicine/${glycomet.id}`);
   });
 
+  it('strength has its own box: same strength is refused, none asks, another is fine (founder 4 Dec 2026)', async () => {
+    const { papa } = await signIn();
+    await open(`/person/${papa.id}/medicine/new`);
+    await fireEvent.changeText(screen.getByTestId('med-name'), 'Amlodac');
+    await fireEvent.changeText(screen.getByTestId('spoken-name'), 'nayi BP wali');
+    expect(screen.getByText(/If it is a different strength, add the strength/)).toBeTruthy();
+    expect(disabled('med-next')).toBe(true);
+    await fireEvent.changeText(screen.getByTestId('strength'), '5mg');
+    expect(screen.getByTestId('dup-medicine')).toBeTruthy();
+    expect(disabled('med-next')).toBe(true);
+    await fireEvent.changeText(screen.getByTestId('strength'), '10 mg');
+    expect(screen.queryByTestId('dup-medicine')).toBeNull();
+    expect(disabled('med-next')).toBeFalsy();
+  });
+
   it('Stop this medicine asks first, then stops it', async () => {
     const { papa, glycomet } = await signIn();
     await open(`/person/${papa.id}/medicine/${glycomet.id}`);
