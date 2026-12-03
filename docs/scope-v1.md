@@ -6,7 +6,7 @@ Pilot target: 50 paying families and one NGO. Launch week of 18 January 2027; go
 
 1. **Child app (Android):** OTP sign-in, Indian and international numbers. App text in Hindi and English.
 2. **Add a person:** yourself (no consent call, OTP-verified number) or a parent. Nickname, full name, number, call language (hi, en, bn, mr, ta, te), time zone, "can they read the name printed on a strip?".
-3. **Consent call:** names the child. Parent says "haan" or presses 1 to agree; presses 9 to never be called again. Nothing is scheduled before consent. Unanswered consent calls retry twice.
+3. **Consent call:** names the child. Parent says "haan" or presses 1 to agree; presses 9 to never be called again. Nothing is scheduled before consent. Unanswered consent calls retry once, 20 minutes later; then the family is notified and can call once more (at most 3 consent calls a day, founder 4 Dec 2026).
 4. **Add a medicine, step by step:** kind first (tablet, capsule, syrup, something else), then name (autocomplete filtered by kind) + strength + what the parent calls it, then appearance, then how it's kept, then amount and times, then a check screen with a play preview.
 5. **Look-alike check:** appearance fields only. If pack or print colour differs, resolved automatically (the call mentions it). Otherwise recommend a number on the strip (parent can't read English) or saying the printed name (parent can read).
 6. **Reminder calls:** parent's time zone; doses within 30 minutes grouped; full description on the first call of the day, short afterwards; confirm by phrase or key 1; 2 snooze once (15 min); 0 repeat; 3 doctor changed medicine; 9 stop all calls. Sunday line reminding to number new strips where numbers are used.

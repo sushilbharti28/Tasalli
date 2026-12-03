@@ -71,12 +71,14 @@ describe('auth, people, consent', () => {
     await h.http().post(`/people/${p.id}/consent-call`).set(auth(a)).expect(409);
   });
 
-  it('consent calls have their own daily cap of 6, apart from reminder calls (founder 2 Dec 2026)', async () => {
+  it('consent calls have their own daily cap of 3, apart from reminder calls (founder 2 and 4 Dec 2026)', async () => {
     const a = await h.login('+919999900001');
     const p = (await h.http().post('/people').set(auth(a)).send(P(1)).expect(201)).body;
     for (let i = 0; i < 8; i++) await h.db.query(`insert into calls (person_id, purpose, provider, status, created_at) values ($1, 'reminder', 'fake', 'completed', $2)`, [p.id, h.clock.now()]);
     await h.http().post(`/people/${p.id}/consent-call`).set(auth(a)).expect(202); // 8 reminder calls don't block it
-    for (let i = 0; i < 6; i++) await h.db.query(`insert into calls (person_id, purpose, provider, status, created_at) values ($1, 'consent', 'fake', 'no_answer', $2)`, [p.id, h.clock.now()]);
+    for (let i = 0; i < 2; i++) await h.db.query(`insert into calls (person_id, purpose, provider, status, created_at) values ($1, 'consent', 'fake', 'no_answer', $2)`, [p.id, h.clock.now()]);
+    await h.http().post(`/people/${p.id}/consent-call`).set(auth(a)).expect(202); // 2 tries: the family can call once more
+    await h.db.query(`insert into calls (person_id, purpose, provider, status, created_at) values ($1, 'consent', 'fake', 'no_answer', $2)`, [p.id, h.clock.now()]);
     expect((await h.http().post(`/people/${p.id}/consent-call`).set(auth(a)).expect(429)).body.code).toBe('daily_cap');
   });
 

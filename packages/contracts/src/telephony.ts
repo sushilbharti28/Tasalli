@@ -91,7 +91,14 @@ export const RULES = {
   mergeWindowMinutes: 30,
   /** Founder 2 Dec 2026: 8 (was 6), so every-4-hours plus two other times fits. Retries count too. */
   maxCallsPerNumberPerDay: 8,
-  /** Founder 2 Dec 2026: consent calls are counted on their own, not toward the 8 (retries and "Call again" included). */
-  maxConsentCallsPerNumberPerDay: 6,
+  /**
+   * Consent calls are counted on their own, not toward the 8 (retries and "Call again" included).
+   * Founder 4 Dec 2026: 3 a day (was 6): the call, one retry 20 minutes later, then the family is told
+   * (consent_no_answer push) and can "Call again" once.
+   */
+  maxConsentCallsPerNumberPerDay: 3,
+  /** Founder 4 Dec 2026: an unanswered consent call is tried once more, 20 minutes later (reminder calls keep retryCount). */
+  consentRetryCount: 1,
+  consentRetryGapMinutes: 20,
   maxPeoplePerAccount: 4,
 } as const;

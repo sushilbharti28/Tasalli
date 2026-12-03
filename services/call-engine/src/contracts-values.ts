@@ -9,7 +9,8 @@ export const REMINDER_KEYS: Record<string, ReplyIntent> = { '1': 'confirm', '2':
 export const CONSENT_KEYS: Record<string, ReplyIntent> = { '1': 'confirm', '9': 'stop' };
 export const RULES = {
   retryCount: 2, retryGapMinutes: 10, snoozeMinutes: 15, maxSnoozesPerDose: 1, groupWindowMinutes: 30, mergeWindowMinutes: 30,
-  maxCallsPerNumberPerDay: 8, maxConsentCallsPerNumberPerDay: 6, maxPeoplePerAccount: 4,
+  maxCallsPerNumberPerDay: 8, maxConsentCallsPerNumberPerDay: 3, consentRetryCount: 1, consentRetryGapMinutes: 20,
+  maxPeoplePerAccount: 4,
 } as const;
 
 // Copy of packages/contracts/src/calls.ts (runtime values, see above); test/contracts-sync.test.ts checks they agree.

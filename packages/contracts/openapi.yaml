@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tasalli API
-  version: 0.1.12-draft
+  version: 0.1.13-draft
   description: >
     Version 1 API for the child app and admin console. DRAFT: needs founder approval
     before agents build against it. Field names mirror packages/contracts/schema.sql.
@@ -63,7 +63,7 @@ paths:
     delete: { summary: Remove the person and their data, responses: { '204': { description: Deleted } } }
   /people/{personId}/consent-call:
     parameters: [ { $ref: '#/components/parameters/personId' } ]
-    post: { summary: Retry the consent call, description: 'v1.9: after the person said no (declined), at most once per calendar day in the person time zone.', responses: { '202': { description: Queued }, '409': { description: Already consented or blocked }, '429': { description: 'code asked_today: already asked again today after a no; try tomorrow' } } }
+    post: { summary: Retry the consent call, description: 'v1.9: after the person said no (declined), at most once per calendar day in the person time zone.', responses: { '202': { description: Queued }, '409': { description: Already consented or blocked }, '429': { description: 'code asked_today: already asked again today after a no; try tomorrow. code daily_cap (founder 4 Dec 2026): 3 consent calls to this number today (the call, its retry 20 minutes later, one Call again); try tomorrow' } } }
   /people/{personId}/medicines:
     parameters: [ { $ref: '#/components/parameters/personId' } ]
     get: { summary: Medicines, responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Medicine' } } } } } } }
