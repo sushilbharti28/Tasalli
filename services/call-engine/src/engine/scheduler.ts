@@ -39,6 +39,7 @@ export async function planPerson(d: Deps, personId: string): Promise<void> {
   // Evening summary (v1.7): 60 minutes after the parent's last dose of the day, not before 20:00 and not after 23:30 local
   // (rule 7: wall-clock in their zone, converted here at the edge). Re-planning after an edit queues the new time; the
   // job for an older time skips itself (eveningSummary checks `at`).
+  if (!d.config.eveningSummary) return; // D11: off for the pilot
   const evening = await summaryTime(d, person, now);
   await d.queue.add('summary.evening', { personId, localDate: evening.date, at: evening.at.toISOString() },
     { delayMs: evening.at.getTime() - now.getTime(), jobId: jobId('summary', personId, evening.date, String(evening.at.getTime())) });
@@ -65,6 +66,7 @@ export async function summaryTime(d: Deps, person: PersonRow, now: Date): Promis
 
 /** 20:00 local: one evening_summary alert per person per local date (deduped by job id). */
 export async function eveningSummary(d: Deps, personId: string, localDate: string, at?: string): Promise<void> {
+  if (!d.config.eveningSummary) return; // D11: a job queued before the switch went off sends nothing
   const person = await d.store.getPerson(personId);
   if (!person || !(await schedulable(d, person)) || !(await ownerEntitled(d, person.ownerUserId))) return;
   // A late or retried job must not summarise a different day than it was planned for.

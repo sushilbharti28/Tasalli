@@ -28,6 +28,8 @@ export interface EngineConfig {
   dialWaitMaxMs: number;
   /** A dose processed late while the engine was up (busy, not down) is still called up to this many minutes after its time. */
   backlogMaxMinutes: number;
+  /** The 8 pm evening summary push. Founder 3 Dec 2026 (D11): off for the pilot; EVENING_SUMMARY=on turns it back on. */
+  eveningSummary: boolean;
 }
 
 export interface Deps {
@@ -50,7 +52,7 @@ export interface Deps {
 export const defaultConfig = (over: Partial<EngineConfig> = {}): EngineConfig => ({
   callerId: '+910000000000', publicBaseUrl: 'http://localhost:8080', listenSeconds: 6, firstListenSeconds: 8, testCallsPerDay: 3,
   // Unlimited unless set: production reads the provider plan's limits from the environment (main.ts).
-  maxCallsPerSecond: 1_000_000, maxConcurrentCalls: 1_000_000, dialWaitMaxMs: 20 * 60_000, backlogMaxMinutes: 90, ...over,
+  maxCallsPerSecond: 1_000_000, maxConcurrentCalls: 1_000_000, dialWaitMaxMs: 20 * 60_000, backlogMaxMinutes: 90, eveningSummary: false, ...over,
 });
 
 /** attempt = cycle * 3 + n, where n counts calls inside a cycle (0 first call, 1 and 2 retries). */
