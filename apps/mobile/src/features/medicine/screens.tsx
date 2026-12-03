@@ -304,6 +304,18 @@ export function NameStep({ draft, update, person }: MedStepProps) {
         </View>
       ) : null}
       <Hint text={t('addMed.name.exact')} />
+      {/* Founder 4 Dec 2026: its own box, so "Amlodac" and "Amlodac 5 mg" are never confused. */}
+      <View style={{ gap: 6 }}>
+        <Label text={t('addMed.name.strength')} />
+        <Input
+          value={draft.strengthText}
+          onChangeText={(v) => update({ strengthText: v })}
+          placeholder={t('addMed.name.strengthHint')}
+          autoCorrect={false}
+          accessibilityLabel={t('addMed.name.strength')}
+          testID="strength"
+        />
+      </View>
       <View style={{ gap: 6 }}>
         <Label text={t('med.spokenName', { name: person.nickname })} />
         <Input
@@ -1265,7 +1277,7 @@ export function CheckStep({
       <View style={s.card}>
         <Row
           label={t('addMed.check.nameRow')}
-          value={d.stripName}
+          value={[d.stripName, d.strengthText].join(' ').trim()}
           onChange={() => goTo('name')}
           testID="change-name"
         />
