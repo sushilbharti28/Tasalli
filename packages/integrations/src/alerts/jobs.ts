@@ -16,6 +16,7 @@ export type AlertKind =
   | 'opted_out'          // key 9 / stop phrase: number blocked across all accounts
   | 'consent_given'
   | 'consent_declined'
+  | 'consent_no_answer'  // founder 4 Dec 2026: consent calls unanswered (reason can_call_again or daily_cap)
   | 'evening_summary'    // PROPOSED: once per person per local day
   | 'plan_lapsed';       // reminder skipped because the owner's plan is not entitled; once per owner per local day (jobId plan_lapsed_<userId>_<localDate>)
 

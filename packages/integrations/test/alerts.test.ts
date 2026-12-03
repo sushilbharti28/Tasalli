@@ -157,9 +157,9 @@ describe('dose_missed alert', () => {
 });
 
 describe('other alert kinds', () => {
-  it('kinds removed in v1.10 (doctor changed, unwell, consent not answered) are skipped if one is still queued', async () => {
+  it('kinds removed in v1.10 (doctor changed, unwell) are skipped if one is still queued', async () => {
     const w = world();
-    for (const kind of ['doctor_changed', 'unwell', 'consent_no_answer']) {
+    for (const kind of ['doctor_changed', 'unwell']) {
       const job = { kind: kind as AlertJob['kind'], personId: 'p1', ownerUserId: 'u1', callGroupId: null, doseIds: [], at: '2026-11-19T04:00:00Z' };
       expect(await handleAlertJob(`${kind}_p1`, job, w.deps)).toMatchObject({ status: 'skipped' });
     }
@@ -170,6 +170,7 @@ describe('other alert kinds', () => {
     ['opted_out', 'Papa stopped the calls'],
     ['consent_given', 'Papa said yes'],
     ['consent_declined', 'Papa said no'],
+    ['consent_no_answer', "Papa didn't pick up"],
   ])('%s sends a push only', async (kind, title) => {
     const w = world();
     const job: AlertJob = { kind: kind as AlertJob['kind'], personId: 'p1', ownerUserId: 'u1', callGroupId: null, doseIds: [], at: '2026-11-19T04:00:00Z' };
@@ -246,5 +247,18 @@ describe('plan_lapsed', () => {
     await handleAlertJob('plan_lapsed_u1_2026-11-19', job, w.deps);
     expect(w.whatsapp.sent).toHaveLength(1);
     expect(w.push.sent).toHaveLength(2); // one per device token, not repeated
+  });
+});
+
+describe('consent not answered (founder 4 Dec 2026)', () => {
+  it('says whether the family can call once more today or should ask tomorrow; opens on the person', async () => {
+    for (const [reason, text] of [['can_call_again', 'call once more'], ['daily_cap', 'ask again tomorrow']] as const) {
+      const w = world();
+      const job: AlertJob = { kind: 'consent_no_answer', personId: 'p1', ownerUserId: 'u1', callGroupId: null, doseIds: [], at: '2026-11-19T04:00:00Z', reason };
+      await handleAlertJob(`consent_noanswer_p1_${reason}`, job, w.deps);
+      expect(w.push.sent.length).toBeGreaterThan(0); // every device of the owner
+      expect(JSON.stringify(w.push.sent[0])).toContain(text);
+      expect(JSON.stringify(w.push.sent[0])).toContain('"personId":"p1"');
+    }
   });
 });

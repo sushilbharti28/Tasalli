@@ -33,6 +33,21 @@ export function medicineList(doses: AlertDose[]): string {
 type Ctx = { nick: string; time: string; meds: string };
 
 const PUSH: Record<Exclude<AlertJob['kind'], 'evening_summary'>, Record<AppLocale, (c: Ctx, reason?: string) => { title: string; body: string }>> = {
+  // Founder 4 Dec 2026: after the consent call and its retry; again if the family's one more call is not answered.
+  consent_no_answer: {
+    en: (c, reason) => ({
+      title: `${c.nick} didn't pick up`,
+      body: reason === 'daily_cap'
+        ? `We called ${c.nick} 3 times today to ask about reminder calls. You can ask again tomorrow.`
+        : `We called ${c.nick} twice to ask about reminder calls. Open the app to call once more.`,
+    }),
+    hi: (c, reason) => ({
+      title: `${c.nick} ने फ़ोन नहीं उठाया`,
+      body: reason === 'daily_cap'
+        ? `रिमाइंडर कॉल की अनुमति के लिए आज ${c.nick} को 3 बार फ़ोन किया। कल फिर से पूछ सकते हैं।`
+        : `रिमाइंडर कॉल की अनुमति के लिए ${c.nick} को दो बार फ़ोन किया। ऐप खोलकर एक बार और कॉल कर सकते हैं।`,
+    }),
+  },
   dose_missed: {
     en: (c, reason) => ({
       title: `${c.nick}: medicine not confirmed`,
