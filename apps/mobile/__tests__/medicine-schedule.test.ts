@@ -244,7 +244,8 @@ describe('demo server honours repeats', () => {
     };
     const body = {
       kind: 'capsule',
-      stripName: 'Uprise-D3 60K Capsule',
+      stripName: 'Uprise-D3 Capsule',
+      strengthText: '60000 units',
       spokenName: 'vitamin',
       appearance: {
         colourPrimary: 'red',

@@ -414,6 +414,12 @@ route('POST', '/people/:id/consent-call', ({ params }) => {
   p.consentRequestedAt = now();
   return empty(202);
 });
+/** v1.12 (founder 4 Dec 2026): as the server, a strength "<number> <unit>" is required on save. */
+const STRENGTH = /^\d+(\.\d+)?(\/\d+(\.\d+)?)* (mg|mcg|g|ml|units|%)$/;
+const badStrength = (b: MedicineCreate) =>
+  !STRENGTH.test(b.strengthText ?? '')
+    ? json(400, { message: 'strengthText must be "<number> <unit>"' })
+    : null;
 /** Same 409s as the server (founder 2 Dec 2026). */
 function dupConflict(b: MedicineCreate, others: ReturnType<typeof publicMedicine>[]) {
   const d = duplicateOf(
@@ -449,6 +455,8 @@ route('POST', '/people/:id/medicines', ({ params, body }) => {
   const b = body as MedicineCreate;
   if (!b.stripName || !b.spokenName || !b.schedules?.length)
     return json(400, { message: 'missing fields' });
+  const bad = badStrength(b);
+  if (bad) return bad;
   const others = db.medicines.filter((m) => m.personId === p.id && m.active !== false);
   const dup = dupConflict(b, others.map(publicMedicine));
   if (dup) return dup;
@@ -471,6 +479,8 @@ route('PATCH', '/medicines/:id', ({ params, body }) => {
   const others = db.medicines.filter(
     (x) => x.personId === m.personId && x.active !== false && x.id !== m.id,
   );
+  const bad = badStrength(body as MedicineCreate);
+  if (bad) return bad;
   const dup = dupConflict(body as MedicineCreate, others.map(publicMedicine));
   if (dup) return dup;
   Object.assign(m, body);

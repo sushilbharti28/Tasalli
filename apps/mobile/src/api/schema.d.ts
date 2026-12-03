@@ -467,7 +467,7 @@ export interface paths {
                         "application/json": components["schemas"]["MedicineSaved"];
                     };
                 };
-                /** @description code too_many_calls (founder 2 Dec 2026): the change takes the person over the daily call limit (rule 5) and adds calls; body.times lists the call times. code duplicate_medicine: the person already has an active medicine with the same name and strength (case and spaces ignored); code duplicate_spoken_name: another active medicine has the same name on the call. Body has id: the other medicine. */
+                /** @description code too_many_calls (founder 2 Dec 2026): the change takes the person over the daily call limit (rule 5) and adds calls; body.times lists the call times. code duplicate_medicine: the person already has an active medicine with the same name and strength (case and spaces ignored); code duplicate_spoken_name: another active medicine has the same name on the call. code duplicate_strength (D3, founder 3 Dec 2026): the same name with the strength left out on either side, so it may be the same medicine; the family changes that one or adds the strength. Body has id: the other medicine. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -643,7 +643,7 @@ export interface paths {
                         "application/json": components["schemas"]["MedicineSaved"];
                     };
                 };
-                /** @description duplicate_medicine or duplicate_spoken_name, as for POST (the medicine itself is not counted) */
+                /** @description duplicate_medicine, duplicate_spoken_name or duplicate_strength, as for POST (the medicine itself is not counted) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1305,6 +1305,7 @@ export interface components {
         MedicineCreate: {
             kind: components["schemas"]["MedicineKind"];
             stripName: string;
+            /** @description v1.12 (founder 4 Dec 2026): required on POST and PATCH (400 when missing or not "<number> <unit>", e.g. "5 mg", "250 mcg", "50/500 mg"). Units: STRENGTH_UNITS. Medicines saved before v1.12 may have none or free text; they are read back as saved. */
             strengthText?: string;
             spokenName: string;
             /** @description v1.6: required look fields by kind (400 when missing). tablet: colourPrimary, shape, size, keptIn. capsule: colourPrimary, size, keptIn. syrup: keptIn, packColour. A strip (keptIn=strip) also needs packColour. v1.11: a pill bottle (tablet or capsule, keptIn=bottle) needs packColour (bottle; capColour optional); drops: packColour (bottle; capColour optional); inhaler and injection: colourPrimary (the inhaler or pen); sachet: packColour. other: none. */
