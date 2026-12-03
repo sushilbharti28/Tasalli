@@ -303,15 +303,21 @@ function DuplicateNote({
 }) {
   const { t } = useTranslation();
   const med = dup.other.stripName ?? '';
+  // D3: with the strength, so the family sees what is already there ("Glycomet 500 mg").
+  const medFull = [med, dup.other.strengthText ?? ''].join(' ').trim();
   const name = person.nickname ?? '';
   const text =
-    dup.kind === 'medicine'
+    dup.kind === 'medicine' && dup.strength
       ? person.isSelf
-        ? t('dup.medicineSelf', { med })
-        : t('dup.medicine', { name, med })
-      : person.isSelf
-        ? t('dup.spokenSelf', { med, spoken: dup.other.spokenName })
-        : t('dup.spoken', { name, med, spoken: dup.other.spokenName });
+        ? t('dup.strengthSelf', { med: medFull })
+        : t('dup.strength', { name, med: medFull })
+      : dup.kind === 'medicine'
+        ? person.isSelf
+          ? t('dup.medicineSelf', { med })
+          : t('dup.medicine', { name, med })
+        : person.isSelf
+          ? t('dup.spokenSelf', { med, spoken: dup.other.spokenName })
+          : t('dup.spoken', { name, med, spoken: dup.other.spokenName });
   return (
     <View style={{ gap: space.xs }} testID={`dup-${dup.kind}`}>
       <Hint text={text} warn />

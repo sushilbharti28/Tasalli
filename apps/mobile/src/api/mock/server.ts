@@ -427,7 +427,12 @@ function dupConflict(b: MedicineCreate, others: ReturnType<typeof publicMedicine
   if (!d) return null;
   return json(409, {
     statusCode: 409,
-    code: d.kind === 'medicine' ? 'duplicate_medicine' : 'duplicate_spoken_name',
+    code:
+      d.kind === 'spoken'
+        ? 'duplicate_spoken_name'
+        : d.strength
+          ? 'duplicate_strength'
+          : 'duplicate_medicine',
     message: 'duplicate',
     id: d.other.id,
   });

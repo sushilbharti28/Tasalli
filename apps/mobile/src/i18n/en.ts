@@ -731,6 +731,10 @@ const en = {
       '{{name}} already calls {{med}} "{{spoken}}". Use a different name so {{name}} can tell them apart on the call.',
     spokenSelf:
       'You already call {{med}} "{{spoken}}". Use a different name so you can tell them apart on the call.',
+    strength:
+      '{{name}} already has {{med}}. If this is the same medicine, change that one. If it is a different strength, add the strength.',
+    strengthSelf:
+      'You already have {{med}}. If this is the same medicine, change that one. If it is a different strength, add the strength.',
     open: 'Open {{med}}',
   },
   timeline: {
