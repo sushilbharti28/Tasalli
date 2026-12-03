@@ -338,7 +338,7 @@ describe('v1.5 presence check ("can you hear me?")', () => {
     await w.settle();
     expect(w.mom.consent).toBe('pending');
     expect(w.store.consentEvents().map((e) => e.result)).not.toContain('consented');
-    await w.advance(11);
+    await w.advance(21); // founder 4 Dec 2026: the consent retry is 20 minutes later
     expect(w.provider.callsTo(PARENT)).toHaveLength(2);
     expect(w.mom.consent).not.toBe('consented');
   });

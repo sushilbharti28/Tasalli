@@ -59,23 +59,31 @@ describe('consent call', () => {
     expect(w.mom.consent).toBe('pending');
   });
 
-  it('no answer: 2 retries 10 minutes apart, then no alert (founder 3 Dec 2026: the Today card shows it)', async () => {
+  it('no answer: one retry 20 minutes later, then a push; one more Call again, then a "tomorrow" push (founder 4 Dec 2026)', async () => {
     const w = pendingWorld();
     await consentCall(w);
-    await w.advance(9);
+    await w.advance(19);
     expect(w.provider.callsTo(PARENT)).toHaveLength(1);
+    expect(w.queue.alerts).toHaveLength(0);
     await w.advance(2);
     expect(w.provider.callsTo(PARENT)).toHaveLength(2);
-    await w.advance(10);
+    await w.advance(60);
+    expect(w.provider.callsTo(PARENT)).toHaveLength(2); // no third call on its own
+    expect(w.queue.alerts.map((a) => [a.job.kind, a.job.reason])).toEqual([['consent_no_answer', 'can_call_again']]);
+    expect(w.mom.consent).toBe('pending');
+    await consentCall(w); // the family taps "Call again": the 3rd and last call today, no retry after it
     await w.advance(60);
     expect(w.provider.callsTo(PARENT)).toHaveLength(3);
-    expect(w.queue.alerts).toHaveLength(0);
-    expect(w.mom.consent).toBe('pending');
+    expect(w.queue.alerts.map((a) => [a.job.kind, a.job.reason])).toEqual([
+      ['consent_no_answer', 'can_call_again'],
+      ['consent_no_answer', 'daily_cap'],
+    ]);
+    expect(w.store.consentEvents().map((e) => e.result)).toEqual(['no_answer', 'no_answer']);
   });
 
   it('a queued retry is dropped once they answer a "Call again" in between (founder 2 Dec 2026)', async () => {
     const w = pendingWorld();
-    await consentCall(w); // no answer: retry queued for +10 min
+    await consentCall(w); // no answer: retry queued for +20 min
     await w.advance(3);
     w.provider.script(PARENT, { answer: 'answered', inputs: [{ say: 'nahi' }] });
     await consentCall(w); // the family taps "Call again"; this time they answer "nahi"

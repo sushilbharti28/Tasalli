@@ -180,20 +180,38 @@ export async function placeConsent(d: Deps, personId: string, attempt: number, a
   const out = await place(d, { person, to: person.phone, zone: person.timeZone, purpose: 'consent', groupId: null, attempt, language: lang,
     session: question && greeting ? { ...blank, mainText: presencePrompt(greeting, question), fullText: text, presence: { state: 'pending', asks: 0, text: question, next } }
       : { ...blank, mainText: text, fullText: text } });
-  // Founder 3 Dec 2026: no push for an unanswered consent call; the Today consent card shows it.
-  if (out === 'capped') return;
+  if (out === 'capped') return void await consentGaveUp(d, personId);
   if (out === 'failed') await consentUnanswered(d, personId, attempt);
 }
 
+/**
+ * Founder 4 Dec 2026: an unanswered consent call is tried once more, 20 minutes later, while today's 3 consent calls
+ * allow it. Then the family is told (consent_no_answer push; tapping it opens Today on that person).
+ */
 export async function consentUnanswered(d: Deps, personId: string, attempt: number): Promise<void> {
-  if (attempt < RULES.retryCount) {
+  const person = await d.store.getPerson(personId);
+  if (!person) return;
+  const today = await consentCallsToday(d, person);
+  if (attempt < RULES.consentRetryCount && today < RULES.maxConsentCallsPerNumberPerDay) {
     const answers = await d.store.countConsentEvents(personId);
-    await d.queue.add('consent.retry', { personId, attempt: attempt + 1, answers }, { delayMs: RULES.retryGapMinutes * MINUTE, jobId: `cretry_${personId}_${attempt + 1}` });
+    await d.queue.add('consent.retry', { personId, attempt: attempt + 1, answers }, { delayMs: RULES.consentRetryGapMinutes * MINUTE, jobId: `cretry_${personId}_${today}_${attempt + 1}` });
     return;
   }
+  await consentGaveUp(d, personId);
+}
+
+const consentCallsToday = (d: Deps, person: PersonRow) =>
+  d.store.countCallsToPhoneSince(person.phone, localDay(d.clock.now(), person.timeZone).start, 'consent');
+
+/** No answer after our tries: recorded, and the family is told whether they can still call once more today. */
+async function consentGaveUp(d: Deps, personId: string): Promise<void> {
   const person = await d.store.getPerson(personId);
-  if (!person || person.consent !== 'pending') return;
+  if (!person || person.deleted || person.consent !== 'pending') return;
   await d.store.insertConsentEvent({ personId, result: 'no_answer', via: 'key', callId: null });
+  const today = await consentCallsToday(d, person);
+  const day = localDay(d.clock.now(), person.timeZone).date;
+  const reason = today < RULES.maxConsentCallsPerNumberPerDay ? 'can_call_again' : 'daily_cap';
+  await alertFor(d, person, 'consent_no_answer', null, [], `consent_noanswer_${personId}_${day}_${today}`, reason);
 }
 
 export async function placeTest(d: Deps, userId: string): Promise<void> {
