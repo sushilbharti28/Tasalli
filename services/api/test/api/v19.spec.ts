@@ -23,7 +23,7 @@ describe('v1.9: repeats, new kinds, ask again once a day, +91, terms, medicine n
     const id = await person();
     await consent(id);
     const r = await h.http().post(`/people/${id}/medicines`).set(auth(token)).send({
-      kind: 'capsule', stripName: 'Uprise-D3 60K', spokenName: 'vitamin',
+      kind: 'capsule', stripName: 'Uprise-D3', strengthText: '60000 units', spokenName: 'vitamin',
       appearance: { colourPrimary: 'red', size: 'small', keptIn: 'strip', packColour: 'silver' },
       schedules: [{ localTime: '09:00', amountText: '1 capsule', food: 'after', meal: 'breakfast', startDate: '2026-12-01', repeat: { every: 2, unit: 'week' } }],
     }).expect(201);
@@ -33,7 +33,7 @@ describe('v1.9: repeats, new kinds, ask again once a day, +91, terms, medicine n
     expect(doses.map((d) => d.dueAt.slice(0, 10))).toEqual(['2026-12-01']);
     // repeat together with only some weekdays is refused
     const bad = await h.http().post(`/people/${id}/medicines`).set(auth(token)).send({
-      kind: 'tablet', stripName: 'X', spokenName: 'x',
+      kind: 'tablet', stripName: 'X', strengthText: '1 mg', spokenName: 'x',
       appearance: { colourPrimary: 'white', shape: 'round', size: 'small', keptIn: 'loose' },
       schedules: [{ localTime: '21:00', amountText: '1', food: 'after', daysOfWeek: [1, 3], repeat: { every: 1, unit: 'month' } }],
     }).expect(400);
@@ -44,7 +44,7 @@ describe('v1.9: repeats, new kinds, ask again once a day, +91, terms, medicine n
     const id = await person();
     const look: Record<string, object> = { drops: { packColour: 'white' }, inhaler: { colourPrimary: 'blue' }, sachet: { packColour: 'orange' }, injection: { colourPrimary: 'grey' } };
     for (const kind of ['drops', 'inhaler', 'sachet', 'injection']) {
-      const body = { kind, stripName: `M ${kind}`, spokenName: kind, schedules: [{ localTime: '10:00', amountText: '2', food: 'any' }] };
+      const body = { kind, stripName: `M ${kind}`, strengthText: '1 mg', spokenName: kind, schedules: [{ localTime: '10:00', amountText: '2', food: 'any' }] };
       await h.http().post(`/people/${id}/medicines`).set(auth(token)).send(body).expect(400);
       await h.http().post(`/people/${id}/medicines`).set(auth(token)).send({ ...body, appearance: look[kind] }).expect(201);
     }

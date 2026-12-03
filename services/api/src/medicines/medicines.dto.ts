@@ -3,7 +3,7 @@ import {
   ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches,
   Max, MaxLength, Min, MinLength, ValidateNested,
 } from 'class-validator';
-import { MARK_COLOURS, MAX_REPEAT_EVERY, MEALS, MEDICINE_KINDS, NO_MARK, REPEAT_UNITS, type Meal, type RepeatUnitValue } from '@tasalli/contracts';
+import { MARK_COLOURS, MAX_REPEAT_EVERY, MEALS, MEDICINE_KINDS, NO_MARK, REPEAT_UNITS, STRENGTH_PATTERN, type Meal, type RepeatUnitValue } from '@tasalli/contracts';
 import { IsNotBlank } from '../common/validators';
 
 /** v1.9 adds drops, inhaler, sachet, injection (look fields as for other). */
@@ -46,8 +46,8 @@ export class ScheduleInputDto {
 export class MedicineCreateDto {
   @IsIn(KINDS) kind: (typeof KINDS)[number];
   @IsString() @IsNotBlank() @MaxLength(80) stripName: string;
-  /** "5 mg" as printed; never parsed (safety rule 1). */
-  @IsOptional() @IsString() @MaxLength(40) strengthText?: string;
+  /** v1.12 (founder 4 Dec 2026): required, "<number> <unit>" ("5 mg") exactly as entered; never computed (rule 1). */
+  @IsString() @MaxLength(40) @Matches(STRENGTH_PATTERN, { message: 'strengthText must be "<number> <unit>", e.g. "5 mg"' }) strengthText: string;
   @IsString() @IsNotBlank() @MinLength(1) @MaxLength(60) spokenName: string;
   @IsOptional() @ValidateNested() @Type(() => AppearanceDto) appearance?: AppearanceDto;
   @IsOptional() @IsInt() @Min(1) @Max(99) numberLabel?: number | null;
