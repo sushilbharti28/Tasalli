@@ -125,9 +125,25 @@ interface NormalisedSchedule {
   endDate: string | null;
 }
 
-/** "Glycomet  500 " and "glycomet 500" are the same name; strength is part of the name. */
+/** "Glycomet  500 " and "glycomet500" are the same name; strength is part of the name. */
 export function sameNameKey(name: string, strength?: string | null): string {
-  return `${name} ${strength ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+  // All spaces ignored: "Amlodac 5mg" and "Amlodac 5 mg" are the same (founder 4 Dec 2026).
+  return `${name}${strength ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+}
+
+/**
+ * D3 (founder 3-4 Dec 2026): the app has no strength box, so the strength is often typed in the name. The full name
+ * splits at its first digit: "Amlodac 5mg" -> base "amlodac", strength "5mg". Same base with the strength missing on
+ * one side may be the same medicine.
+ */
+export function maybeSameName(a: string, b: string): boolean {
+  const split = (full: string) => {
+    const i = full.search(/\d/);
+    return i < 0 ? { base: full, strength: '' } : { base: full.slice(0, i), strength: full.slice(i) };
+  };
+  const x = split(a);
+  const y = split(b);
+  return x.base !== '' && x.base === y.base && (!x.strength || !y.strength);
 }
 
 @Injectable()
@@ -229,9 +245,7 @@ export class MedicinesService {
     if (same) throw conflictWith('duplicate_medicine', 'This person already has this medicine', same.id);
     // D3 (founder 3 Dec 2026): the same name with the strength left out on either side may be the same medicine.
     // Refused too (duplicate_strength) so the family either changes that one or adds the strength.
-    const name = sameNameKey(dto.stripName);
-    const noStrength = (s?: string | null) => !s || !s.trim();
-    const maybe = others.find((m) => sameNameKey(m.strip_name) === name && (noStrength(dto.strengthText) || noStrength(m.strength_text)));
+    const maybe = others.find((m) => maybeSameName(full, sameNameKey(m.strip_name, m.strength_text)));
     if (maybe) throw conflictWith('duplicate_strength', 'Same name; add the strength if this is a different medicine', maybe.id);
     const spoken = sameNameKey(dto.spokenName);
     const said = others.find((m) => sameNameKey(m.spoken_name) === spoken);

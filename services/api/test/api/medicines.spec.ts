@@ -47,6 +47,14 @@ describe('medicines, look-alike, doses, consent gating', () => {
     const ecosprin = (await addMed(tablet({ stripName: 'Ecosprin', spokenName: 'Khoon patla' })).expect(201)).body.medicine;
     expect((await addMed(tablet({ stripName: 'Ecosprin', strengthText: '75', spokenName: 'Khoon wali' })).expect(409)).body)
       .toMatchObject({ code: 'duplicate_strength', id: ecosprin.id });
+    // Founder 4 Dec 2026: the strength typed in the name, spaces left out, is still the same medicine.
+    const amlodac = (await addMed(tablet({ stripName: 'Amlodac', strengthText: '5 mg', spokenName: 'BP' })).expect(201)).body.medicine;
+    expect((await addMed(tablet({ stripName: 'amlodac 5MG', spokenName: 'BP 2' })).expect(409)).body)
+      .toMatchObject({ code: 'duplicate_medicine', id: amlodac.id });
+    expect((await addMed(tablet({ stripName: 'Amlodac', spokenName: 'BP 3' })).expect(409)).body)
+      .toMatchObject({ code: 'duplicate_strength', id: amlodac.id });
+    await addMed(tablet({ stripName: 'Amlodac 10mg', spokenName: 'BP 4' })).expect(201); // other strength: fine
+    await addMed(tablet({ stripName: 'Amlodac AT', spokenName: 'BP 5' })).expect(201); // other name: fine
     const said = await addMed(tablet({ stripName: 'Amlong', spokenName: 'sugar  WALI' })).expect(409);
     expect(said.body).toMatchObject({ code: 'duplicate_spoken_name', id: first.id });
     const amlong = (await addMed(tablet({ stripName: 'Amlong', spokenName: 'BP wali' })).expect(201)).body.medicine;
