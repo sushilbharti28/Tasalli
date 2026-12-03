@@ -47,6 +47,7 @@ describe('add a medicine (flow v2)', () => {
       disabled: true,
     });
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'BP ki goli');
+    await fireEvent.changeText(screen.getByTestId('strength'), '5');
     await press('med-next');
 
     expect(screen.getByTestId('add-med-looks')).toBeTruthy();
@@ -128,6 +129,7 @@ describe('add a medicine (flow v2)', () => {
     await press('name-add-as');
     await settle();
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'vitamin');
+    await fireEvent.changeText(screen.getByTestId('strength'), '5');
     await press('med-next');
     await press('kind-sachet');
     await press('bottle-white');
@@ -152,6 +154,7 @@ describe('add a medicine (flow v2)', () => {
     await press('name-add-as');
     await settle();
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'calcium');
+    await fireEvent.changeText(screen.getByTestId('strength'), '5');
     await press('med-next');
     await press('kind-drops');
     await press('bottle-white');
@@ -169,6 +172,7 @@ describe('add a medicine (flow v2)', () => {
     await press('name-add-as');
     await settle();
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'calcium');
+    await fireEvent.changeText(screen.getByTestId('strength'), '5');
     await press('med-next');
     await press('kind-tablet');
     await press('colour-white');
@@ -212,6 +216,7 @@ describe('add a medicine (flow v2)', () => {
     await press('name-add-as');
     await settle();
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'calcium');
+    await fireEvent.changeText(screen.getByTestId('strength'), '5');
     await press('med-next');
     await press('kind-capsule');
     await press('colour-white');
@@ -236,6 +241,7 @@ describe('add a medicine (flow v2)', () => {
     await press('name-add-as');
     await settle();
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'pet wali');
+    await fireEvent.changeText(screen.getByTestId('strength'), '5');
     await press('med-next');
     await press('kind-tablet');
     await press('colour-white');
@@ -268,6 +274,7 @@ describe('add a medicine (flow v2)', () => {
     await press('name-add-as');
     await settle();
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'antibiotic');
+    await fireEvent.changeText(screen.getByTestId('strength'), '5');
     await press('med-next');
     await press('kind-tablet');
     await press('colour-white');
@@ -315,6 +322,7 @@ describe('add a medicine (flow v2)', () => {
     await press('name-add-as');
     await settle();
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'allergy');
+    await fireEvent.changeText(screen.getByTestId('strength'), '5');
     await press('med-next');
     await press('kind-tablet');
     await press('colour-white');

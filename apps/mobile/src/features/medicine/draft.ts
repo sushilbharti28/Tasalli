@@ -47,11 +47,32 @@ export const SHAPES: Shape[] = ['round', 'oval', 'long', 'square'];
 export const SIZES: Size[] = ['very_small', 'small', 'large'];
 export const MARKINGS: Marking[] = ['plain', 'line', 'letters', 'unknown'];
 
+/**
+ * Strength (founder 4 Dec 2026): a required number with a unit, mg already chosen. Saved as "<number> <unit>",
+ * exactly as entered (rule 1). "50/500" is allowed for two-medicine tablets.
+ */
+export const STRENGTH_UNITS = ['mg', 'mcg', 'g', 'ml', 'units', '%'] as const;
+export type StrengthUnit = (typeof STRENGTH_UNITS)[number];
+export const STRENGTH_NUMBER = /^\d+(\.\d+)?(\/\d+(\.\d+)?)*$/;
+export const strengthOf = (d: Pick<MedicineDraft, 'strengthText' | 'strengthUnit'>) =>
+  d.strengthText.trim() ? `${d.strengthText.trim()} ${d.strengthUnit ?? 'mg'}` : '';
+/** "500 mg", "500mg", "500" (mg) -> number and unit; anything else -> null (the family enters it again). */
+export function parseStrength(text?: string | null): { number: string; unit: StrengthUnit } | null {
+  const m = /^\s*([\d./]+)\s*([a-z%]*)\s*$/i.exec(text ?? '');
+  if (!m || !STRENGTH_NUMBER.test(m[1]!)) return null;
+  const unit = (m[2] || 'mg').toLowerCase();
+  return (STRENGTH_UNITS as readonly string[]).includes(unit)
+    ? { number: m[1]!, unit: unit as StrengthUnit }
+    : null;
+}
+
 export interface MedicineDraft {
   kind?: MedicineKind;
   // name
   stripName: string;
+  /** The number only; the unit is strengthUnit. */
   strengthText: string;
+  strengthUnit?: StrengthUnit;
   spokenName: string;
   // looks: tablet / capsule
   colourPrimary?: string;
@@ -94,6 +115,7 @@ export function emptyDraft(startDate: string): MedicineDraft {
   return {
     stripName: '',
     strengthText: '',
+    strengthUnit: 'mg',
     spokenName: '',
     description: '',
     amountText: '',
@@ -167,6 +189,7 @@ export function validateStep(step: StepId, d: MedicineDraft): StepErrors {
   switch (step) {
     case 'name':
       need('stripName', d.stripName.trim().length >= 2, 'required');
+      need('strengthText', STRENGTH_NUMBER.test(d.strengthText.trim()), 'required');
       need('spokenName', d.spokenName.trim(), 'required');
       break;
     case 'looks':
@@ -349,7 +372,7 @@ export function toMedicineCreate(d: MedicineDraft): MedicineCreate {
     // Contracts v1.9: drops / inhaler / sachet / injection are kinds of their own.
     kind: kind === 'other' && d.form ? d.form : kind,
     stripName: d.stripName.trim(),
-    ...(d.strengthText.trim() ? { strengthText: d.strengthText.trim() } : {}),
+    ...(strengthOf(d) ? { strengthText: strengthOf(d) } : {}),
     spokenName: d.spokenName.trim(),
     appearance: stripUndefined(appearance),
     numberLabel: d.numberLabel ?? null,

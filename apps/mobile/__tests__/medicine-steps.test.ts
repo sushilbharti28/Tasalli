@@ -5,15 +5,19 @@ import {
   dosageLabel,
   doseSteps,
   formatDose,
+  parseStrength,
   progress,
   setKind,
   stepsFor,
+  strengthOf,
   toMedicineCreate,
   validateStep,
 } from '@/features/medicine/draft';
 import { addTime } from '@/features/medicine/schedule';
 import { findLookAlikes } from '@/features/medicine/lookalike';
 import { buildPreviewText } from '@/features/medicine/preview';
+import { duplicateOf } from '@/features/medicine/edit';
+import type { Medicine } from '@/api/types';
 
 describe('medicine steps branch by kind', () => {
   it('flow v2 order; syrup skips "how it is kept"', () => {
@@ -43,6 +47,7 @@ describe('medicine steps branch by kind', () => {
     const d = emptyDraft('2027-01-18');
     expect(Object.keys(validateStep('name', { ...d, stripName: 'A' }))).toEqual([
       'stripName',
+      'strengthText',
       'spokenName',
     ]);
     expect(Object.keys(validateStep('looks', d))).toEqual(['kind']);
@@ -171,5 +176,39 @@ describe('dosage on screens (founder 1 Dec 2026)', () => {
     expect(dosageLabel('7.5 ml', words)).toBe('7.5 ml');
     expect(dosageLabel('1½ chammach', words)).toBe('1½ chammach');
     expect(dosageLabel('aadhi goli', words)).toBe('aadhi goli');
+  });
+});
+
+describe('strength: a number with a unit, mg already chosen (founder 4 Dec 2026)', () => {
+  it('reads saved text back, saves "<number> <unit>", and matches "5" with mg to "5 mg"', () => {
+    expect(parseStrength('500 mg')).toEqual({ number: '500', unit: 'mg' });
+    expect(parseStrength('250MCG')).toEqual({ number: '250', unit: 'mcg' });
+    expect(parseStrength('500')).toEqual({ number: '500', unit: 'mg' });
+    expect(parseStrength('50/500 mg')).toEqual({ number: '50/500', unit: 'mg' });
+    expect(parseStrength('as printed')).toBeNull();
+    expect(strengthOf({ strengthText: '5', strengthUnit: 'mg' })).toBe('5 mg');
+    expect(strengthOf({ strengthText: '', strengthUnit: 'mg' })).toBe('');
+    const meds = [
+      { id: 'a', stripName: 'Amlodac', strengthText: '5 mg', spokenName: 'BP', active: true },
+    ] as Medicine[];
+    const d = (n: string, unit: 'mg' | 'mcg') => ({
+      stripName: 'Amlodac',
+      strengthText: n,
+      strengthUnit: unit,
+      spokenName: 'x',
+    });
+    expect(duplicateOf(d('5', 'mg'), meds)).toMatchObject({ kind: 'medicine', other: { id: 'a' } });
+    expect(duplicateOf(d('5', 'mcg'), meds)).toBeNull();
+    expect(duplicateOf(d('10', 'mg'), meds)).toBeNull();
+    expect(
+      Object.keys(
+        validateStep('name', {
+          ...emptyDraft('2027-01-18'),
+          stripName: 'Amlodac',
+          strengthText: '5 mg',
+          spokenName: 'x',
+        }),
+      ),
+    ).toEqual(['strengthText']);
   });
 });

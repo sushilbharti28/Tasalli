@@ -313,8 +313,8 @@ function DuplicateNote({
         : t('dup.strength', { name, med: medFull })
       : dup.kind === 'medicine'
         ? person.isSelf
-          ? t('dup.medicineSelf', { med })
-          : t('dup.medicine', { name, med })
+          ? t('dup.medicineSelf', { med: medFull })
+          : t('dup.medicine', { name, med: medFull })
         : person.isSelf
           ? t('dup.spokenSelf', { med, spoken: dup.other.spokenName })
           : t('dup.spoken', { name, med, spoken: dup.other.spokenName });
