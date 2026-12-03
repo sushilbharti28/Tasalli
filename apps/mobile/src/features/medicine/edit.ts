@@ -132,7 +132,25 @@ export function draftFromMedicine(m: Medicine, today: string): MedicineDraft {
 
 /** Same rule as the server: name + strength, ignoring case and spaces. */
 export function sameNameKey(name: string, strength?: string | null): string {
-  return `${name} ${strength ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+  // All spaces ignored: "Amlodac 5mg" and "Amlodac 5 mg" are the same (founder 4 Dec 2026).
+  return `${name}${strength ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+}
+
+/**
+ * D3 (founder 3-4 Dec 2026): the app has no strength box, so the strength is often typed in the name. The full name
+ * splits at its first digit: "Amlodac 5mg" -> base "amlodac", strength "5mg". Same base with the strength missing on
+ * one side may be the same medicine.
+ */
+export function maybeSameName(a: string, b: string): boolean {
+  const split = (full: string) => {
+    const i = full.search(/\d/);
+    return i < 0
+      ? { base: full, strength: '' }
+      : { base: full.slice(0, i), strength: full.slice(i) };
+  };
+  const x = split(a);
+  const y = split(b);
+  return x.base !== '' && x.base === y.base && (!x.strength || !y.strength);
 }
 
 /** strength: same name, the strength left out on one side (D3): maybe the same medicine, so the family is asked. */
@@ -150,11 +168,8 @@ export function duplicateOf(
     const same = others.find((m) => sameNameKey(m.stripName ?? '', m.strengthText) === full);
     if (same) return { kind: 'medicine', other: same };
     // D3 (founder 3 Dec 2026): same name with the strength left out on either side (server 409 duplicate_strength).
-    const name = sameNameKey(d.stripName);
-    const blank = (x?: string | null) => !x || !x.trim();
-    const maybe = others.find(
-      (m) =>
-        sameNameKey(m.stripName ?? '') === name && (blank(d.strengthText) || blank(m.strengthText)),
+    const maybe = others.find((m) =>
+      maybeSameName(full, sameNameKey(m.stripName ?? '', m.strengthText)),
     );
     if (maybe) return { kind: 'medicine', other: maybe, strength: true };
   }

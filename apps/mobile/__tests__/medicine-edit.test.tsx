@@ -223,6 +223,18 @@ describe('edit helpers', () => {
       other: { id: 'a' },
     });
     expect(duplicateOf(d('Amlong', 'sugar  WALI'), meds)?.kind).toBe('spoken');
+    // Founder 4 Dec 2026: strength typed in the name, spaces left out: still the same medicine.
+    expect(duplicateOf(d('Glycomet 500mg'), meds)).toMatchObject({
+      kind: 'medicine',
+      other: { id: 'a' },
+    });
+    expect(duplicateOf(d('Glycomet 500mg'), meds)?.strength).toBeUndefined();
+    const typed = [
+      { id: 'c', stripName: 'Amlodac 5mg', spokenName: 'BP', active: true },
+    ] as Medicine[];
+    expect(duplicateOf(d('amlodac'), typed)).toMatchObject({ strength: true, other: { id: 'c' } });
+    expect(duplicateOf(d('Amlodac 10 mg'), typed)).toBeNull();
+    expect(duplicateOf(d('Amlodac AT'), typed)).toBeNull();
     expect(duplicateOf(d('Glycomet 500 mg', 'Sugar wali'), meds, 'a')).toBeNull();
     expect(duplicateOf(d('Old', 'purani'), meds)).toBeNull();
   });
