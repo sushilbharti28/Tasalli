@@ -8,6 +8,7 @@ import { DayBar, Timeline } from '@/components/DayTimeline';
 import { ConsentCard } from '@/components/ConsentCard';
 import { MAX_PEOPLE, PersonTabs } from '@/components/PersonTabs';
 import { useAuth } from '@/auth/AuthContext';
+import { notSetUp } from '@/features/consent/state';
 import { consentCard, noticeYes, type ConsentDays } from '@/features/consent/today';
 import {
   AppText,
@@ -221,25 +222,34 @@ function Everyone({ onAdd }: { onAdd: () => void }) {
   const rows = [...data].sort((a, b) => b.missed - a.missed);
   return (
     <View style={{ gap: space.md }} testID="everyone">
-      {rows.map(({ person: p, done, total, missed }) => (
-        <Pressable
-          key={p.id}
-          onPress={() => p.id && select(p.id)}
-          accessibilityRole="button"
-          testID={`everyone-${p.nickname}`}
-        >
-          <Card style={missed ? { borderColor: colors.missed, borderWidth: 2 } : undefined}>
-            <AppText variant="title">{p.nickname}</AppText>
-            <AppText variant="muted">
-              {missed
-                ? t('people.missed', { count: missed })
-                : total
-                  ? t('people.done', { done, total })
-                  : t('people.noneToday')}
-            </AppText>
-          </Card>
-        </Pressable>
-      ))}
+      {rows.map(({ person: p, done, total, missed }) => {
+        const notYet = notSetUp(p);
+        return (
+          <Pressable
+            key={p.id}
+            onPress={() => p.id && select(p.id)}
+            accessibilityRole="button"
+            testID={`everyone-${p.nickname}`}
+          >
+            <Card style={missed ? { borderColor: colors.missed, borderWidth: 2 } : undefined}>
+              <AppText variant="title">{p.nickname}</AppText>
+              {notYet ? (
+                <AppText style={{ color: colors.calling }} testID={`not-set-up-${p.nickname}`}>
+                  {t(`people.notSetUp.${notYet}`, { name: p.nickname })}
+                </AppText>
+              ) : (
+                <AppText variant="muted">
+                  {missed
+                    ? t('people.missed', { count: missed })
+                    : total
+                      ? t('people.done', { done, total })
+                      : t('people.noneToday')}
+                </AppText>
+              )}
+            </Card>
+          </Pressable>
+        );
+      })}
       <AppText variant="muted">{t('people.count', { n: people.length, max: MAX_PEOPLE })}</AppText>
       {people.length < MAX_PEOPLE ? (
         <Button

@@ -91,7 +91,7 @@ export function ConsentCard({
 
   const title = {
     calling: t('today.consent.calling', { name }),
-    waiting: t('today.consent.waiting', { name }),
+    waiting: t('people.notSetUp.waiting', { name }),
     yesToday: t('today.consent.yes', { name }),
     declined: t('today.consent.declined', { name }),
     optedOut: t('today.consent.optedOut', { name }),
@@ -176,7 +176,8 @@ export function ConsentCard({
           testID="consent-other-number"
         />
       ) : null}
-      {card.kind === 'declined' || card.kind === 'optedOut' ? (
+      {/* D5: Remove also while waiting (a wrong number, or they won't answer), always asked first. */}
+      {card.kind === 'waiting' || card.kind === 'declined' || card.kind === 'optedOut' ? (
         confirmRemove ? (
           <View style={{ gap: space.sm }}>
             <AppText>{t('today.consent.removeSure', { name })}</AppText>

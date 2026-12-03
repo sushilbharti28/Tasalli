@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { notSetUp } from '@/features/consent/state';
 import { usePeople } from '@/people/PeopleContext';
 import { colors, radius, space, touch } from '@/theme';
 
@@ -11,7 +12,13 @@ export const MAX_PEOPLE = 4;
  * Person switcher (Papa / Maa / …). On Today (founder 1 Dec 2026) it also has "+ Add" (hidden at 4 people), and
  * tapping the selected person again deselects them, which shows everyone.
  */
-export function PersonTabs({ onAdd, allowDeselect }: { onAdd?: () => void; allowDeselect?: boolean }) {
+export function PersonTabs({
+  onAdd,
+  allowDeselect,
+}: {
+  onAdd?: () => void;
+  allowDeselect?: boolean;
+}) {
   const { t } = useTranslation();
   const { people, selectedId, select, everyone, showEveryone } = usePeople();
   const canAdd = !!onAdd && people.length < MAX_PEOPLE;
@@ -25,12 +32,15 @@ export function PersonTabs({ onAdd, allowDeselect }: { onAdd?: () => void; allow
     >
       {people.map((p) => {
         const sel = p.id === selectedId && !(allowDeselect && everyone);
+        const waiting = !!notSetUp(p);
         return (
           <Pressable
             key={p.id}
             accessibilityRole="tab"
             accessibilityState={{ selected: sel }}
-            accessibilityLabel={p.nickname}
+            accessibilityLabel={
+              waiting ? t('people.notSetUpA11y', { name: p.nickname }) : p.nickname
+            }
             onPress={() => (sel && allowDeselect ? showEveryone() : p.id && select(p.id))}
             style={[styles.tab, sel && styles.tabSel]}
             testID={`person-tab-${p.nickname}`}
@@ -38,6 +48,7 @@ export function PersonTabs({ onAdd, allowDeselect }: { onAdd?: () => void; allow
             <Text style={[styles.text, sel && styles.textSel]}>
               {sel ? '✓ ' : ''}
               {p.nickname}
+              {waiting ? ' ⏳' : ''}
             </Text>
           </Pressable>
         );

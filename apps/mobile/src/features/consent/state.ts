@@ -1,6 +1,19 @@
 import type { Person } from '@/api/types';
 import { getJson, KEYS, setJson } from '@/lib/storage';
 
+/**
+ * D5 (founder 3-4 Dec 2026): a loved one without a yes is "not set up yet": no reminder calls. The chip gets ⏳ and
+ * Today, the everyone view and the person page say why. null = set up (or it's you).
+ */
+export function notSetUp(
+  p: Pick<Person, 'isSelf' | 'consent'>,
+): 'waiting' | 'declined' | 'optedOut' | null {
+  if (p.isSelf || p.consent === 'consented') return null;
+  if (p.consent === 'declined') return 'declined';
+  if (p.consent === 'opted_out') return 'optedOut';
+  return 'waiting';
+}
+
 export type ConsentView = 'calling' | 'waiting' | 'confirmed' | 'declined' | 'opted_out';
 
 /** How long after placing a consent call we show "calling" before "no answer yet". */
