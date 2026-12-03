@@ -227,6 +227,12 @@ export class MedicinesService {
     const full = sameNameKey(dto.stripName, dto.strengthText);
     const same = others.find((m) => sameNameKey(m.strip_name, m.strength_text) === full);
     if (same) throw conflictWith('duplicate_medicine', 'This person already has this medicine', same.id);
+    // D3 (founder 3 Dec 2026): the same name with the strength left out on either side may be the same medicine.
+    // Refused too (duplicate_strength) so the family either changes that one or adds the strength.
+    const name = sameNameKey(dto.stripName);
+    const noStrength = (s?: string | null) => !s || !s.trim();
+    const maybe = others.find((m) => sameNameKey(m.strip_name) === name && (noStrength(dto.strengthText) || noStrength(m.strength_text)));
+    if (maybe) throw conflictWith('duplicate_strength', 'Same name; add the strength if this is a different medicine', maybe.id);
     const spoken = sameNameKey(dto.spokenName);
     const said = others.find((m) => sameNameKey(m.spoken_name) === spoken);
     if (said) throw conflictWith('duplicate_spoken_name', 'Another medicine already has this name on the call', said.id);
