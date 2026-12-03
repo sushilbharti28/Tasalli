@@ -43,6 +43,8 @@ import {
   SHAPES,
   SIZES,
   setKind,
+  STRENGTH_UNITS,
+  strengthOf,
   V1_KINDS,
   type KeptIn,
   type MeasuredWith,
@@ -309,12 +311,24 @@ export function NameStep({ draft, update, person }: MedStepProps) {
         <Label text={t('addMed.name.strength')} />
         <Input
           value={draft.strengthText}
-          onChangeText={(v) => update({ strengthText: v })}
+          onChangeText={(v) => update({ strengthText: v.replace(/[^\d./]/g, '') })}
           placeholder={t('addMed.name.strengthHint')}
-          autoCorrect={false}
+          keyboardType="decimal-pad"
           accessibilityLabel={t('addMed.name.strength')}
           testID="strength"
         />
+        <ChipRow>
+          {STRENGTH_UNITS.map((u) => (
+            <Chip
+              key={u}
+              label={t(`addMed.name.unit.${u}`)}
+              picked={(draft.strengthUnit ?? 'mg') === u}
+              role="radio"
+              onPress={() => update({ strengthUnit: u })}
+              testID={`unit-${u}`}
+            />
+          ))}
+        </ChipRow>
       </View>
       <View style={{ gap: 6 }}>
         <Label text={t('med.spokenName', { name: person.nickname })} />
@@ -1277,7 +1291,7 @@ export function CheckStep({
       <View style={s.card}>
         <Row
           label={t('addMed.check.nameRow')}
-          value={[d.stripName, d.strengthText].join(' ').trim()}
+          value={[d.stripName, strengthOf(d)].join(' ').trim()}
           onChange={() => goTo('name')}
           testID="change-name"
         />

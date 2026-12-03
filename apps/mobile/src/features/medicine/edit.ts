@@ -10,6 +10,8 @@ import type { Meal } from '@/lib/meals';
 import {
   emptyDraft,
   OTHER_FORMS,
+  parseStrength,
+  strengthOf,
   type MeasuredWith,
   type MedicineDraft,
   type OtherForm,
@@ -51,7 +53,9 @@ export function draftFromMedicine(m: Medicine, today: string): MedicineDraft {
   d.kind = isForm ? 'other' : kind;
   if (isForm) d.form = kind as OtherForm;
   d.stripName = m.stripName ?? '';
-  d.strengthText = m.strengthText ?? '';
+  const strength = parseStrength(m.strengthText);
+  d.strengthText = strength?.number ?? '';
+  d.strengthUnit = strength?.unit ?? 'mg';
   d.spokenName = m.spokenName ?? '';
   if (kind === 'tablet' || kind === 'capsule') {
     d.colourPrimary = a.colourPrimary;
@@ -158,12 +162,15 @@ export type Duplicate = { kind: 'medicine' | 'spoken'; other: Medicine; strength
 
 /** Another active medicine of this person with the same name, or the same name on the call (founder 2 Dec 2026). */
 export function duplicateOf(
-  d: Pick<MedicineDraft, 'stripName' | 'strengthText' | 'spokenName'>,
+  d: Pick<MedicineDraft, 'stripName' | 'strengthText' | 'spokenName'> & {
+    strengthUnit?: MedicineDraft['strengthUnit'];
+  },
   meds: Medicine[],
   selfId?: string,
 ): Duplicate | null {
   const others = meds.filter((m) => m.active !== false && m.id !== selfId);
-  const full = sameNameKey(d.stripName, d.strengthText);
+  // From the add screen the unit is apart ("5" + mg); from a saved body it is already in the text.
+  const full = sameNameKey(d.stripName, d.strengthUnit ? strengthOf(d) : d.strengthText);
   if (d.stripName.trim()) {
     const same = others.find((m) => sameNameKey(m.stripName ?? '', m.strengthText) === full);
     if (same) return { kind: 'medicine', other: same };

@@ -301,7 +301,7 @@ describe('medicine page, change and stop', () => {
     await open(`/person/${papa.id}/medicine/new`);
     await fireEvent.changeText(screen.getByTestId('med-name'), 'Glycomet 500 MG');
     await fireEvent.changeText(screen.getByTestId('spoken-name'), 'raat wali');
-    expect(screen.getByText('Papa already has Glycomet. Change that one instead.')).toBeTruthy();
+    expect(screen.getByText('Papa already has Glycomet 500 mg. Change that one instead.')).toBeTruthy();
     expect(disabled('med-next')).toBe(true);
     await press('dup-open');
     await settle();
