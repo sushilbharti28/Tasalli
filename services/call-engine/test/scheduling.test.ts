@@ -173,7 +173,7 @@ describe('v1.7 E: sweeper', () => {
 
 describe('v1.7 G: evening summary after the last dose', () => {
   it('last dose 21:30: the summary goes at 22:30, not 20:00', async () => {
-    const w = world('2026-03-10T03:29:00Z');
+    const w = world('2026-03-10T03:29:00Z', { eveningSummary: true });
     w.med('Night', '21:30');
     await planned(w);
     const job = w.queue.pendingJobs().filter((j) => j.name === 'summary.evening').at(-1)!;
@@ -181,12 +181,12 @@ describe('v1.7 G: evening summary after the last dose', () => {
     expect(new Date(at.getTime() + 330 * MINUTE).toISOString().slice(11, 16)).toBe('22:30');
   });
   it('no late doses: still 20:00; never after 23:30', async () => {
-    const w = world('2026-03-10T03:29:00Z');
+    const w = world('2026-03-10T03:29:00Z', { eveningSummary: true });
     w.med('Morning', '09:00');
     await planned(w);
     const job = w.queue.pendingJobs().filter((j) => j.name === 'summary.evening').at(-1)!;
     expect(new Date(new Date((job.data as { at: string }).at).getTime() + 330 * MINUTE).toISOString().slice(11, 16)).toBe('20:00');
-    const late = world('2026-03-10T03:29:00Z');
+    const late = world('2026-03-10T03:29:00Z', { eveningSummary: true });
     late.med('Very late', '23:15');
     await planned(late);
     const j2 = late.queue.pendingJobs().filter((j) => j.name === 'summary.evening').at(-1)!;

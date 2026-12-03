@@ -62,7 +62,8 @@ export async function start() {
     scripts: new ScriptLibrary(env.SCRIPTS_DIR || DEFAULT_SCRIPTS_DIR, log), clock: systemClock, log,
     config: defaultConfig({ callerId: env.CALLER_ID || env.TWILIO_FROM_NUMBER || '+910000000000', publicBaseUrl: base,
       // The provider plan's limits (Twilio starts at 1 call per second). Calls wait on our side instead of failing at the provider.
-      maxCallsPerSecond: positiveInt(env.MAX_CALLS_PER_SECOND, 1), maxConcurrentCalls: positiveInt(env.MAX_CONCURRENT_CALLS, 20) }),
+      maxCallsPerSecond: positiveInt(env.MAX_CALLS_PER_SECOND, 1), maxConcurrentCalls: positiveInt(env.MAX_CONCURRENT_CALLS, 20),
+      eveningSummary: env.EVENING_SUMMARY === 'on' }),
   });
   if (queue instanceof BullQueues) {
     queue.startWorker((n, data) => engine.handleJob(n, data), log);

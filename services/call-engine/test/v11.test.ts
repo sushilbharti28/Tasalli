@@ -212,8 +212,19 @@ describe('billing gate', () => {
 });
 
 describe('evening summary', () => {
+  it('D11 (founder 3 Dec 2026): off by default, nothing is planned or sent at 8 pm', async () => {
+    const w = world('2026-03-10T03:29:00Z');
+    w.med('Amlodac', '09:00');
+    await w.queue.add('schedule.replan', { personId: w.mom.id });
+    await w.settle();
+    expect(w.queue.pendingJobs().filter((j) => j.name === 'summary.evening')).toHaveLength(0);
+    await w.engine.handleJob('summary.evening', { personId: w.mom.id, localDate: '2026-03-10' });
+    await w.advance(24 * 60);
+    expect(w.queue.alerts.filter((a) => a.job.kind === 'evening_summary')).toHaveLength(0);
+  });
+
   it('one evening_summary per person at 20:00 in the parent zone, with localDate; replans do not duplicate it', async () => {
-    const w = world('2026-03-10T03:29:00Z'); // 08:59 IST
+    const w = world('2026-03-10T03:29:00Z', { eveningSummary: true }); // 08:59 IST
     await planned(w);
     await planned(w);
     await w.advance(60 * 11 - 1); // 19:58 IST
@@ -229,7 +240,7 @@ describe('evening summary', () => {
   });
 
   it('uses the parent time zone (America/New_York 20:00, not IST)', async () => {
-    const w = world('2026-03-10T10:00:00Z');
+    const w = world('2026-03-10T10:00:00Z', { eveningSummary: true });
     w.mom.timeZone = 'America/New_York'; // 06:00 EDT... DST began 8 March: UTC-4
     w.store.state.people.get(w.mom.id)!.timeZone = 'America/New_York';
     await planned(w);
@@ -240,7 +251,7 @@ describe('evening summary', () => {
   });
 
   it('not emitted for a paused or not-entitled person', async () => {
-    const w = world();
+    const w = world(undefined, { eveningSummary: true });
     w.store.state.subscriptions.length = 0;
     await planned(w);
     await w.advance(60 * 13);
