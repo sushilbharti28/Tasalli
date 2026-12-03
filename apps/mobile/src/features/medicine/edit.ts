@@ -135,7 +135,8 @@ export function sameNameKey(name: string, strength?: string | null): string {
   return `${name} ${strength ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-export type Duplicate = { kind: 'medicine' | 'spoken'; other: Medicine };
+/** strength: same name, the strength left out on one side (D3): maybe the same medicine, so the family is asked. */
+export type Duplicate = { kind: 'medicine' | 'spoken'; other: Medicine; strength?: boolean };
 
 /** Another active medicine of this person with the same name, or the same name on the call (founder 2 Dec 2026). */
 export function duplicateOf(
@@ -148,6 +149,14 @@ export function duplicateOf(
   if (d.stripName.trim()) {
     const same = others.find((m) => sameNameKey(m.stripName ?? '', m.strengthText) === full);
     if (same) return { kind: 'medicine', other: same };
+    // D3 (founder 3 Dec 2026): same name with the strength left out on either side (server 409 duplicate_strength).
+    const name = sameNameKey(d.stripName);
+    const blank = (x?: string | null) => !x || !x.trim();
+    const maybe = others.find(
+      (m) =>
+        sameNameKey(m.stripName ?? '') === name && (blank(d.strengthText) || blank(m.strengthText)),
+    );
+    if (maybe) return { kind: 'medicine', other: maybe, strength: true };
   }
   const spoken = sameNameKey(d.spokenName);
   if (spoken) {

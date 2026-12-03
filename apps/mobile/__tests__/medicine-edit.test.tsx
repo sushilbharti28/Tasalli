@@ -216,11 +216,16 @@ describe('edit helpers', () => {
     });
     expect(duplicateOf(d('glycomet  500 MG'), meds)?.kind).toBe('medicine');
     expect(duplicateOf(d('Glycomet', 'x', '1000 mg'), meds)).toBeNull();
+    // D3: no strength on one side may be the same medicine: the family is asked.
+    expect(duplicateOf(d('glycomet'), meds)).toMatchObject({
+      kind: 'medicine',
+      strength: true,
+      other: { id: 'a' },
+    });
     expect(duplicateOf(d('Amlong', 'sugar  WALI'), meds)?.kind).toBe('spoken');
     expect(duplicateOf(d('Glycomet 500 mg', 'Sugar wali'), meds, 'a')).toBeNull();
     expect(duplicateOf(d('Old', 'purani'), meds)).toBeNull();
   });
-
 });
 
 describe('medicine page, change and stop', () => {
