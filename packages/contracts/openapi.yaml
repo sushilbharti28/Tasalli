@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tasalli API
-  version: 0.1.11-draft
+  version: 0.1.12-draft
   description: >
     Version 1 API for the child app and admin console. DRAFT: needs founder approval
     before agents build against it. Field names mirror packages/contracts/schema.sql.
@@ -229,7 +229,10 @@ components:
       properties:
         kind: { $ref: '#/components/schemas/MedicineKind' }
         stripName: { type: string }
-        strengthText: { type: string }
+        strengthText:
+          type: string
+          pattern: '^\d+(\.\d+)?(/\d+(\.\d+)?)* (mg|mcg|g|ml|units|%)$'
+          description: 'v1.12 (founder 4 Dec 2026): required on POST and PATCH (400 when missing or not "<number> <unit>", e.g. "5 mg", "250 mcg", "50/500 mg"). Units: STRENGTH_UNITS. Medicines saved before v1.12 may have none or free text; they are read back as saved.'
         spokenName: { type: string }
         appearance:
           allOf: [{ $ref: '#/components/schemas/Appearance' }]
