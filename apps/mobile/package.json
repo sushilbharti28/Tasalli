@@ -10,7 +10,8 @@
     "gen:api": "openapi-typescript ../../packages/contracts/openapi.yaml -o src/api/schema.d.ts",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test": "jest"
+    "test": "jest",
+    "build": "expo export --platform web --output-dir dist/web"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.18",
