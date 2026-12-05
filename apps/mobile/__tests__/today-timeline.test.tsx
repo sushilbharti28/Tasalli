@@ -180,7 +180,7 @@ describe('Call Papa (founder 3 Dec 2026): the family calls from their own phone;
     );
     await settle();
     expect(screen.queryByTestId('timeline-call-09:30')).toBeNull();
-    expect(screen.getByTestId('timeline-next-due-09:30')).toBeTruthy();
+    expect(screen.queryByText(/next dose/i)).toBeNull(); // founder 5 Dec 2026: no note, the button just goes
     expect(screen.getByTestId('timeline-mark-09:30')).toBeTruthy(); // Mark as taken stays
   });
   it('"Me" (no person to call): only Mark as taken', async () => {
