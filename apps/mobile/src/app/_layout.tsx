@@ -66,12 +66,14 @@ function AppStack({ signedIn, storySeen }: { signedIn: boolean; storySeen: boole
 }
 
 /**
- * Signed in: while the account has nobody added, the setup questions open instead of the tabs.
- * If the list can't be loaded, the tabs open and show their own error with a retry.
+ * Signed in: a new account (no name yet, the first setup question) gets the setup questions instead of the tabs.
+ * Founder 5 Dec 2026: an account that is set up and has removed everyone gets Today's empty state with "Add a person",
+ * not the setup questions again. If the list can't be loaded, the tabs open and show their own error with a retry.
  */
 function SignedInStack() {
   const { people, loading, error } = usePeople();
-  const needsSetup = !error && people.length === 0;
+  const { user } = useAuth();
+  const needsSetup = !error && people.length === 0 && !user?.name?.trim();
 
   // Setup has just saved the first person: open what it asked for (their consent call, or your first medicine).
   useEffect(() => {

@@ -41,6 +41,18 @@ describe('signed-in routing', () => {
     expect(screen).toHavePathname(`/person/${me.id}/medicine/new`);
   });
 
+  it('an account that is set up and has removed everyone gets Today with "Add a person", not setup (founder 5 Dec 2026)', async () => {
+    await signedInAs('+919876541111');
+    await unwrap(api.PATCH('/me', { body: { name: 'Rahul' } }));
+    await open();
+    expect(screen.queryByTestId('setup')).toBeNull();
+    expect(screen.getByTestId('today')).toBeTruthy();
+    expect(
+      screen.getByText('Add yourself or someone you care for to start reminder calls.'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('add-person')).toBeTruthy();
+  });
+
   it('a loved one: after their number, opens "We\'re calling" and shows their answer when it comes', async () => {
     await signedInAs('+919876541111');
     await open();
