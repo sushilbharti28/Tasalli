@@ -6,7 +6,6 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Speech from 'expo-speech';
 import { router } from 'expo-router';
@@ -14,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '@/api/client';
 import type { CallLanguage, LookAlikeConflict, Medicine, Person } from '@/api/types';
+import { CalendarPicker } from '@/components/CalendarPicker';
 import {
   Chip,
   ChipRow,
@@ -146,12 +146,9 @@ export function DateStepper({
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
-  const picked = (e: DateTimePickerEvent, d?: Date) => {
+  const picked = (iso: string | null) => {
     setOpen(false);
-    if (e.type === 'set' && d) {
-      const iso = isoFromDate(d);
-      onChange(iso < min ? min : iso);
-    }
+    if (iso) onChange(iso < min ? min : iso);
   };
   return (
     <>
@@ -168,12 +165,10 @@ export function DateStepper({
         testID={testID}
       />
       {open ? (
-        <DateTimePicker
-          value={dateFromIso(date)}
-          mode="date"
-          display="calendar"
-          minimumDate={dateFromIso(min)}
-          onChange={picked}
+        <CalendarPicker
+          value={date}
+          min={min}
+          onPick={picked}
           testID={testID ? `${testID}-calendar` : undefined}
         />
       ) : null}

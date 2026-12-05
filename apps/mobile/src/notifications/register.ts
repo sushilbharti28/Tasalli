@@ -10,6 +10,7 @@ import { api } from '@/api/client';
 export const MISSED_DOSE_CHANNEL = 'missed-dose';
 
 export function configureNotificationHandler() {
+  if (Platform.OS === 'web') return; // website: no app push (founder 5 Dec 2026: WhatsApp alerts instead)
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -23,6 +24,8 @@ export function configureNotificationHandler() {
 export type PushResult = 'registered' | 'denied' | 'unavailable';
 
 export async function registerForPush(channelName: string): Promise<PushResult> {
+  // Website: never asks for browser notification permission and registers no device.
+  if (Platform.OS === 'web') return 'unavailable';
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(MISSED_DOSE_CHANNEL, {
