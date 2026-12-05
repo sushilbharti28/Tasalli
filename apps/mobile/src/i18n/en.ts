@@ -762,6 +762,7 @@ const en = {
     notTakenNahi: 'Not taken · said "nahi"',
     notTakenNoAnswer: 'Not taken · no answer after our tries',
     callPerson: 'Call {{name}}',
+    callPersonNumber: 'Call {{name}}: {{number}}',
     a11y: "Today's calls",
   },
   push: {
