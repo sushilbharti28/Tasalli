@@ -742,6 +742,7 @@ const hi: Messages = {
     notTakenNahi: 'नहीं ली गई · "नहीं" कहा',
     notTakenNoAnswer: 'नहीं ली गई · कोशिशों के बाद भी जवाब नहीं',
     callPerson: '{{name}} को कॉल करें',
+    callPersonNumber: '{{name}} को कॉल करें: {{number}}',
     a11y: 'आज की कॉल',
   },
   push: {

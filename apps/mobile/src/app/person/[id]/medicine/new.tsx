@@ -6,7 +6,7 @@
  * row has Change, and Save changes updates it. A name another medicine already has is refused on both.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -95,6 +95,8 @@ export default function AddMedicine() {
 
   useFocusEffect(
     useCallback(() => {
+      // Android's back button only; browsers have none (the website shows its own ← on every step).
+      if (Platform.OS === 'web') return undefined;
       const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
       return () => sub.remove();
     }, [goBack]),

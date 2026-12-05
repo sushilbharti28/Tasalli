@@ -15,10 +15,13 @@ import {
   type TextInputProps,
   type TextStyle,
   type ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
+import { usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { isMockApi } from '@/api/client';
+import { centred, CONTENT_MAX, isLaptop, NAV_WIDTH, showsNav } from '@/lib/layout';
 import { colors, font, radius, space, touch } from '@/theme';
 
 type TextVariant = 'hero' | 'title' | 'body' | 'muted' | 'small' | 'label';
@@ -28,7 +31,11 @@ export function AppText({
   style,
   children,
   ...rest
-}: { variant?: TextVariant; style?: StyleProp<TextStyle>; children?: React.ReactNode } & React.ComponentProps<typeof Text>) {
+}: {
+  variant?: TextVariant;
+  style?: StyleProp<TextStyle>;
+  children?: React.ReactNode;
+} & React.ComponentProps<typeof Text>) {
   return (
     <Text style={[styles.text, textStyles[variant], style]} {...rest}>
       {children}
@@ -48,12 +55,20 @@ export function Screen({
   testID?: string;
 }) {
   const { t } = useTranslation();
+  // Website on a laptop (founder 5 Dec 2026): pages beside the left menu keep their content within 1200 px.
+  const { width } = useWindowDimensions();
+  const pathname = usePathname();
+  const wide = isLaptop(width) && showsNav(pathname);
+  const pad = wide ? { paddingHorizontal: centred(width - NAV_WIDTH, CONTENT_MAX, 40) } : null;
   const body = scroll ? (
-    <ScrollView contentContainerStyle={styles.screenContent} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      contentContainerStyle={[styles.screenContent, pad]}
+      keyboardShouldPersistTaps="handled"
+    >
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.screenContent, { flex: 1 }]}>{children}</View>
+    <View style={[styles.screenContent, pad, { flex: 1 }]}>{children}</View>
   );
   return (
     <SafeAreaView style={styles.screen} edges={['bottom', 'left', 'right']} testID={testID}>
@@ -178,7 +193,11 @@ export function ChipGroup<T extends string | number>({
 }) {
   const isSel = (o: T) => (Array.isArray(value) ? value.includes(o) : value === o);
   return (
-    <View style={styles.group} accessibilityRole={multi ? undefined : 'radiogroup'} accessibilityLabel={label}>
+    <View
+      style={styles.group}
+      accessibilityRole={multi ? undefined : 'radiogroup'}
+      accessibilityLabel={label}
+    >
       {label ? <AppText variant="label">{label}</AppText> : null}
       <View style={styles.chipRow}>
         {options.map((o) => (
@@ -263,7 +282,15 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function Card({ children, style, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+export function Card({
+  children,
+  style,
+  testID,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
   return (
     <View style={[styles.card, style]} testID={testID}>
       {children}
@@ -292,7 +319,10 @@ export function ProgressBar({ fraction, label }: { fraction: number; label: stri
 export function Loading() {
   const { t } = useTranslation();
   return (
-    <View style={{ padding: space.xl, alignItems: 'center' }} accessibilityLabel={t('common.loading')}>
+    <View
+      style={{ padding: space.xl, alignItems: 'center' }}
+      accessibilityLabel={t('common.loading')}
+    >
       <ActivityIndicator color={colors.primary} size="large" />
     </View>
   );
@@ -308,7 +338,19 @@ export function LoadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-export function Toggle({ label, hint, value, onChange, testID }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; testID?: string }) {
+export function Toggle({
+  label,
+  hint,
+  value,
+  onChange,
+  testID,
+}: {
+  label: string;
+  hint?: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+  testID?: string;
+}) {
   return (
     <Pressable
       accessibilityRole="switch"
@@ -337,8 +379,18 @@ const styles = StyleSheet.create({
   text: { color: colors.ink, fontSize: font.body, lineHeight: 22 },
   screen: { flex: 1, backgroundColor: colors.bg },
   screenContent: { padding: space.lg, gap: space.lg, paddingBottom: space.xxl },
-  footer: { padding: space.lg, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg, gap: space.sm },
-  mockBanner: { backgroundColor: colors.callingSoft, paddingVertical: space.xs, paddingHorizontal: space.lg },
+  footer: {
+    padding: space.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.bg,
+    gap: space.sm,
+  },
+  mockBanner: {
+    backgroundColor: colors.callingSoft,
+    paddingVertical: space.xs,
+    paddingHorizontal: space.lg,
+  },
   button: {
     minHeight: touch,
     borderRadius: radius.md,
@@ -361,7 +413,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
-  chipSelected: { borderColor: colors.primary, borderWidth: 2.5, backgroundColor: colors.primarySoft },
+  chipSelected: {
+    borderColor: colors.primary,
+    borderWidth: 2.5,
+    backgroundColor: colors.primarySoft,
+  },
   chipText: { fontSize: font.body, color: colors.ink },
   chipTextSelected: { fontWeight: '700', color: colors.primaryPressed },
   swatch: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: colors.inkMuted },
@@ -378,7 +434,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
   },
-  tileSelected: { borderColor: colors.primary, borderWidth: 3, backgroundColor: colors.primarySoft },
+  tileSelected: {
+    borderColor: colors.primary,
+    borderWidth: 3,
+    backgroundColor: colors.primarySoft,
+  },
   tileIcon: { fontSize: 28 },
   radio: {
     width: 28,
@@ -402,11 +462,30 @@ const styles = StyleSheet.create({
     color: colors.ink,
     backgroundColor: colors.surface,
   },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md, borderWidth: 1, borderColor: colors.border },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    gap: space.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   progressTrack: { height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' },
   progressFill: { height: 8, backgroundColor: colors.primary },
-  toggleRow: { minHeight: touch, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
-  switchTrack: { width: 48, height: 28, borderRadius: 14, backgroundColor: colors.border, padding: 3 },
+  toggleRow: {
+    minHeight: touch,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.sm,
+  },
+  switchTrack: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.border,
+    padding: 3,
+  },
   switchTrackOn: { backgroundColor: colors.primary },
   switchKnob: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.surface },
   switchKnobOn: { transform: [{ translateX: 20 }] },

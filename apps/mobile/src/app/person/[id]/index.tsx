@@ -17,6 +17,7 @@ import { dayCalls } from '@/features/medicine/day';
 import { dosageLabel } from '@/features/medicine/draft';
 import { timeLabel } from '@/features/medicine/screens';
 import { useAsync } from '@/hooks/useAsync';
+import { useLaptop } from '@/lib/layout';
 import { forgetPerson } from '@/lib/storage';
 import { displayHhmm } from '@/lib/time';
 import { usePeople } from '@/people/PeopleContext';
@@ -27,6 +28,7 @@ export default function PersonDetail() {
   const { t, i18n } = useTranslation();
   const { reload: reloadPeople } = usePeople();
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const laptop = useLaptop();
   const [busy, setBusy] = useState(false);
   const { data, error, reload } = useAsync(async () => {
     const [person, meds, groups] = await Promise.all([
@@ -100,10 +102,22 @@ export default function PersonDetail() {
     opted_out: t('person.status.blocked'),
   }[view];
 
+  const addMedicine = (
+    <Button
+      title={t('person.addMedicineFull')}
+      onPress={() => router.push({ pathname: '/person/[id]/medicine/new', params: { id } })}
+      testID="add-medicine"
+    />
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }} testID="person-detail">
       <Stack.Screen options={{ headerShown: false }} />
-      <LightHeader title={name} onBack={() => router.back()}>
+      <LightHeader
+        title={name}
+        onBack={() => router.back()}
+        right={laptop ? addMedicine : undefined}
+      >
         <Text style={s.sub}>
           {[
             person.fullName,
@@ -126,119 +140,234 @@ export default function PersonDetail() {
           </Pressable>
         )}
       </LightHeader>
-      <Screen
-        footer={
-          <Button
-            title={t('person.addMedicineFull')}
-            onPress={() => router.push({ pathname: '/person/[id]/medicine/new', params: { id } })}
-            testID="add-medicine"
-          />
-        }
-      >
+      <Screen footer={laptop ? undefined : addMedicine}>
         {notSetUp(person) ? (
           <Text style={s.notSetUp} testID="person-not-set-up">
             {t(`people.notSetUp.${notSetUp(person)}`, { name })} {t('people.noCallsYet')}
           </Text>
         ) : null}
-        {calls.length ? (
+        {laptop ? (
+          // Website on a laptop (founder 5 Dec 2026, canvas screen 3): the day and the medicines side by side,
+          // then Pause calls and Remove as their own section under a line, full width.
           <>
-            <Text style={s.section}>
-              {person.isSelf ? t('day.titleSelf') : t('day.title', { name })} ·{' '}
-              {t('person.callsCount', { count: calls.length })}
-            </Text>
-            {calls.map((c) => (
-              <View key={c.time} style={s.card} testID={`person-call-${c.time}`}>
-                <Text style={s.muted}>
-                  {[displayHhmm(c.time), timeLabel(t, c)].filter(Boolean).join(' · ')}
-                </Text>
-                <Text style={s.strong}>
-                  {c.items
-                    .map(
-                      (x) =>
-                        `${x.stripName}${x.rule ? ` (${timeLabel(t, x.rule)})` : ''} · ${dosageLabel(x.amountText, words)}`,
-                    )
-                    .join('   ')}
-                </Text>
+            <View style={s.columns}>
+              <View style={s.column}>
+                {calls.length ? (
+                  <>
+                    <Text style={s.section}>
+                      {person.isSelf ? t('day.titleSelf') : t('day.title', { name })} ·{' '}
+                      {t('person.callsCount', { count: calls.length })}
+                    </Text>
+                    {calls.map((c) => (
+                      <View key={c.time} style={s.card} testID={`person-call-${c.time}`}>
+                        <Text style={s.muted}>
+                          {[displayHhmm(c.time), timeLabel(t, c)].filter(Boolean).join(' · ')}
+                        </Text>
+                        <Text style={s.strong}>
+                          {c.items
+                            .map(
+                              (x) =>
+                                `${x.stripName}${x.rule ? ` (${timeLabel(t, x.rule)})` : ''} · ${dosageLabel(x.amountText, words)}`,
+                            )
+                            .join('   ')}
+                        </Text>
+                      </View>
+                    ))}
+                  </>
+                ) : null}
               </View>
-            ))}
-          </>
-        ) : null}
-        <Text style={s.section}>{t('person.medicines')}</Text>
-        {meds.length === 0 ? <Text style={s.muted}>{t('person.noMedicines')}</Text> : null}
-        {meds.map((m) => (
-          <Pressable
-            key={m.id}
-            onPress={() =>
-              router.push({
-                pathname: '/person/[id]/medicine/[medicineId]',
-                params: { id, medicineId: m.id! },
-              })
-            }
-            accessibilityRole="button"
-            accessibilityHint={t('medPage.change')}
-            style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}
-            testID={`medicine-${m.stripName}`}
-          >
-            <View style={s.medRow}>
-              <Text style={[s.medName, { flex: 1 }]}>{fullNameOf(m)}</Text>
-              <Text style={s.chev} accessibilityElementsHidden importantForAccessibility="no">
-                ›
-              </Text>
+              <View style={s.column}>
+                <Text style={s.section}>{t('person.medicines')}</Text>
+                {meds.length === 0 ? <Text style={s.muted}>{t('person.noMedicines')}</Text> : null}
+                {meds.map((m) => (
+                  <Pressable
+                    key={m.id}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/person/[id]/medicine/[medicineId]',
+                        params: { id, medicineId: m.id! },
+                      })
+                    }
+                    accessibilityRole="button"
+                    accessibilityHint={t('medPage.change')}
+                    style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}
+                    testID={`medicine-${m.stripName}`}
+                  >
+                    <View style={s.medRow}>
+                      <Text style={[s.medName, { flex: 1 }]}>{fullNameOf(m)}</Text>
+                      <Text
+                        style={s.chev}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                      >
+                        ›
+                      </Text>
+                    </View>
+                    <Text style={s.muted}>
+                      {t(`med.kind.${m.kind}`)} · {looks(m)}
+                    </Text>
+                    <Text style={s.muted}>{whenOf(m)}</Text>
+                    {lookAlikesOf(m).length ? (
+                      <Text style={s.alike} testID={`looks-like-${m.stripName}`}>
+                        ! {t('med.looksLike', { others: lookAlikesOf(m).join(', ') })}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                ))}
+                {groups.length ? (
+                  <Button
+                    kind="secondary"
+                    title={t('med.markThem')}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/person/[id]/look-alike',
+                        params: { id, next: 'back' },
+                      })
+                    }
+                    testID="mark-look-alikes"
+                  />
+                ) : null}
+              </View>
             </View>
-            <Text style={s.muted}>
-              {t(`med.kind.${m.kind}`)} · {looks(m)}
-            </Text>
-            <Text style={s.muted}>{whenOf(m)}</Text>
-            {lookAlikesOf(m).length ? (
-              <Text style={s.alike} testID={`looks-like-${m.stripName}`}>
-                ! {t('med.looksLike', { others: lookAlikesOf(m).join(', ') })}
-              </Text>
-            ) : null}
-          </Pressable>
-        ))}
-        {groups.length ? (
-          <Button
-            kind="secondary"
-            title={t('med.markThem')}
-            onPress={() =>
-              router.push({ pathname: '/person/[id]/look-alike', params: { id, next: 'back' } })
-            }
-            testID="mark-look-alikes"
-          />
-        ) : null}
-        <View style={s.card}>
-          <Toggle
-            label={person.isSelf ? t('settings.pauseSelf') : t('settings.pause', { name })}
-            hint={t('person.pauseHint')}
-            value={!!person.paused}
-            onChange={(v) => void setPaused(v)}
-            testID="person-pause"
-          />
-        </View>
-        {confirmRemove ? (
-          <View style={[s.card, { gap: space.sm }]}>
-            <Text style={s.strong}>{t('settings.deleteConfirm', { name })}</Text>
-            <Button
-              kind="danger"
-              title={t('settings.deletePerson', { name })}
-              onPress={() => void remove()}
-              loading={busy}
-              testID="person-remove-yes"
-            />
-            <Button
-              kind="link"
-              title={t('common.cancel')}
-              onPress={() => setConfirmRemove(false)}
-            />
-          </View>
+            <View style={s.divider} />
+            <View style={s.card}>
+              <Toggle
+                label={person.isSelf ? t('settings.pauseSelf') : t('settings.pause', { name })}
+                hint={t('person.pauseHint')}
+                value={!!person.paused}
+                onChange={(v) => void setPaused(v)}
+                testID="person-pause"
+              />
+            </View>
+            {confirmRemove ? (
+              <View style={[s.card, { gap: space.sm }]}>
+                <Text style={s.strong}>{t('settings.deleteConfirm', { name })}</Text>
+                <Button
+                  kind="danger"
+                  title={t('settings.deletePerson', { name })}
+                  onPress={() => void remove()}
+                  loading={busy}
+                  testID="person-remove-yes"
+                />
+                <Button
+                  kind="link"
+                  title={t('common.cancel')}
+                  onPress={() => setConfirmRemove(false)}
+                />
+              </View>
+            ) : (
+              // Founder 5 Dec 2026: a button, not a link (same red outline as "Delete … and their data").
+              <Button
+                kind="danger"
+                title={t('person.remove', { name })}
+                onPress={() => setConfirmRemove(true)}
+                testID="person-remove"
+              />
+            )}
+          </>
         ) : (
-          // Founder 5 Dec 2026: a button, not a link (same red outline as "Delete … and their data").
-          <Button
-            kind="danger"
-            title={t('person.remove', { name })}
-            onPress={() => setConfirmRemove(true)}
-            testID="person-remove"
-          />
+          <>
+            {calls.length ? (
+              <>
+                <Text style={s.section}>
+                  {person.isSelf ? t('day.titleSelf') : t('day.title', { name })} ·{' '}
+                  {t('person.callsCount', { count: calls.length })}
+                </Text>
+                {calls.map((c) => (
+                  <View key={c.time} style={s.card} testID={`person-call-${c.time}`}>
+                    <Text style={s.muted}>
+                      {[displayHhmm(c.time), timeLabel(t, c)].filter(Boolean).join(' · ')}
+                    </Text>
+                    <Text style={s.strong}>
+                      {c.items
+                        .map(
+                          (x) =>
+                            `${x.stripName}${x.rule ? ` (${timeLabel(t, x.rule)})` : ''} · ${dosageLabel(x.amountText, words)}`,
+                        )
+                        .join('   ')}
+                    </Text>
+                  </View>
+                ))}
+              </>
+            ) : null}
+            <Text style={s.section}>{t('person.medicines')}</Text>
+            {meds.length === 0 ? <Text style={s.muted}>{t('person.noMedicines')}</Text> : null}
+            {meds.map((m) => (
+              <Pressable
+                key={m.id}
+                onPress={() =>
+                  router.push({
+                    pathname: '/person/[id]/medicine/[medicineId]',
+                    params: { id, medicineId: m.id! },
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityHint={t('medPage.change')}
+                style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}
+                testID={`medicine-${m.stripName}`}
+              >
+                <View style={s.medRow}>
+                  <Text style={[s.medName, { flex: 1 }]}>{fullNameOf(m)}</Text>
+                  <Text style={s.chev} accessibilityElementsHidden importantForAccessibility="no">
+                    ›
+                  </Text>
+                </View>
+                <Text style={s.muted}>
+                  {t(`med.kind.${m.kind}`)} · {looks(m)}
+                </Text>
+                <Text style={s.muted}>{whenOf(m)}</Text>
+                {lookAlikesOf(m).length ? (
+                  <Text style={s.alike} testID={`looks-like-${m.stripName}`}>
+                    ! {t('med.looksLike', { others: lookAlikesOf(m).join(', ') })}
+                  </Text>
+                ) : null}
+              </Pressable>
+            ))}
+            {groups.length ? (
+              <Button
+                kind="secondary"
+                title={t('med.markThem')}
+                onPress={() =>
+                  router.push({ pathname: '/person/[id]/look-alike', params: { id, next: 'back' } })
+                }
+                testID="mark-look-alikes"
+              />
+            ) : null}
+            <View style={s.card}>
+              <Toggle
+                label={person.isSelf ? t('settings.pauseSelf') : t('settings.pause', { name })}
+                hint={t('person.pauseHint')}
+                value={!!person.paused}
+                onChange={(v) => void setPaused(v)}
+                testID="person-pause"
+              />
+            </View>
+            {confirmRemove ? (
+              <View style={[s.card, { gap: space.sm }]}>
+                <Text style={s.strong}>{t('settings.deleteConfirm', { name })}</Text>
+                <Button
+                  kind="danger"
+                  title={t('settings.deletePerson', { name })}
+                  onPress={() => void remove()}
+                  loading={busy}
+                  testID="person-remove-yes"
+                />
+                <Button
+                  kind="link"
+                  title={t('common.cancel')}
+                  onPress={() => setConfirmRemove(false)}
+                />
+              </View>
+            ) : (
+              // Founder 5 Dec 2026: a button, not a link (same red outline as "Delete … and their data").
+              <Button
+                kind="danger"
+                title={t('person.remove', { name })}
+                onPress={() => setConfirmRemove(true)}
+                testID="person-remove"
+              />
+            )}
+          </>
         )}
       </Screen>
     </View>
@@ -246,6 +375,9 @@ export default function PersonDetail() {
 }
 
 const s = StyleSheet.create({
+  columns: { flexDirection: 'row', gap: 28, alignItems: 'flex-start' },
+  column: { flex: 1, minWidth: 0, gap: space.lg },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: space.sm },
   notSetUp: { color: colors.calling, fontWeight: '600', fontSize: 16, lineHeight: 22 },
   sub: { color: dark.soft, fontSize: 14 },
   badge: {

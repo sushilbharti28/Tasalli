@@ -23,6 +23,7 @@ import {
 import { nextDoseDue, timelineCalls } from '@/features/doses/timeline';
 import { todayCounts } from '@/features/doses/summary';
 import { useAsync } from '@/hooks/useAsync';
+import { useLaptop } from '@/lib/layout';
 import { addDays, dateInZone, DEFAULT_TIME_ZONE, displayHhmm, hhmmInZone } from '@/lib/time';
 import { usePeople } from '@/people/PeopleContext';
 import { colors, space } from '@/theme';
@@ -41,6 +42,7 @@ export default function Today() {
     error: peopleError,
     reload: reloadPeople,
   } = usePeople();
+  const laptop = useLaptop();
   // A missed-dose notification opens Today on that person (founder 2 Dec 2026).
   const { person: fromPush } = useLocalSearchParams<{ person?: string }>();
   React.useEffect(() => {
@@ -152,48 +154,107 @@ export default function Today() {
     <Screen testID="today">
       <NameCard />
       <PersonTabs onAdd={addSomeone} allowDeselect />
-      {selected && card ? (
-        <ConsentCard
-          person={selected}
-          card={card}
-          today={todayHere}
-          firstCall={firstCall}
-          onChanged={async () => {
-            await reloadPeople();
-            await refreshDays();
-          }}
-        />
-      ) : null}
-      {selected && calls.length ? <DayBar calls={calls} nowHhmm={nowHhmm} /> : null}
-      {loading && !data ? <Loading /> : null}
-      {error ? <LoadError onRetry={reload} /> : null}
-      {data && data.todays.length === 0 ? (
-        <AppText variant="muted">{t('today.empty')}</AppText>
-      ) : null}
-      {calls.length ? (
-        <Timeline
-          calls={calls}
-          nowHhmm={nowHhmm}
-          timeZone={tz}
-          onMarkTaken={markAll}
-          callPerson={
-            selected && !selected.isSelf && selected.phone
-              ? { name: selected.nickname ?? '', phone: selected.phone }
-              : undefined
-          }
-          noCall={data ? nextDoseDue(data.week) : undefined}
-        />
-      ) : null}
-      {selected ? (
-        <View style={{ gap: space.sm }}>
-          <Button
-            kind="secondary"
-            title={`${selected.nickname}: ${t('person.medicines')}`}
-            onPress={() => router.push({ pathname: '/person/[id]', params: { id: selected.id! } })}
-            testID="open-person"
-          />
+      {laptop ? (
+        // Website on a laptop (founder 5 Dec 2026, canvas screen 1): the day on the left; the consent card and the
+        // person's medicines button on the right.
+        <View style={{ flexDirection: 'row', gap: 28, alignItems: 'flex-start' }}>
+          <View style={{ flex: 2, minWidth: 0, gap: space.lg }}>
+            {selected && calls.length ? <DayBar calls={calls} nowHhmm={nowHhmm} /> : null}
+            {loading && !data ? <Loading /> : null}
+            {error ? <LoadError onRetry={reload} /> : null}
+            {data && data.todays.length === 0 ? (
+              <AppText variant="muted">{t('today.empty')}</AppText>
+            ) : null}
+            {calls.length ? (
+              <Timeline
+                calls={calls}
+                nowHhmm={nowHhmm}
+                timeZone={tz}
+                onMarkTaken={markAll}
+                callPerson={
+                  selected && !selected.isSelf && selected.phone
+                    ? { name: selected.nickname ?? '', phone: selected.phone }
+                    : undefined
+                }
+                noCall={data ? nextDoseDue(data.week) : undefined}
+              />
+            ) : null}
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: space.lg }}>
+            {selected && card ? (
+              <ConsentCard
+                person={selected}
+                card={card}
+                today={todayHere}
+                firstCall={firstCall}
+                onChanged={async () => {
+                  await reloadPeople();
+                  await refreshDays();
+                }}
+              />
+            ) : null}
+            {selected ? (
+              <View style={{ gap: space.sm }}>
+                <Button
+                  kind="secondary"
+                  title={`${selected.nickname}: ${t('person.medicines')}`}
+                  onPress={() =>
+                    router.push({ pathname: '/person/[id]', params: { id: selected.id! } })
+                  }
+                  testID="open-person"
+                />
+              </View>
+            ) : null}
+          </View>
         </View>
-      ) : null}
+      ) : (
+        <>
+          {selected && card ? (
+            <ConsentCard
+              person={selected}
+              card={card}
+              today={todayHere}
+              firstCall={firstCall}
+              onChanged={async () => {
+                await reloadPeople();
+                await refreshDays();
+              }}
+            />
+          ) : null}
+          {selected && calls.length ? <DayBar calls={calls} nowHhmm={nowHhmm} /> : null}
+          {loading && !data ? <Loading /> : null}
+          {error ? <LoadError onRetry={reload} /> : null}
+          {data && data.todays.length === 0 ? (
+            <AppText variant="muted">{t('today.empty')}</AppText>
+          ) : null}
+          {calls.length ? (
+            <Timeline
+              calls={calls}
+              nowHhmm={nowHhmm}
+              timeZone={tz}
+              onMarkTaken={markAll}
+              callPerson={
+                selected && !selected.isSelf && selected.phone
+                  ? { name: selected.nickname ?? '', phone: selected.phone }
+                  : undefined
+              }
+              noCall={data ? nextDoseDue(data.week) : undefined}
+            />
+          ) : null}
+          {selected ? (
+            <View style={{ gap: space.sm }}>
+              <Button
+                kind="secondary"
+                title={`${selected.nickname}: ${t('person.medicines')}`}
+                onPress={() =>
+                  router.push({ pathname: '/person/[id]', params: { id: selected.id! } })
+                }
+                testID="open-person"
+              />
+            </View>
+          ) : null}
+        </>
+      )}
     </Screen>
   );
 }
@@ -201,6 +262,7 @@ export default function Today() {
 /** Nobody selected: one card per person with today's progress, missed first, then "+ Add someone". */
 function Everyone({ onAdd }: { onAdd: () => void }) {
   const { t } = useTranslation();
+  const laptop = useLaptop();
   const { people, select } = usePeople();
   const { data, error, reload } = useAsync(
     async () =>
@@ -223,43 +285,56 @@ function Everyone({ onAdd }: { onAdd: () => void }) {
   const rows = [...data].sort((a, b) => b.missed - a.missed);
   return (
     <View style={{ gap: space.md }} testID="everyone">
-      {rows.map(({ person: p, done, total, missed }) => {
-        const notYet = notSetUp(p);
-        return (
-          <Pressable
-            key={p.id}
-            onPress={() => p.id && select(p.id)}
-            accessibilityRole="button"
-            testID={`everyone-${p.nickname}`}
-          >
-            <Card style={missed ? { borderColor: colors.missed, borderWidth: 2 } : undefined}>
-              <AppText variant="title">{p.nickname}</AppText>
-              {notYet ? (
-                <AppText style={{ color: colors.calling }} testID={`not-set-up-${p.nickname}`}>
-                  {t(`people.notSetUp.${notYet}`, { name: p.nickname })}
-                </AppText>
-              ) : (
-                <AppText variant="muted">
-                  {missed
-                    ? t('people.missed', { count: missed })
-                    : total
-                      ? t('people.done', { done, total })
-                      : t('people.noneToday')}
-                </AppText>
-              )}
-            </Card>
-          </Pressable>
-        );
-      })}
-      <AppText variant="muted">{t('people.count', { n: people.length, max: MAX_PEOPLE })}</AppText>
-      {people.length < MAX_PEOPLE ? (
-        <Button
-          kind="secondary"
-          title={t('people.addSomeone')}
-          onPress={onAdd}
-          testID="add-someone"
-        />
-      ) : null}
+      <View
+        style={laptop ? { flexDirection: 'row', flexWrap: 'wrap', gap: 20 } : { gap: space.md }}
+      >
+        {rows.map(({ person: p, done, total, missed }) => {
+          const notYet = notSetUp(p);
+          return (
+            <Pressable
+              key={p.id}
+              // Laptop: three across (canvas screen 2).
+              style={laptop ? { width: '31.5%' } : undefined}
+              onPress={() => p.id && select(p.id)}
+              accessibilityRole="button"
+              testID={`everyone-${p.nickname}`}
+            >
+              <Card style={missed ? { borderColor: colors.missed, borderWidth: 2 } : undefined}>
+                <AppText variant="title">{p.nickname}</AppText>
+                {notYet ? (
+                  <AppText style={{ color: colors.calling }} testID={`not-set-up-${p.nickname}`}>
+                    {t(`people.notSetUp.${notYet}`, { name: p.nickname })}
+                  </AppText>
+                ) : (
+                  <AppText variant="muted">
+                    {missed
+                      ? t('people.missed', { count: missed })
+                      : total
+                        ? t('people.done', { done, total })
+                        : t('people.noneToday')}
+                  </AppText>
+                )}
+              </Card>
+            </Pressable>
+          );
+        })}
+      </View>
+      {/* Laptop: the count and "+ Add someone" on one line (canvas screen 2). */}
+      <View
+        style={laptop ? { flexDirection: 'row', alignItems: 'center', gap: 20 } : { gap: space.md }}
+      >
+        <AppText variant="muted">
+          {t('people.count', { n: people.length, max: MAX_PEOPLE })}
+        </AppText>
+        {people.length < MAX_PEOPLE ? (
+          <Button
+            kind="secondary"
+            title={t('people.addSomeone')}
+            onPress={onAdd}
+            testID="add-someone"
+          />
+        ) : null}
+      </View>
     </View>
   );
 }

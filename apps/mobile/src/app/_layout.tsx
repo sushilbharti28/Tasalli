@@ -1,7 +1,7 @@
 import '@/i18n';
 import React, { useEffect } from 'react';
-import { Platform, View } from 'react-native';
-import { Stack, router } from 'expo-router';
+import { Platform, View, useWindowDimensions } from 'react-native';
+import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -16,7 +16,9 @@ import {
   personIdFrom,
   registerForPush,
 } from '@/notifications/register';
-import { colors } from '@/theme';
+import { SideNav } from '@/components/SideNav';
+import { STEP_DEFAULT_WIDTH, STEP_WIDTH, centred, isLaptop, showsNav } from '@/lib/layout';
+import { colors, dark } from '@/theme';
 
 configureNotificationHandler();
 
@@ -98,15 +100,27 @@ function Routes({
   storySeen: boolean;
   needsSetup: boolean;
 }) {
-  return (
+  // Website on a laptop (founder 5 Dec 2026, web phase 2): a menu on the left for the daily screens, and the
+  // step-by-step screens in one centred column on the dark ground. Phones: unchanged.
+  const { width } = useWindowDimensions();
+  const laptop = isLaptop(width);
+  const pathname = usePathname();
+  const withNav = laptop && signedIn && !needsSetup && showsNav(pathname);
+  const stack = (
     <Stack
-      screenOptions={{
+      screenOptions={({ route }) => ({
         headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.ink,
         headerTitleStyle: { fontWeight: '700' },
-        contentStyle: { backgroundColor: colors.bg },
+        contentStyle:
+          laptop && !withNav && route.name !== '(tabs)' && route.name !== 'person/[id]/index'
+            ? {
+                backgroundColor: dark.ground,
+                paddingHorizontal: centred(width, STEP_WIDTH[route.name] ?? STEP_DEFAULT_WIDTH),
+              }
+            : { backgroundColor: colors.bg },
         headerShadowVisible: false,
-      }}
+      })}
     >
       <Stack.Protected guard={!signedIn && !storySeen}>
         <Stack.Screen name="welcome" options={{ headerShown: false }} />
@@ -132,6 +146,13 @@ function Routes({
         <Stack.Screen name="person/[id]/medicine/[medicineId]" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
+  );
+  // One shape always (the menu shown or not), so the navigator is never re-created when the menu appears.
+  return (
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+      {withNav ? <SideNav /> : null}
+      <View style={{ flex: 1 }}>{stack}</View>
+    </View>
   );
 }
 

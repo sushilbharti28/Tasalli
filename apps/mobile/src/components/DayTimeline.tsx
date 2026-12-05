@@ -19,6 +19,7 @@ import {
 import { dosageLabel } from '@/features/medicine/draft';
 import { timeLabel } from '@/features/medicine/screens';
 import { useAsync } from '@/hooks/useAsync';
+import { useLaptop } from '@/lib/layout';
 import { displayHhmm, displayInstant } from '@/lib/time';
 import { colors, radius, space } from '@/theme';
 
@@ -215,6 +216,7 @@ function NotTaken({
   const missed = call.items.map((x) => x.dose).filter((d) => d.status === 'missed');
   // Rule 1: if any medicine of this call already has its next dose due, a call could lead to a double dose.
   const nextDue = missed.some((d) => d.id && noCall?.has(d.id));
+  const laptop = useLaptop();
   const first = missed[0];
   const [busy, setBusy] = useState(false);
   const { data: attempts } = useAsync(
@@ -250,7 +252,18 @@ function NotTaken({
           style={s.act}
           testID={`timeline-mark-${call.time}`}
         />
-        {callPerson && !nextDue ? (
+        {callPerson && !nextDue && laptop ? (
+          // Website on a laptop (founder 5 Dec 2026): no dialer, so the number to call from your phone.
+          <View style={[s.act, s.numberBox]} testID={`timeline-call-${call.time}`}>
+            <Text style={s.numberText} selectable>
+              📞{' '}
+              {t('timeline.callPersonNumber', {
+                name: callPerson.name,
+                number: spaced(callPerson.phone),
+              })}
+            </Text>
+          </View>
+        ) : callPerson && !nextDue ? (
           <Button
             kind="secondary"
             title={`📞 ${t('timeline.callPerson', { name: callPerson.name })}`}
@@ -265,7 +278,22 @@ function NotTaken({
   );
 }
 
+/** "+919876512861" -> "+91 98765 12861" (Indian numbers); other numbers as they are. */
+export function spaced(e164: string): string {
+  const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
+  return m ? `+91 ${m[1]} ${m[2]}` : e164;
+}
+
 const s = StyleSheet.create({
+  numberBox: {
+    borderWidth: 2,
+    borderColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    justifyContent: 'center',
+  },
+  numberText: { color: colors.primary, fontWeight: '700', fontSize: 16 },
   bar: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
