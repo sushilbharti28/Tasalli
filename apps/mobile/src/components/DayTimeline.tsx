@@ -87,6 +87,7 @@ export function Timeline({
   timeZone,
   onMarkTaken,
   callPerson,
+  noCall,
 }: {
   calls: TimelineCall[];
   nowHhmm: string;
@@ -94,6 +95,8 @@ export function Timeline({
   onMarkTaken: (doses: Dose[]) => Promise<void>;
   /** A loved one's name and full number: "Call Papa" on a call not taken opens the dialer. Not for "Me". */
   callPerson?: CallPerson;
+  /** Missed doses whose next dose of the same medicine is already due: no "Call Papa" (nextDoseDue). */
+  noCall?: Set<string>;
 }) {
   const { t } = useTranslation();
   const at = nowIndex(calls, nowHhmm);
@@ -108,6 +111,7 @@ export function Timeline({
           timeZone={timeZone}
           onMarkTaken={onMarkTaken}
           callPerson={callPerson}
+          noCall={noCall}
         />
       ))}
     </View>
@@ -121,6 +125,7 @@ function CallRow({
   timeZone,
   onMarkTaken,
   callPerson,
+  noCall,
 }: {
   call: TimelineCall;
   last: boolean;
@@ -128,6 +133,7 @@ function CallRow({
   timeZone: string;
   onMarkTaken: (doses: Dose[]) => Promise<void>;
   callPerson?: CallPerson;
+  noCall?: Set<string>;
 }) {
   const { t } = useTranslation();
   const look = LOOK[call.status];
@@ -182,7 +188,7 @@ function CallRow({
           </Text>
         ))}
         {call.status === 'missed' ? (
-          <NotTaken call={call} onMarkTaken={onMarkTaken} callPerson={callPerson} />
+          <NotTaken call={call} onMarkTaken={onMarkTaken} callPerson={callPerson} noCall={noCall} />
         ) : (
           <Text style={[s.result, call.status === 'taken' && { color: colors.confirmed }]}>
             {result}
@@ -198,13 +204,17 @@ function NotTaken({
   call,
   onMarkTaken,
   callPerson,
+  noCall,
 }: {
   call: TimelineCall;
   onMarkTaken: (doses: Dose[]) => Promise<void>;
   callPerson?: CallPerson;
+  noCall?: Set<string>;
 }) {
   const { t } = useTranslation();
   const missed = call.items.map((x) => x.dose).filter((d) => d.status === 'missed');
+  // Rule 1: if any medicine of this call already has its next dose due, a call could lead to a double dose.
+  const nextDue = missed.some((d) => d.id && noCall?.has(d.id));
   const first = missed[0];
   const [busy, setBusy] = useState(false);
   const { data: attempts } = useAsync(
@@ -240,7 +250,7 @@ function NotTaken({
           style={s.act}
           testID={`timeline-mark-${call.time}`}
         />
-        {callPerson ? (
+        {callPerson && !nextDue ? (
           <Button
             kind="secondary"
             title={`📞 ${t('timeline.callPerson', { name: callPerson.name })}`}
@@ -251,6 +261,11 @@ function NotTaken({
           />
         ) : null}
       </View>
+      {callPerson && nextDue ? (
+        <Text style={s.result} testID={`timeline-next-due-${call.time}`}>
+          {t('timeline.nextDue')}
+        </Text>
+      ) : null}
     </View>
   );
 }

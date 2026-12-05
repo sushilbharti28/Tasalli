@@ -9,6 +9,7 @@ import { mockControl } from '@/api/mock/server';
 import { Timeline } from '@/components/DayTimeline';
 import {
   dayFraction,
+  nextDoseDue,
   nowIndex,
   timelineCalls,
   timelineSummary,
@@ -153,6 +154,34 @@ describe('Call Papa (founder 3 Dec 2026): the family calls from their own phone;
     expect(marked).not.toHaveBeenCalled();
     expect(screen.getByTestId('timeline-mark-09:30')).toBeTruthy();
     open.mockRestore();
+  });
+  it('hidden once the next dose of the same medicine is due; a late breakfast still has it (founder 5 Dec 2026)', async () => {
+    await i18n.changeLanguage('en');
+    const later = dose('m2', 'amlo', '13:30', 'upcoming');
+    // 1:00 PM: the 1:30 PM dose is not due yet, so the 9:30 one can still be called about (late breakfast).
+    expect(nextDoseDue([missed, later], Date.parse(at('13:00'))).size).toBe(0);
+    // 2:00 PM: the next dose is due, so no call for the 9:30 one.
+    const none = nextDoseDue([missed, later], Date.parse(at('14:00')));
+    expect([...none]).toEqual(['m1']);
+    // Another medicine's dose doesn't count.
+    expect(
+      nextDoseDue([missed, dose('o1', 'allegra', '13:30', 'upcoming')], Date.parse(at('14:00')))
+        .size,
+    ).toBe(0);
+    await render(
+      <Timeline
+        calls={timelineCalls([missed, later], meds, IST)}
+        nowHhmm="14:00"
+        timeZone={IST}
+        onMarkTaken={async () => {}}
+        callPerson={{ name: 'Papa', phone: '+919876512861' }}
+        noCall={none}
+      />,
+    );
+    await settle();
+    expect(screen.queryByTestId('timeline-call-09:30')).toBeNull();
+    expect(screen.getByTestId('timeline-next-due-09:30')).toBeTruthy();
+    expect(screen.getByTestId('timeline-mark-09:30')).toBeTruthy(); // Mark as taken stays
   });
   it('"Me" (no person to call): only Mark as taken', async () => {
     await i18n.changeLanguage('en');

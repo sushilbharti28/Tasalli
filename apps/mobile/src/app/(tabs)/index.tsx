@@ -20,7 +20,7 @@ import {
   Loading,
   Screen,
 } from '@/components/ui';
-import { timelineCalls } from '@/features/doses/timeline';
+import { nextDoseDue, timelineCalls } from '@/features/doses/timeline';
 import { todayCounts } from '@/features/doses/summary';
 import { useAsync } from '@/hooks/useAsync';
 import { addDays, dateInZone, DEFAULT_TIME_ZONE, displayHhmm, hhmmInZone } from '@/lib/time';
@@ -181,6 +181,7 @@ export default function Today() {
               ? { name: selected.nickname ?? '', phone: selected.phone }
               : undefined
           }
+          noCall={data ? nextDoseDue(data.week) : undefined}
         />
       ) : null}
       {selected ? (
