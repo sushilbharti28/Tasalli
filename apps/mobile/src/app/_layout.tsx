@@ -1,6 +1,6 @@
 import '@/i18n';
 import React, { useEffect } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
@@ -41,7 +41,7 @@ function RootNavigator() {
 
   return token ? (
     <PeopleProvider>
-      <PushSetup />
+      {Platform.OS === 'web' ? null : <PushSetup />}
       <AppStack signedIn storySeen={story.seen} />
     </PeopleProvider>
   ) : (

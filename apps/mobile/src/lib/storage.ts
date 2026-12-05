@@ -1,23 +1,23 @@
-import * as SecureStore from 'expo-secure-store';
+import { store } from './store';
 
-/** Small wrapper over SecureStore (encrypted on device). Never throws. */
+/** Small wrapper over the device store (SecureStore on phones, browser storage on the website). Never throws. */
 export async function getItem(key: string): Promise<string | null> {
   try {
-    return await SecureStore.getItemAsync(key);
+    return await store.get(key);
   } catch {
     return null;
   }
 }
 export async function setItem(key: string, value: string): Promise<void> {
   try {
-    await SecureStore.setItemAsync(key, value);
+    await store.set(key, value);
   } catch {
     // ignore: the app still works for this session
   }
 }
 export async function removeItem(key: string): Promise<void> {
   try {
-    await SecureStore.deleteItemAsync(key);
+    await store.remove(key);
   } catch {
     // ignore
   }
