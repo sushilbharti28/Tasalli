@@ -232,8 +232,9 @@ export default function PersonDetail() {
             />
           </View>
         ) : (
+          // Founder 5 Dec 2026: a button, not a link (same red outline as "Delete … and their data").
           <Button
-            kind="link"
+            kind="danger"
             title={t('person.remove', { name })}
             onPress={() => setConfirmRemove(true)}
             testID="person-remove"
