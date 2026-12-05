@@ -261,11 +261,6 @@ function NotTaken({
           />
         ) : null}
       </View>
-      {callPerson && nextDue ? (
-        <Text style={s.result} testID={`timeline-next-due-${call.time}`}>
-          {t('timeline.nextDue')}
-        </Text>
-      ) : null}
     </View>
   );
 }
