@@ -761,6 +761,7 @@ const en = {
     notTaken: 'Not taken',
     notTakenNahi: 'Not taken · said "nahi"',
     notTakenNoAnswer: 'Not taken · no answer after our tries',
+    nextDue: 'The next dose of this medicine is already due, so no call for this one.',
     callPerson: 'Call {{name}}',
     a11y: "Today's calls",
   },

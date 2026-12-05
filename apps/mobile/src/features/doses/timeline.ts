@@ -93,3 +93,26 @@ export function timelineSummary(calls: TimelineCall[], nowHhmm: string) {
     next: next?.time,
   };
 }
+
+/**
+ * Founder 2 and 5 Dec 2026 (safety rule 1): no "Call Papa" for a missed dose once a later dose of the same medicine
+ * has come due, so a late reminder never leads to two doses close together. Timing only, not the meal window: a late
+ * breakfast still gets the button. Returns the ids of missed doses that should not offer the call.
+ */
+export function nextDoseDue(doses: Dose[], nowMs = Date.now()): Set<string> {
+  const out = new Set<string>();
+  for (const d of doses) {
+    if (d.status !== 'missed' || !d.dueAt || !d.id) continue;
+    const due = new Date(d.dueAt).getTime();
+    const later = doses.some(
+      (e) =>
+        e.medicineId === d.medicineId &&
+        e.status !== 'cancelled' &&
+        e.dueAt &&
+        new Date(e.dueAt).getTime() > due &&
+        new Date(e.dueAt).getTime() <= nowMs,
+    );
+    if (later) out.add(d.id);
+  }
+  return out;
+}
