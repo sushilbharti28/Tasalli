@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { Redis } from 'ioredis';
 import pg from 'pg';
-import type { TelephonyProvider } from '@tasalli/contracts';
+import type { SpeechProvider, TelephonyProvider } from '@tasalli/contracts';
 import { systemClock } from './clock.js';
 import { defaultConfig, type AudioSource } from './engine/deps.js';
 import { Engine } from './engine/engine.js';
@@ -14,6 +14,7 @@ import { MemorySessionStore, RedisSessionStore } from './flows/session.js';
 import { createLogger } from './log.js';
 import { FakeProvider } from './providers/fake-telephony.js';
 import { FakeSpeech } from './providers/fake-speech.js';
+import { GoogleSpeech } from './providers/google-speech.js';
 import { BullQueues } from './queue/bullmq.js';
 import { ExotelProvider } from './providers/exotel.js';
 import { attachExotelVoicebot } from './providers/exotel-server.js';
@@ -31,15 +32,16 @@ export async function start() {
   const log = createLogger();
   const port = Number(env.CALL_ENGINE_PORT || env.PORT || 8080);
   const base = (env.CALL_ENGINE_PUBLIC_BASE_URL || env.PUBLIC_BASE_URL || `http://localhost:${port}`).replace(/\/$/, '');
-  const speech = new FakeSpeech();
+  const speech = speechFromEnv(env);
+  log.info('speech provider', { speech: speech.name });
   let provider: TelephonyProvider;
   let audio: AudioSource;
   let exotel: ExotelProvider | null = null;
   if (env.TELEPHONY_PROVIDER === 'twilio') {
     ({ provider, audio } = buildTwilio(env));
   } else if (env.TELEPHONY_PROVIDER === 'exotel') {
-    // Exotel has no built-in speech: the Voicebot bridge speaks and listens through SpeechProvider. Until a real speech
-    // provider is chosen (Sarvam / Google / Deepgram, see docs/exotel-onboarding.md), FakeSpeech makes calls silent.
+    // Exotel has no built-in speech: the Voicebot bridge speaks and listens through SpeechProvider (SPEECH_PROVIDER=google).
+    // With the fake one, calls are silent.
     exotel = new ExotelProvider({ accountSid: env.EXOTEL_ACCOUNT_SID ?? '', apiKey: env.EXOTEL_API_KEY ?? '', apiToken: env.EXOTEL_API_TOKEN ?? '',
       subdomain: env.EXOTEL_SUBDOMAIN ?? '', appId: env.EXOTEL_APP_ID ?? '', publicBaseUrl: base, webhookSecret: env.EXOTEL_WEBHOOK_SECRET ?? '' });
     provider = exotel;
@@ -88,4 +90,12 @@ if (import.meta.url === `file://${process.argv[1]}`) void start();
 function positiveInt(v: string | undefined, fallback: number): number {
   const n = Number(v);
   return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+/** SPEECH_PROVIDER: fake (default) | google. Sarvam is not built yet. */
+export function speechFromEnv(env: NodeJS.ProcessEnv): SpeechProvider {
+  const name = env.SPEECH_PROVIDER || 'fake';
+  if (name === 'fake') return new FakeSpeech();
+  if (name === 'google') return GoogleSpeech.fromEnv(env);
+  throw new Error(`SPEECH_PROVIDER=${name} is not supported (use fake or google)`);
 }
