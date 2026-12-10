@@ -209,7 +209,8 @@ export function personBody(
 export function consentPreview(personFullName: string, myName: string): string {
   const first = personFullName.trim().split(/\s+/)[0] ?? '';
   const me = myName.trim().replace(/\s+/g, ' ') || 'Aapke parivaar';
-  return `"Namaste ${first} ji. Yeh Tasalli app ki taraf se phone hai. ${me} aapko dawai ki yaad dilane ke liye phone karwana chahte hain…"`;
+  // D21 (founder 11 Dec 2026): the first lines of the consent call, word for word.
+  return `"Namaste ${first} ji. Hum Tasalli app ki taraf se bol rahe hain. ${me} ne aapke liye dawai yaad dilane wali call set ki hai…"`;
 }
 
 /** Next id for an extra time. */
