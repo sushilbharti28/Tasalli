@@ -75,9 +75,11 @@ export const REMINDER_KEYS: Record<string, ReplyIntent> = {
   '9': 'stop',
 };
 
-/** Keypad mapping for consent calls. */
+/** Keypad mapping for consent calls. v1.13 (founder 11 Dec 2026, D21): 2 = no (declined, number not blocked), 0 = hear it again. */
 export const CONSENT_KEYS: Record<string, ReplyIntent> = {
   '1': 'confirm',
+  '2': 'decline',
+  '0': 'repeat',
   '9': 'stop',
 };
 
