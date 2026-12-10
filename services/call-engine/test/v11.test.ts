@@ -25,14 +25,14 @@ describe('scripts from packages/scripts/engine', () => {
     expect(pack.templates.words_gendered?.colours?.yellow?.f).toBe('पीली');
   });
 
-  it('opening (v1.6): greeting, who is calling and why, then "haan" or 1 to hear the medicine; one medicine vs a count', async () => {
+  it('opening (v1.6, D20 wording): greeting, who is calling and why, then "haan" or 1 to hear the medicine; one medicine vs a count', async () => {
     const w = world(undefined, { scripts: hindi(), presence: true });
     w.med('Amlodac', '09:00');
     w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }, { key: '1' }] });
     await planned(w);
     await w.advance(5);
-    expect(w.playedText(0)[0]).toBe('नमस्ते Kamla जी।\nहम तसल्ली ऐप से बोल रहे हैं। आपको सुबह की वाली दवाई की याद दिलाने के लिए फ़ोन किया है। दवाई के बारे में सुनने के लिए, "हाँ" बोलिए, या एक दबाइए।');
-    expect(w.playedText(0)[1]).toMatch(/^ठीक है। आपकी दवाई, ek goli Amlodac की है।/);
+    expect(w.playedText(0)[0]).toBe('नमस्ते Kamla जी।\nहम तसल्ली ऐप की तरफ़ से बोल रहे हैं। आपको सुबह की वाली दवाई की याद दिलाने के लिए फ़ोन किया है। दवाई के बारे में सुनने के लिए, "हाँ" बोलिए, या एक दबाइए।');
+    expect(w.playedText(0)[1]).toMatch(/^ठीक है। आपकी दवाई: Amlodac, ek goli।/);
 
     const w2 = world(undefined, { scripts: hindi(), presence: true });
     w2.med('Amlodac', '09:00');
@@ -42,7 +42,7 @@ describe('scripts from packages/scripts/engine', () => {
     await w2.advance(40);
     expect(w2.provider.callsTo(PARENT)).toHaveLength(1); // grouped
     expect(w2.playedText(0)[0]).toContain('आपको सुबह की वाली दो दवाइयों की याद दिलाने के लिए फ़ोन किया है।');
-    expect(w2.playedText(0)[1]).toMatch(/^ठीक है। हम एक-एक करके दवाई बताते हैं।.*आपकी पहली दवाई, ek goli Amlodac की है।/);
+    expect(w2.playedText(0)[1]).toMatch(/^ठीक है। हम एक-एक करके दवाई बताते हैं।.*पहली दवाई: Amlodac, ek goli।/);
   });
 
   it('Hindi look sentences (v1.6) agree with the noun: tablet feminine, capsule masculine, patta and dhakkan masculine, bottle feminine', async () => {
@@ -53,9 +53,9 @@ describe('scripts from packages/scripts/engine', () => {
     await planned(w);
     await w.advance(40);
     const said = w.playedText(0).join(' ');
-    expect(said).toContain('यह एक पीले रंग की लंबी गोली है।');
+    expect(said).toContain('यह पीले रंग की लंबी गोली है।');
     expect(said).toContain('इसका पत्ता हरे रंग का है।');
-    expect(said).toContain('यह एक पीले रंग का कैप्सूल है।');
+    expect(said).toContain('यह पीले रंग का कैप्सूल है।');
     expect(said).toContain('इसकी बोतल नीले रंग की है। इसका ढक्कन काले रंग का है।');
   });
 
@@ -67,8 +67,8 @@ describe('scripts from packages/scripts/engine', () => {
     await planned(w);
     await w.advance(60 * 13);
     expect(w.provider.callsTo(PARENT)).toHaveLength(2);
-    expect(w.playedText(0)[0]).toContain('आपकी दवाई, ek goli Amlodac की है।');
-    expect(w.playedText(1)[0]).toBe('नमस्ते Kamla जी।\nठीक है। आपकी दवाई, ek goli Metolar की है। दवाई लेने के बाद, "हाँ" बोलिए, या एक दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या ज़ीरो दबाइए। अभी नहीं ले सकते, तो "नहीं" बोलिए, या दो दबाइए।');
+    expect(w.playedText(0)[0]).toContain('आपकी दवाई: Amlodac, ek goli।');
+    expect(w.playedText(1)[0]).toBe('नमस्ते Kamla जी।\nठीक है। आपकी दवाई: Metolar, ek goli। दवाई लेने के बाद, "हाँ" बोलिए, या एक दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या ज़ीरो दबाइए। अभी नहीं ले सकते, तो "नहीं" बोलिए, या दो दबाइए।');
   });
 
   it('"nahi li" never confirms (v1.6): says the not-now line, the dose is not taken and the family is told', async () => {

@@ -110,6 +110,6 @@ describe('Hindi matches the docs/call-scripts.md example', () => {
   it('agrees colour with the noun', () => {
     expect(appearancePhrase(hi, { ...meds[0]!, colourPrimary: "yellow", shape: null })).toContain("पीली गोली");
     expect(packPhrase(hi, { ...meds[0]!, packColour: 'yellow' })).toBe('पीले पत्ते वाली');
-    expect(packPhrase(hi, meds[2]!)).toBe('भूरी बोतल वाली, नारंगी ढक्कन');
+    expect(packPhrase(hi, meds[2]!)).toBe('भूरी यानी ब्राउन बोतल वाली, नारंगी यानी ऑरेंज ढक्कन');
   });
 });

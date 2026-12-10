@@ -15,7 +15,7 @@ const med = (over: Partial<MedicineRow>): MedicineRow => ({
 describe('v1.11 call lines', () => {
   it('colour mark and "left plain" (approved wording, sentence form)', () => {
     expect(lookSentences(t, L, med({ colourMark: 'red' })).disambiguator).toBe('इस पर लाल रंग का निशान है।');
-    expect(lookSentences(t, L, med({ colourMark: 'orange' })).disambiguator).toBe('इस पर नारंगी रंग का निशान है।');
+    expect(lookSentences(t, L, med({ colourMark: 'orange' })).disambiguator).toBe('इस पर नारंगी यानी ऑरेंज रंग का निशान है।');
     expect(lookSentences(t, L, med({ colourMark: 'none' })).disambiguator).toBe('इस पर कोई निशान नहीं है।');
   });
 
@@ -27,8 +27,8 @@ describe('v1.11 call lines', () => {
 
   it('inhaler, pen, sachet and drops say their colour', () => {
     expect(lookSentences(t, L, med({ kind: 'inhaler', colourPrimary: 'blue', shape: null, size: null, keptIn: null, packColour: null })).appearance).toBe('यह नीले रंग का इनहेलर है।');
-    expect(lookSentences(t, L, med({ kind: 'injection', colourPrimary: 'grey', shape: null, size: null, keptIn: null, packColour: null })).appearance).toBe('यह स्लेटी रंग का इंजेक्शन पेन है।');
-    expect(lookSentences(t, L, med({ kind: 'sachet', colourPrimary: null, shape: null, size: null, keptIn: null, packColour: 'orange' })).pack).toBe('इसका पाउच नारंगी रंग का है।');
+    expect(lookSentences(t, L, med({ kind: 'injection', colourPrimary: 'grey', shape: null, size: null, keptIn: null, packColour: null })).appearance).toBe('यह स्लेटी यानी ग्रे रंग का इंजेक्शन पेन है।');
+    expect(lookSentences(t, L, med({ kind: 'sachet', colourPrimary: null, shape: null, size: null, keptIn: null, packColour: 'orange' })).pack).toBe('इसका पाउच नारंगी यानी ऑरेंज रंग का है।');
     expect(lookSentences(t, L, med({ kind: 'drops', colourPrimary: null, shape: null, size: null, keptIn: null, packColour: 'white', capColour: 'red' })).pack)
       .toBe('इसकी बोतल सफ़ेद रंग की है। इसका ढक्कन लाल रंग का है।');
   });
@@ -39,8 +39,8 @@ describe('v1.11 call lines', () => {
     expect(ids).toEqual(['m']);
   });
 
-  it('W8: app colours "gold" and "clear" are spoken as words, not in English', () => {
-    expect(lookSentences(t, L, med({ colourPrimary: 'gold' })).appearance).toContain('सुनहरे रंग की');
+  it('W8 + D20: "gold" says the Hindi word first, then the English one (Hinglish, founder 11 Dec); "clear" stays Hindi', () => {
+    expect(lookSentences(t, L, med({ colourPrimary: 'gold' })).appearance).toContain('सुनहरे यानी गोल्डन रंग की');
     expect(lookSentences(t, L, med({ keptIn: 'strip', packColour: 'clear' })).pack).toContain('शीशे जैसे');
   });
 

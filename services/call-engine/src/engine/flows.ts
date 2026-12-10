@@ -86,7 +86,7 @@ export async function handleInput(d: Deps, call: CallRow, s: CallSession, ev: In
     (p.heard ??= []).push(kind === 'key' ? `key ${raw}` : raw.slice(0, 80));
     if (intent === 'stop') {
       await stopNumber(d, s.to, kind === 'key' ? 'key_9' : 'stop_phrase', kind, call);
-      return bye(s.purpose === 'consent' ? t.consent.stop_ack : t.reminder.stop_ack, 'stop');
+      return bye(line(s.purpose === 'consent' ? t.consent.stop_ack : t.reminder.stop_ack, { child_name: child }), 'stop');
     }
     if (heardYou) {
       p.state = 'ok';
@@ -118,7 +118,7 @@ export async function handleInput(d: Deps, call: CallRow, s: CallSession, ev: In
   }
   if (intent === 'stop') {
     await stopNumber(d, s.to, kind === 'key' ? 'key_9' : 'stop_phrase', kind, call);
-    return bye(s.purpose === 'consent' ? t.consent.stop_ack : t.reminder.stop_ack, 'stop');
+    return bye(line(s.purpose === 'consent' ? t.consent.stop_ack : t.reminder.stop_ack, { child_name: child }), 'stop');
   }
   if (s.purpose === 'consent' && person) return consentReply(d, call, person, intent, kind, child, bye);
   return bye(t.reminder.no_input_goodbye, 'none'); // reminder call with no per-medicine state (placed before this version)
@@ -224,7 +224,7 @@ async function reminderStep(d: Deps, call: CallRow, s: CallSession, person: Pers
   switch (intent) {
     case 'stop':
       await stopNumber(d, s.to, via === 'key' ? 'key_9' : 'stop_phrase', via, call);
-      return bye(t.stop_ack, 'stop');
+      return bye(line(t.stop_ack, { child_name: child }), 'stop'); // a {child_name} in the line is filled in, never said as is
     case 'confirm':
       await d.store.confirmDoses([cur.doseId], via, d.clock.now());
       return advance('confirmed', t.step_ack_next);

@@ -14,7 +14,7 @@ reminder:
   sunday_line: "{spoken_name} की नई पत्ती खोली हो, तो उस पर {number} लिख दीजिए।"
   unclear: माफ़ कीजिए, समझ नहीं आया। फिर से बोलिए।
   keypad_only: दवाई ले ली हो, तो 1 दबाइए। बाद में याद दिलाने के लिए 2। दोबारा सुनने के लिए 0।
-  confirm_ack: धन्यवाद जी। {child_name} को बता देंगे। नमस्ते।
+  confirm_ack: थैंक यू जी। {child_name} को बता देंगे। नमस्ते।
   snooze_ack: ठीक है जी। पंद्रह मिनट बाद फिर याद दिलाएँगे। नमस्ते।
   snooze_used: पंद्रह मिनट वाली याद एक ही बार होती है। दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए।
   declined_ack: ठीक है जी। {child_name} को बता देंगे। नमस्ते।
@@ -22,16 +22,16 @@ reminder:
   stop_ack: ठीक है जी। अब हम आपको कभी फ़ोन नहीं करेंगे। {child_name} को भी बता देंगे। नमस्ते।
   no_input_goodbye: जवाब नहीं मिला। नमस्ते।
   step_greeting: नमस्ते {person_name} जी।
-  step_spoken_line: इसे आप {spoken_name} कहते हैं।
+  step_spoken_line: "{spoken_name}।"
   step_presence: क्या आपको आवाज़ आ रही है? "हाँ" बोलिए, या 1 दबाइए।
   step_intro: ठीक है। हम एक-एक करके दवाई बताते हैं।
   step_intro_one: ठीक है।
   step_short_intro: ठीक है। हम एक-एक करके दवाई बताते हैं।
   step_short_intro_one: ठीक है।
-  step_item: आपकी {ordinal}, {amount_text} {strip_name} {strength} की है। {spoken_line} {appearance_phrase} {pack_phrase} {disambiguator} {extra_instruction}।
-  step_item_one: आपकी दवाई, {amount_text} {strip_name} {strength} की है। {spoken_line} {appearance_phrase} {pack_phrase} {disambiguator} {extra_instruction}।
-  step_item_short: आपकी {ordinal}, {amount_text} {strip_name} {strength} की है। {spoken_line} {disambiguator} {extra_instruction}।
-  step_item_short_one: आपकी दवाई, {amount_text} {strip_name} {strength} की है। {spoken_line} {disambiguator} {extra_instruction}।
+  step_item: "{ordinal}: {spoken_line} {strip_name} {strength}, {amount_text}। {appearance_phrase} {pack_phrase} {disambiguator} {extra_instruction}।"
+  step_item_one: "आपकी दवाई: {spoken_line} {strip_name} {strength}, {amount_text}। {appearance_phrase} {pack_phrase} {disambiguator} {extra_instruction}।"
+  step_item_short: "{ordinal}: {spoken_line} {strip_name} {strength}, {amount_text}। {disambiguator} {extra_instruction}।"
+  step_item_short_one: "आपकी दवाई: {spoken_line} {strip_name} {strength}, {amount_text}। {disambiguator} {extra_instruction}।"
   step_item_food: यह {meal} {food_rel} लेनी है।
   step_meals:
     breakfast: नाश्ते
@@ -69,21 +69,21 @@ reminder:
   step_ack_not_now_self: ठीक है। जब हो सके, दवाई ले लीजिए।
   step_ack_silence: कोई बात नहीं।
   step_unclear: माफ़ कीजिए, समझ नहीं आया। दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दवाई का रंग-रूप सुनना हो, या दोबारा सुनना हो, तो "फिर से" बोलिए, या 0 दबाइए।
-  step_all_done: बहुत अच्छा, आपने सारी दवाइयाँ ले ली हैं। धन्यवाद, नमस्ते।
-  step_all_done_one: बहुत अच्छा, आपने दवाई ले ली है। धन्यवाद, नमस्ते।
-  step_some_left: चिंता मत कीजिए, बाकी दवाई के लिए हम थोड़ी देर में फिर फ़ोन करेंगे। धन्यवाद, नमस्ते।
-  step_some_left_one: चिंता मत कीजिए, इस दवाई के लिए हम थोड़ी देर में फिर फ़ोन करेंगे। धन्यवाद, नमस्ते।
+  step_all_done: बहुत अच्छा, आपने सारी दवाइयाँ ले ली हैं। थैंक यू, नमस्ते।
+  step_all_done_one: बहुत अच्छा, आपने दवाई ले ली है। थैंक यू, नमस्ते।
+  step_some_left: चिंता मत कीजिए, बाकी दवाई के लिए हम थोड़ी देर में फिर फ़ोन करेंगे। थैंक यू, नमस्ते।
+  step_some_left_one: चिंता मत कीजिए, इस दवाई के लिए हम थोड़ी देर में फिर फ़ोन करेंगे। थैंक यू, नमस्ते।
   step_repeat_limit: कोई बात नहीं।
   step_time_up: समय पूरा हो गया।
-  step_reminder_presence: हम तसल्ली ऐप से बोल रहे हैं। आपको {meal_phrase} वाली {count_word} दवाइयों की याद दिलाने के लिए फ़ोन किया है। दवाइयों के बारे में सुनने के लिए, "हाँ" बोलिए, या 1 दबाइए।
-  step_reminder_presence_one: हम तसल्ली ऐप से बोल रहे हैं। आपको {meal_phrase} वाली दवाई की याद दिलाने के लिए फ़ोन किया है। दवाई के बारे में सुनने के लिए, "हाँ" बोलिए, या 1 दबाइए।
+  step_reminder_presence: हम तसल्ली ऐप की तरफ़ से बोल रहे हैं। आपको {meal_phrase} वाली {count_word} दवाइयों की याद दिलाने के लिए फ़ोन किया है। दवाइयों के बारे में सुनने के लिए, "हाँ" बोलिए, या 1 दबाइए।
+  step_reminder_presence_one: हम तसल्ली ऐप की तरफ़ से बोल रहे हैं। आपको {meal_phrase} वाली दवाई की याद दिलाने के लिए फ़ोन किया है। दवाई के बारे में सुनने के लिए, "हाँ" बोलिए, या 1 दबाइए।
   step_presence_retry: माफ़ कीजिए, समझ नहीं आया। दवाइयों के बारे में सुनने के लिए, "हाँ" बोलिए, या 1 दबाइए।
   step_presence_retry_one: माफ़ कीजिए, समझ नहीं आया। दवाई के बारे में सुनने के लिए, "हाँ" बोलिए, या 1 दबाइए।
   step_item_ask: दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या 0 दबाइए। अभी नहीं ले सकते, तो "नहीं" बोलिए, या 2 दबाइए।
   step_silence_repeat: हम फिर से बताते हैं।
   step_moving_on: ""
   step_will_call_again: इस दवाई के लिए हम थोड़ी देर में फिर फ़ोन करेंगे।
-  step_end_no_call_back: धन्यवाद, नमस्ते।
+  step_end_no_call_back: थैंक यू, नमस्ते।
   step_look:
     sizes:
       very_small:
@@ -99,30 +99,30 @@ reminder:
       white: सफ़ेद
       cream: क्रीम
       yellow: पीले
-      orange: नारंगी
-      pink: गुलाबी
+      orange: नारंगी यानी ऑरेंज
+      pink: गुलाबी यानी पिंक
       red: लाल
-      maroon: गहरे लाल
-      brown: भूरे
+      maroon: गहरे लाल यानी मैरून
+      brown: भूरे यानी ब्राउन
       green: हरे
       blue: नीले
-      purple: बैंगनी
-      grey: स्लेटी
+      purple: बैंगनी यानी पर्पल
+      grey: स्लेटी यानी ग्रे
       black: काले
-      silver: चाँदी के
-      golden: सुनहरे
+      silver: चाँदी यानी सिल्वर
+      golden: सुनहरे यानी गोल्डन
       transparent: शीशे जैसे
     coloured:
       f: "{colour} रंग की"
       m: "{colour} रंग का"
       obl: "{colour} रंग"
     shapes:
-      round: गोल आकार की
-      oval: अंडे के आकार की
+      round: गोल
+      oval: ओवल
       long: लंबी
       square: चौकोर
-    tablet: यह एक {size} {colour} {shape} गोली है।
-    capsule: यह एक {size} {colour} कैप्सूल है।
+    tablet: यह {size} {colour} {shape} गोली है।
+    capsule: यह {size} {colour} कैप्सूल है।
     capsule_two_colour: यह कैप्सूल देखने में आधा {colour} और आधा {colour2} है।
     markings:
       line: इसके बीच में एक लाइन है।
@@ -146,7 +146,7 @@ consent:
   prompt: नमस्ते {person_name} जी। यह तसल्ली ऐप की तरफ़ से फ़ोन है। {relation_phrase} {child_name} आपको दवाई की याद दिलाने के लिए फ़ोन करवाना चाहते हैं। यह कॉल रिकॉर्ड की जाएगी। अगर आप हाँ कहना चाहते हैं, तो "हाँ" बोलिए, या 1 दबाइए। अगर आप ये फ़ोन नहीं चाहते, तो 9 दबाइए। फिर हम कभी फ़ोन नहीं करेंगे।
   unclear: माफ़ कीजिए, समझ नहीं आया। हाँ कहना हो, तो 1 दबाइए। फ़ोन नहीं चाहिए, तो 9 दबाइए।
   keypad_only: माफ़ कीजिए, समझ नहीं आया। हाँ कहना हो, तो 1 दबाइए। फ़ोन नहीं चाहिए, तो 9 दबाइए।
-  yes_ack: धन्यवाद जी। अब दवाई के समय पर हम फ़ोन करेंगे। हर बार दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। कभी भी 9 दबाकर फ़ोन बंद करवा सकते हैं। नमस्ते।
+  yes_ack: थैंक यू जी। अब दवाई के समय पर हम फ़ोन करेंगे। हर बार दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। कभी भी 9 दबाकर फ़ोन बंद करवा सकते हैं। नमस्ते।
   no_ack: ठीक है जी। हम आपको फ़ोन नहीं करेंगे। नमस्ते।
   stop_ack: ठीक है जी। अब हम आपको कभी फ़ोन नहीं करेंगे। नमस्ते।
   no_input_goodbye: जवाब नहीं मिला। नमस्ते।
@@ -181,18 +181,18 @@ words:
     white: सफ़ेद
     cream: क्रीम रंग का
     yellow: पीला
-    orange: नारंगी
-    pink: गुलाबी
+    orange: नारंगी यानी ऑरेंज
+    pink: गुलाबी यानी पिंक
     red: लाल
-    maroon: गहरा लाल
-    brown: भूरा
+    maroon: गहरा लाल यानी मैरून
+    brown: भूरा यानी ब्राउन
     green: हरा
     blue: नीला
-    purple: बैंगनी
-    grey: स्लेटी
+    purple: बैंगनी यानी पर्पल
+    grey: स्लेटी यानी ग्रे
     black: काला
-    silver: चाँदी जैसा
-    golden: सुनहरा
+    silver: चाँदी यानी सिल्वर रंग का
+    golden: सुनहरा यानी गोल्डन
     transparent: शीशे जैसा
   sizes:
     very_small: बहुत छोटा
@@ -232,9 +232,9 @@ words_gendered:
       f: पीली
       obl: पीले
     brown:
-      m: भूरा
-      f: भूरी
-      obl: भूरे
+      m: भूरा यानी ब्राउन
+      f: भूरी यानी ब्राउन
+      obl: भूरे यानी ब्राउन
     green:
       m: हरा
       f: हरी
@@ -248,13 +248,13 @@ words_gendered:
       f: काली
       obl: काले
     silver:
-      m: चाँदी जैसा
-      f: चाँदी जैसी
-      obl: चाँदी जैसे
+      m: चाँदी यानी सिल्वर रंग का
+      f: चाँदी यानी सिल्वर रंग की
+      obl: चाँदी यानी सिल्वर रंग के
     golden:
-      m: सुनहरा
-      f: सुनहरी
-      obl: सुनहरे
+      m: सुनहरा यानी गोल्डन
+      f: सुनहरी यानी गोल्डन
+      obl: सुनहरे यानी गोल्डन
     transparent:
       m: शीशे जैसा
       f: शीशे जैसी
@@ -326,6 +326,9 @@ phrases:
       - kha li
       - kha liya
       - ho gaya
+      - done
+      - taken
+      - डन
     decline:
       - नहीं
       - नहीं ली
@@ -342,6 +345,8 @@ phrases:
       - khatam
       - khatm
       - no
+      - not now
+      - not taken
     snooze:
       - बाद में
       - थोड़ी देर में
@@ -352,6 +357,7 @@ phrases:
       - thodi der mein
       - thodi der baad
       - ruko
+      - later
     repeat: &a2
       - फिर से
       - दोबारा
@@ -363,6 +369,8 @@ phrases:
       - samajh nahi aaya
       - kya
       - kya bola
+      - again
+      - repeat
     stop: &a1
       - बंद करो
       - फ़ोन मत करो
