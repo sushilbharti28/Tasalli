@@ -6,7 +6,7 @@ import type { ReplyIntent } from '@tasalli/contracts';
  * test/contracts-sync.test.ts fails if they ever drift from the contract. Types still come from the package.
  */
 export const REMINDER_KEYS: Record<string, ReplyIntent> = { '1': 'confirm', '2': 'snooze', '0': 'repeat', '9': 'stop' };
-export const CONSENT_KEYS: Record<string, ReplyIntent> = { '1': 'confirm', '9': 'stop' };
+export const CONSENT_KEYS: Record<string, ReplyIntent> = { '1': 'confirm', '2': 'decline', '0': 'repeat', '9': 'stop' };
 export const RULES = {
   retryCount: 2, retryGapMinutes: 10, snoozeMinutes: 15, maxSnoozesPerDose: 1, groupWindowMinutes: 30, mergeWindowMinutes: 30,
   maxCallsPerNumberPerDay: 8, maxConsentCallsPerNumberPerDay: 3, consentRetryCount: 1, consentRetryGapMinutes: 20,
