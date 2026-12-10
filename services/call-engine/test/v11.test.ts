@@ -124,7 +124,7 @@ describe('scripts from packages/scripts/engine', () => {
   });
 
   it('consent scripts carry the recording line', () => {
-    expect(hindi().get('hi').templates.consent.prompt).toContain('कॉल रिकॉर्ड की जाएगी');
+    expect(hindi().get('hi').templates.consent.prompt).toContain('यह कॉल रिकॉर्ड होगी।');
     expect(hindi().get('en').templates.consent.prompt).toContain('This call will be recorded.');
   });
 });

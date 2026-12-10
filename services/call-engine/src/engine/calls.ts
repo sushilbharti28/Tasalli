@@ -178,7 +178,7 @@ export async function placeConsent(d: Deps, personId: string, attempt: number, a
   const question = rs.step_presence ? spoken(rs.step_presence) : '';
   const next = greeting && text.startsWith(greeting) ? text.slice(greeting.length).trim() : text;
   const out = await place(d, { person, to: person.phone, zone: person.timeZone, purpose: 'consent', groupId: null, attempt, language: lang,
-    session: question && greeting ? { ...blank, mainText: presencePrompt(greeting, question), fullText: text, presence: { state: 'pending', asks: 0, text: question, next } }
+    session: question && greeting ? { ...blank, mainText: presencePrompt(greeting, question), fullText: next, presence: { state: 'pending', asks: 0, text: question, next } }
       : { ...blank, mainText: text, fullText: text } });
   if (out === 'capped') return void await consentGaveUp(d, personId);
   if (out === 'failed') await consentUnanswered(d, personId, attempt);
