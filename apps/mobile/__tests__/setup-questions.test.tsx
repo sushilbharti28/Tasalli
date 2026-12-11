@@ -264,7 +264,7 @@ describe('setup screen', () => {
     ).toBeTruthy();
     // The line Ramesh hears carries your name (no relation word: the app never asks it).
     expect(screen.getByTestId('consent-preview').props.children).toBe(
-      '"Namaste Ramesh ji. Yeh Tasalli app ki taraf se phone hai. Rahul Verma aapko dawai ki yaad dilane ke liye phone karwana chahte hain…"',
+      '"Namaste Ramesh ji. Hum Tasalli app ki taraf se bol rahe hain. Rahul Verma ne aapke liye dawai yaad dilane wali call set ki hai…"',
     );
     expect(
       screen.queryByText('Reminder calls go to Indian mobile numbers (+91) for now.'),
