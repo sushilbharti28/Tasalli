@@ -125,7 +125,7 @@ export function buildPreviewText({
       : '';
   // D22 opening (founder 11 Dec 2026): the family's name for the medicine exactly as typed (safety rules 1 and 2).
   const opening = `${meal.charAt(0).toUpperCase()}${meal.slice(1)} dawai ka time ho gaya hai: ${m.spokenName.trim()}. Kya aap abhi dawai lene ke liye taiyaar hain?`;
-  return `Namaste ${first} ji. Hum Tasalli app ki taraf se bol rahe hain. ${opening} Aapki dawai:${spoken} ${m.stripName}${strength}, ${s?.amountText ?? ''}.${look}${pack}${dis}${extra} Dawai lene ke baad, "haan" boliye, ya 1 dabaiye.`;
+  return `Namaste ${first} ji. Hum Tasalli app ki taraf se bol rahe hain. ${opening} Aapki dawai:${spoken} ${m.stripName}${strength}, ${s?.amountText ?? ''}.${look}${pack}${dis}${extra} Ab yeh dawai le lijiye, hum ruke hain. Le lene ke baad "haan" boliye, ya 1 dabaiye.`; // D26: the call's question (D22)
 }
 
 /** "Amlodac" -> "A-M-L-O-D-A-C" (letters of the printed name, as in docs/call-scripts.md). */

@@ -52,8 +52,10 @@ describe('wording that works for yourself and for someone you care for', () => {
     expect(text).toContain(
       'Yeh chhoti si safed rang ki gol goli hai. Iska patta hare rang ka hai.',
     );
-    expect(text).toMatch(/"haan" boliye, ya 1 dabaiye\.$/);
-    expect(text).not.toMatch(/le li|Papa/);
+    expect(text).toMatch(
+      / Ab yeh dawai le lijiye, hum ruke hain\. Le lene ke baad "haan" boliye, ya 1 dabaiye\.$/,
+    ); // D26
+    expect(text).not.toMatch(/\ble li\b|Papa/); // "le lijiye" is fine; "le li" is never asked for
     expect(text.match(/taraf se/g)).toHaveLength(1); // only "Tasalli app ki taraf se", never a child's name
   });
 
