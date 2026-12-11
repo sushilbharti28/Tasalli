@@ -115,25 +115,25 @@ describe('call preview names the meal like the call does', () => {
     },
     schedules: [{ localTime, amountText: '1 goli', food: 'after' as const, meal }],
   });
-  it('breakfast-time doses say "Nashte ke baad", others "Khane ke baad"', () => {
+  it('D22: the opening names the meal ("nashte ke baad ki", "raat ke khane ke baad ki"); the hour decides when no meal is saved', () => {
     expect(
       buildPreviewText({
         medicine: med('breakfast', '09:00'),
         fullName: 'Ramesh Sharma',
         language: 'hi',
       }),
-    ).toContain('Nashte ke baad.');
+    ).toContain('Nashte ke baad ki dawai ka time ho gaya hai: BP ki goli.');
     expect(
       buildPreviewText({
         medicine: med('dinner', '21:00'),
         fullName: 'Ramesh Sharma',
         language: 'hi',
       }),
-    ).toContain('Khane ke baad.');
+    ).toContain('Raat ke khane ke baad ki dawai ka time ho gaya hai:');
     // No meal saved (older medicines): the hour decides, as in the call engine.
     expect(
       buildPreviewText({ medicine: med(null, '08:30'), fullName: 'Ramesh Sharma', language: 'hi' }),
-    ).toContain('Nashte ke baad.');
+    ).toContain('Nashte ke baad ki dawai');
   });
 });
 

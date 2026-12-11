@@ -44,19 +44,29 @@ const HI_KIND: Record<string, string> = {
   syrup: 'syrup',
   other: 'dawai',
 };
-const HI_FOOD: Record<string, string> = {
-  before: 'khane se pehle',
-  after: 'khane ke baad',
-  with: 'khane ke saath',
-  any: '',
+/** D22: the meal in the opening, as the call says it ({meal_phrase} + "ki"; call-engine mealPhrase). */
+const HI_MEAL: Record<string, string> = {
+  breakfast: 'nashte',
+  lunch: 'dopahar ke khane',
+  dinner: 'raat ke khane',
 };
-/** Breakfast-time doses: the call says "Nashte se pehle / ke baad" (call-engine templates, food_morning). */
-const HI_FOOD_MORNING: Record<string, string> = {
-  before: 'nashte se pehle',
-  after: 'nashte ke baad',
-  with: 'nashte ke saath',
-  any: '',
+const HI_FOOD_REL: Record<string, string> = {
+  before: 'se pehle',
+  after: 'ke baad',
+  with: 'ke saath',
 };
+
+/** "nashte ke baad ki", "raat ki" (bedtime), "subah ki" (no food rule): the meal the family picked wins over the hour. */
+function mealOf(s?: { localTime: string; food: string; meal?: string | null }): string {
+  if (!s) return '';
+  const hour = Number(s.localTime.slice(0, 2));
+  if (s.meal === 'bedtime') return 'raat ki';
+  if (s.food === 'any' || !HI_FOOD_REL[s.food]) {
+    return hour < 11 ? 'subah ki' : hour < 16 ? 'dopahar ki' : hour < 19 ? 'shaam ki' : 'raat ki';
+  }
+  const meal = HI_MEAL[s.meal ?? (hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : 'dinner')];
+  return `${meal} ${HI_FOOD_REL[s.food]} ki`;
+}
 
 export interface PreviewInput {
   medicine: MedicineCreate;
@@ -67,8 +77,9 @@ export interface PreviewInput {
 }
 
 /**
- * v1.8: mirrors the one-medicine-at-a-time call (services/call-engine, Hindi v1.6 wording, D20 Hinglish): greeting, who is calling,
- * the medicine with its name and look, then the question. Only Hindi calls exist today; other languages show the same.
+ * Mirrors the one-medicine-at-a-time call (services/call-engine, D20 Hinglish): the D22 opening (who is calling, the meal and the
+ * family's name for the medicine, "are you ready?"), the medicine with its name and look, then the question. Only Hindi calls exist
+ * today; other languages show the same.
  */
 export function buildPreviewText({
   medicine: m,
@@ -104,9 +115,7 @@ export function buildPreviewText({
       : m.sayPrintedName
         ? ` Iske patte par ${spell(m.stripName)} likha hai.`
         : '';
-  const morning = s?.meal ? s.meal === 'breakfast' : !!s && s.localTime < '11:00';
-  const foodWord = s ? (morning ? HI_FOOD_MORNING : HI_FOOD)[s.food] : '';
-  const food = foodWord ? ` ${foodWord.charAt(0).toUpperCase()}${foodWord.slice(1)}.` : '';
+  const meal = mealOf(s);
   const extra = m.extraInstruction ? ` ${m.extraInstruction}.` : '';
   const strength = m.strengthText ? ` ${m.strengthText}` : '';
   // D20: the family's name first, left out when it is the printed name (as on the call).
@@ -114,7 +123,9 @@ export function buildPreviewText({
     m.spokenName.trim() && m.spokenName.trim().toLowerCase() !== m.stripName.trim().toLowerCase()
       ? ` ${m.spokenName.trim()}.`
       : '';
-  return `Namaste ${first} ji. Hum Tasalli app ki taraf se bol rahe hain. Aapki dawai:${spoken} ${m.stripName}${strength}, ${s?.amountText ?? ''}.${look}${pack}${dis}${food}${extra} Dawai lene ke baad, "haan" boliye, ya 1 dabaiye.`;
+  // D22 opening (founder 11 Dec 2026): the family's name for the medicine exactly as typed (safety rules 1 and 2).
+  const opening = `${meal.charAt(0).toUpperCase()}${meal.slice(1)} dawai ka time ho gaya hai: ${m.spokenName.trim()}. Kya aap abhi dawai lene ke liye taiyaar hain?`;
+  return `Namaste ${first} ji. Hum Tasalli app ki taraf se bol rahe hain. ${opening} Aapki dawai:${spoken} ${m.stripName}${strength}, ${s?.amountText ?? ''}.${look}${pack}${dis}${extra} Dawai lene ke baad, "haan" boliye, ya 1 dabaiye.`;
 }
 
 /** "Amlodac" -> "A-M-L-O-D-A-C" (letters of the printed name, as in docs/call-scripts.md). */
