@@ -88,4 +88,64 @@ describe('D21 consent call (founder 11 Dec 2026)', () => {
     expect(w.playedText(0)[2]).toContain('नहीं चाहिए, तो "नहीं" बोलिए, या दो दबाइए।');
     expect(w.mom.consent).toBe('pending');
   });
+
+  it('follow-up: every consent prompt is said in full before listening starts (Twilio: nothing inside the Gather)', async () => {
+    const { listenAfter, LONG_PAUSE_MARK } = await import('../src/scripts/builder.js');
+    const w = pending();
+    const texts: string[] = [];
+    const urlFor = w.audio.urlFor.bind(w.audio);
+    w.audio.urlFor = async (text: string, lang) => {
+      texts.push(text);
+      return urlFor(text, lang);
+    };
+    w.provider.script(PARENT, {
+      answer: 'answered',
+      inputs: [{ key: '1' }, { say: 'hmm' }, { key: '1' }],
+    });
+    await consentCall(w);
+    // "awaaz aa rahi hai?", the explanation + question, the unclear re-ask: all end with the mark; the goodbye does not listen.
+    expect(texts.slice(0, 3).every((t) => t.endsWith(LONG_PAUSE_MARK))).toBe(true);
+    expect(texts.at(-1)!.endsWith(LONG_PAUSE_MARK)).toBe(false);
+
+    const p = new TwilioProvider({
+      accountSid: 'AC1',
+      authToken: 't',
+      publicBaseUrl: 'https://x.example',
+    });
+    const url = await new SayUrls().urlFor(
+      listenAfter(hindi().get('hi').templates.consent.prompt),
+      'hi',
+    );
+    const { body } = p.renderNextAction(
+      {
+        action: 'play',
+        step: {
+          audioUrl: url,
+          listen: { keys: ['1', '2', '0', '9'], speech: true, timeoutSeconds: 8 },
+        },
+      },
+      { callId: 'c1' },
+    );
+    const inside = body.slice(body.indexOf('<Gather'), body.indexOf('</Gather>'));
+    expect(inside).not.toContain('<Say');
+    expect(body.indexOf('ये कॉल चाहते हैं')).toBeLessThan(body.indexOf('<Gather'));
+    expect(body.lastIndexOf('दबाइए')).toBeLessThan(body.indexOf('<Gather'));
+  });
+
+  it('reminder calls are unchanged: the medicine question stays inside the Gather', async () => {
+    const { LONG_PAUSE_MARK } = await import('../src/scripts/builder.js');
+    const w = world(undefined, { scripts: hindi() });
+    w.med('Amlodac', '09:00');
+    const texts: string[] = [];
+    const urlFor = w.audio.urlFor.bind(w.audio);
+    w.audio.urlFor = async (text: string, lang) => {
+      texts.push(text);
+      return urlFor(text, lang);
+    };
+    w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }] });
+    await w.queue.add('schedule.replan', { personId: w.mom.id });
+    await w.settle();
+    await w.advance(5);
+    expect(texts[0]!.endsWith(LONG_PAUSE_MARK)).toBe(false);
+  });
 });

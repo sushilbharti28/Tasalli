@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { CallStep, PlaceCallRequest } from '@tasalli/contracts';
 import { CONSENT_KEYS, REMINDER_KEYS, RULES } from '../contracts-values.js';
 import { speakNumbers, scriptOf } from '../scripts/spoken-numbers.js';
-import { presencePrompt, buildReminderSteps, describeMedicineIds, newMedicineIds, relationPhrase, line, personName, childName } from '../scripts/builder.js';
+import { listenAfter, presencePrompt, buildReminderSteps, describeMedicineIds, newMedicineIds, relationPhrase, line, personName, childName } from '../scripts/builder.js';
 import { localDay, stillMatches } from '../scheduler/time.js';
 import { acquireDialSlot, reserveForFirstCalls } from './dispatch.js';
 import type { CallSession } from '../flows/session.js';
@@ -52,7 +52,7 @@ async function place(d: Deps, o: { person: PersonRow | null; to: string; zone: s
   const callId = gate.row.id;
   await d.sessions.set({ callId, purpose: o.purpose, language: o.language, to: o.to, ...o.session });
   try {
-    const first = listenStep(d, await d.audio.urlFor(speakNumbers(o.session.mainText, scriptOf(d.scripts.get(o.language).templates.reminder.step_ack_next)), o.language), o.purpose, true, true);
+    const first = listenStep(d, await d.audio.urlFor(speakNumbers(o.purpose === 'consent' ? listenAfter(o.session.mainText) : o.session.mainText, scriptOf(d.scripts.get(o.language).templates.reminder.step_ack_next)), o.language), o.purpose, true, true);
     const req: PlaceCallRequest & { timeLimitSeconds?: number } = { callId, to: o.to, callerId: d.config.callerId, language: o.language, purpose: o.purpose,
       firstStep: first, statusWebhookUrl: `${d.config.publicBaseUrl}/webhooks/${d.provider.name}/status`,
       inputWebhookUrl: `${d.config.publicBaseUrl}/webhooks/${d.provider.name}/input` };
