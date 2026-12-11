@@ -48,7 +48,7 @@ describe('scripts from packages/scripts/engine', () => {
     await w.advance(60 * 13);
     expect(w.provider.callsTo(PARENT)).toHaveLength(2);
     expect(w.playedText(0)[0]).toContain('आपकी दवाई: Amlodac, ek goli।');
-    expect(w.playedText(1)[0]).toBe('नमस्ते Kamla जी।\nठीक है। आपकी दवाई: Metolar, ek goli। दवाई लेने के बाद, "हाँ" बोलिए, या एक दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या ज़ीरो दबाइए। अभी नहीं ले सकते, तो "नहीं" बोलिए, या दो दबाइए।');
+    expect(w.playedText(1)[0]).toBe('नमस्ते Kamla जी।\nठीक है। आपकी दवाई: Metolar, ek goli। अब यह दवाई ले लीजिए, हम रुके हैं। ले लेने के बाद "हाँ" बोलिए, या एक दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या ज़ीरो दबाइए। नहीं ले सकते, तो "नहीं" बोलिए, या दो दबाइए।');
   });
 
   it('"nahi li" never confirms (v1.6): says the not-now line, the dose is not taken and the family is told', async () => {

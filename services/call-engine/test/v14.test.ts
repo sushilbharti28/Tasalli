@@ -57,7 +57,7 @@ describe('v1.4 prompt wording', () => {
   });
   it('the Hindi script has the Devanagari question, and no prompt asks for "le li"', () => {
     const t = new ScriptLibrary(DEFAULT_SCRIPTS_DIR).get('hi').templates.reminder;
-    expect(t.step_item_ask).toBe('दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या 0 दबाइए। अभी नहीं ले सकते, तो "नहीं" बोलिए, या 2 दबाइए।');
+    expect(t.step_item_ask).toBe('अब यह दवाई ले लीजिए, हम रुके हैं। ले लेने के बाद "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या 0 दबाइए। नहीं ले सकते, तो "नहीं" बोलिए, या 2 दबाइए।'); // D22
     for (const k of ['step_item', 'step_item_one', 'step_item_short', 'step_item_short_one', 'step_intro', 'step_intro_one', 'step_unclear'] as const) {
       expect(t[k]).not.toMatch(/"ले ली"/);
     }
@@ -102,8 +102,8 @@ describe('v1.4 SSML pace', () => {
 
 describe('v1.4 limits (pure)', () => {
   it('soft limit is 180 s up to 5 medicines, +40 s each above; hard is +30 s', () => {
-    expect([1, 3, 5, 6, 8].map(softLimitSeconds)).toEqual([180, 180, 180, 220, 300]);
-    expect([1, 6].map(hardLimitSeconds)).toEqual([210, 250]);
+    expect([1, 3, 5, 6, 8].map((n) => softLimitSeconds(n))).toEqual([180, 180, 180, 220, 300]);
+    expect([1, 6].map((n) => hardLimitSeconds(n))).toEqual([210, 250]);
   });
 });
 

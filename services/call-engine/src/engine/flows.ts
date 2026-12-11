@@ -5,7 +5,7 @@ import { fetchAudio } from '../providers/fake-speech.js';
 import { joinSentences } from '../scripts/render.js';
 import { line, childName, listenAfter, splitAck } from '../scripts/builder.js';
 import { speakNumbers, scriptOf } from '../scripts/spoken-numbers.js';
-import { MAX_REPEATS_PER_MEDICINE, softLimitSeconds } from '../flows/limits.js';
+import { MAX_REPEATS_PER_MEDICINE, MEDICINE_WAIT_SECONDS, softLimitSeconds } from '../flows/limits.js';
 import { matchIntent, hasNegation, isExactConfirm } from '../speech/intent.js';
 import type { CallSession } from '../flows/session.js';
 import type { CallResultRow, CallRow, PersonRow } from '../types.js';
@@ -74,7 +74,7 @@ export async function handleInput(d: Deps, call: CallRow, s: CallSession, ev: In
   await d.store.updateCall(call.id, { inputKind: kind, inputValue: kind === 'key' ? raw : raw.slice(0, 80) });
   // The first medicine waits 8 s for a reply, the others 6 s.
   // Consent prompts are said in full before any answer counts (listenAfter).
-  const ask = async (text: string, speech: boolean): Promise<NextAction> => ({ action: 'play', step: listenStep(d, await say(s.purpose === 'consent' ? listenAfter(text) : text), s.purpose, speech, s.purpose === 'reminder' && (s.reminder?.index ?? 1) === 0) });
+  const ask = async (text: string, speech: boolean, waitSeconds?: number): Promise<NextAction> => ({ action: 'play', step: listenStep(d, await say(s.purpose === 'consent' ? listenAfter(text) : text), s.purpose, speech, s.purpose === 'reminder' && (s.reminder?.index ?? 1) === 0, waitSeconds) });
 
   // Presence check first ("can you hear me?"): never a dose or consent confirmation; 9 / a stop phrase still opts out.
   if (s.presence?.state === 'pending' && s.presence.ready && s.purpose === 'reminder' && s.reminder && person && call.callGroupId) {
@@ -105,6 +105,7 @@ export async function handleInput(d: Deps, call: CallRow, s: CallSession, ev: In
 
   // Reminder calls go through the medicines one at a time: every intent is about the medicine being asked now.
   if (s.purpose === 'reminder' && s.reminder && person && call.callGroupId) {
+    if (s.reminder.ready) return finalMedicineStep(d, call, s, person, intent, kind, raw, child, ask, bye);
     return reminderStep(d, call, s, person, intent, kind, raw, child, ask, bye);
   }
 
@@ -170,7 +171,7 @@ const READY_YES = /(^|\s)(ji|जी|taiyaar|taiyar|तैयार|haan ji|ह�
  * retries. Rule 4: negatives are matched before "haan", and unclear speech is never a yes.
  */
 async function readyStep(d: Deps, call: CallRow, s: CallSession, person: PersonRow, intent: ReplyIntent, via: 'key' | 'speech', raw: string, child: string,
-  ask: (text: string, speech: boolean) => Promise<NextAction>, bye: (text: string, r: CallResultRow) => Promise<NextAction>): Promise<NextAction> {
+  ask: (text: string, speech: boolean, waitSeconds?: number) => Promise<NextAction>, bye: (text: string, r: CallResultRow) => Promise<NextAction>): Promise<NextAction> {
   const t = d.scripts.get(person.language).templates.reminder;
   const phrases = d.scripts.get(s.language).phrases;
   const p = s.presence!, ready = p.ready!, r = s.reminder!, gid = call.callGroupId!;
@@ -187,7 +188,7 @@ async function readyStep(d: Deps, call: CallRow, s: CallSession, person: PersonR
     p.state = 'ok';
     r.ready = true;
     s.unclearCount = 0;
-    return ask(splitAck(t.step_ack_next, p.next), true); // "ठीक है।" plays at once
+    return ask(splitAck(t.step_ack_next, p.next), true, MEDICINE_WAIT_SECONDS); // "ठीक है।" plays at once; then the first medicine
   }
   if (intent === 'snooze' && ready.later) {
     // Exactly once (rule 6): a repeated webhook gets the stored reply, and the job id allows one call-back per group.
@@ -299,6 +300,80 @@ async function reminderStep(d: Deps, call: CallRow, s: CallSession, person: Pers
       }
       if (overLimit()) return advance('none', '', true);
       return advance('none', notRecorded());
+    }
+  }
+}
+
+/**
+ * D22 (founder 11 Dec 2026): one medicine after the parent said "haan" to "are you ready?". The call waits 30 s for them to take it,
+ * says "koi jaldi nahi" and waits 30 s more. The call is final: whatever is not "haan" by the end (nahi, silence, unclear twice, heard
+ * 3 times, time up) is not taken, and the family gets one alert listing those medicines. No retry or call-back for them.
+ * Rule 4: negatives come first (matchIntent) and unclear speech or silence never confirms. A key 3 here stays unclear (v1.10).
+ */
+async function finalMedicineStep(d: Deps, call: CallRow, s: CallSession, person: PersonRow, intent: ReplyIntent, via: 'key' | 'speech', raw: string, child: string,
+  ask: (text: string, speech: boolean, waitSeconds?: number) => Promise<NextAction>, bye: (text: string, r: CallResultRow) => Promise<NextAction>): Promise<NextAction> {
+  const t = d.scripts.get(person.language).templates.reminder;
+  const r = s.reminder!, gid = call.callGroupId!, n = r.items.length;
+  const cur = r.items[r.index];
+  if (!cur) return bye(t.no_input_goodbye, 'none');
+  (r.heard[cur.doseId] ??= []).push(via === 'key' ? `key ${raw}` : raw.slice(0, 80));
+  const elapsedSeconds = (d.clock.now().getTime() - (s.answeredAtMs ?? d.clock.now().getTime())) / 1000;
+  const overLimit = () => elapsedSeconds >= softLimitSeconds(n, true);
+  const wait = (text: string) => ask(text, true, MEDICINE_WAIT_SECONDS);
+
+  const finish = async (ack: string, timeUp = false): Promise<NextAction> => {
+    const notTaken = r.items.map((i) => i.doseId).filter((id) => r.outcomes[id] !== 'confirmed');
+    for (const id of notTaken) r.outcomes[id] = 'declined';
+    if (notTaken.length > 0 && (await d.store.closeDoses(notTaken, 'missed')) > 0) {
+      await alertFor(d, person, 'dose_missed', gid, notTaken, `missed_${gid}`, 'said_not_taken'); // one alert listing them
+    }
+    const end = notTaken.length === 0 ? (n === 1 ? t.step_all_done_one : t.step_all_done)
+      : (person.isSelf ? t.step_end_not_taken_self : undefined) ?? t.step_end_not_taken ?? t.step_end_no_call_back ?? ''; // "Me": no family line
+    const lead = timeUp ? (t.step_time_up ?? '') : ack;
+    return bye(joinSentences([lead && end.startsWith(lead.trim()) ? '' : lead, end]), notTaken.length > 0 ? 'declined' : 'confirmed'); // no "ठीक है। ठीक है।"
+  };
+  const advance = async (outcome: 'confirmed' | 'declined', ack: string): Promise<NextAction> => {
+    r.outcomes[cur.doseId] = outcome;
+    r.index++;
+    s.unclearCount = 0;
+    s.repeats = 0;
+    s.silenceRepeated = false;
+    s.keypadOnly = false;
+    const upcoming = r.items[r.index];
+    if (!upcoming) return finish(ack);
+    if (overLimit()) return finish(ack, true); // the medicines not asked about yet are not taken
+    s.fullText = upcoming.full;
+    return wait(ack ? splitAck(ack, joinSentences([ack, upcoming.first])) : upcoming.first); // the ack plays at once
+  };
+  const notTaken = t.step_ack_not_taken ?? t.step_ack_next;
+  const silenceLine = t.step_ack_silence; // "Koi baat nahi."
+
+  const medIntent: ReplyIntent = intent === 'snooze' && via === 'key' ? 'unclear' : intent;
+  switch (medIntent) {
+    case 'stop':
+      await stopNumber(d, s.to, via === 'key' ? 'key_9' : 'stop_phrase', via, call);
+      return bye(line(t.stop_ack, { child_name: child }), 'stop');
+    case 'confirm':
+      await d.store.confirmDoses([cur.doseId], via, d.clock.now());
+      return advance('confirmed', t.step_ack_next);
+    case 'snooze': // a spoken "baad mein" on a medicine: not taken now
+    case 'decline':
+      return advance('declined', notTaken);
+    case 'repeat':
+      if (overLimit()) return finish('', true);
+      if (s.repeats >= MAX_REPEATS_PER_MEDICINE) return advance('declined', silenceLine); // heard 3 times
+      s.repeats++;
+      return wait(cur.full);
+    default: {
+      if (overLimit()) return finish('', true);
+      if (via === 'speech' && raw.trim() === '') { // nothing heard for 30 s: once "take your time" and 30 s more
+        if (s.silenceRepeated || !t.step_wait_more) return advance('declined', silenceLine);
+        s.silenceRepeated = true;
+        return wait(t.step_wait_more);
+      }
+      if (s.unclearCount > 0) return advance('declined', silenceLine); // unclear twice
+      s.unclearCount++;
+      return wait(joinSentences([t.step_not_understood ?? '', t.step_item_ask ?? '']));
     }
   }
 }

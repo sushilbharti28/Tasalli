@@ -2,23 +2,23 @@
 
 Scripts are templates in `packages/scripts/<language>.yaml`. Variables in `{curly}` come from the family's own entries and are spoken verbatim. The call never adds medical advice.
 
-## Reminder call, one medicine at a time (v1.6, 24 Nov 2026; the lines in use)
+## Reminder call, one medicine at a time (D22, founder 11 Dec 2026; the lines in use)
 
 Hindi only for now. The call speaks Devanagari from `packages/scripts/hi.yaml` (`reminder_steps`); this is the same text in Roman Hindi for review. `[pause]` is the longer pause before the question.
 
-1. Opening (its "haan" / 1 is also the check that the parent can hear the call):
-   > Namaste {person_name} ji. Hum Tasalli app se bol rahe hain. Aapko {meal_phrase} wali {count_word} dawaiyon ki yaad dilane ke liye phone kiya hai. Dawaiyon ke baare mein sunne ke liye, "haan" boliye, ya 1 dabaiye.
-2. After "haan": the choices, once.
-   > Theek hai. Hum ek-ek karke dawai batate hain.
-3. Each medicine. A medicine the parent knows gets the name only: "Aapki pehli dawai, 1 goli Telma 40 mg ki hai. Ise aap BP wali kehte hain. [pause] Dawai lene ke baad, "haan" boliye, ya 1 dabaiye. Dobara sunna ho, to "phir se" boliye, ya 0 dabaiye. Abhi nahi le sakte, to "nahi" boliye, ya 2 dabaiye." The look and pack below are added when they matter (new or changed in the last 7 days, looks like another of the parent's medicines, number/printed-name label, or the parent cannot read the strip) and whenever the parent says "phir se" / 0:
-   > Aapki pehli dawai, 1 goli Telma 40 mg ki hai. Ise aap BP wali kehte hain. Yeh ek chhoti si safed rang ki gol aakar ki goli hai. Iske beech mein ek line hai. Iska patta laal rang ka hai. [pause] Dawai lene ke baad, "haan" boliye, ya 1 dabaiye. Dobara sunna ho, to "phir se" boliye, ya 0 dabaiye. Abhi nahi le sakte, to "nahi" boliye, ya 2 dabaiye.
-   >
-   > Aapki doosri dawai, 1 capsule Glycomet 500 ki hai. Ise aap sugar wali kehte hain. Yeh capsule dekhne mein aadha peela aur aadha safed hai. Iska patta chaandi ke rang ka hai. [pause] Dawai lene ke baad, "haan" boliye, ya 1 dabaiye. Dobara sunna ho, to "phir se" boliye, ya 0 dabaiye. Abhi nahi le sakte, to "nahi" boliye, ya 2 dabaiye.
-   >
-   > Aapki teesri dawai, 1 chammach (5 ml) Cremaffin ki hai. Ise aap pet wali dawai kehte hain. Iski bottle bhoore rang ki hai. Iska dhakkan laal rang ka hai. [pause] Dawai lene ke baad, "haan" boliye, ya 1 dabaiye. Dobara sunna ho, to "phir se" boliye, ya 0 dabaiye. Abhi nahi le sakte, to "nahi" boliye, ya 2 dabaiye.
-4. Replies: "haan" / 1: "Theek hai." and the next medicine. "phir se" / 0: the medicine again with its description (twice at most). "nahi" / 2 / "baad mein": "Theek hai, hum aapke ghar walon ko bata denge." The dose is not taken and the family is alerted; no snooze call. No answer or unclear: "Maaf kijiye, aapka jawab sunai nahi diya. Hum phir se batate hain." with the same medicine and question, once.
-5. Still no answer: "Koi baat nahi. Is dawai ke liye hum thodi der mein phir phone karenge." (the second sentence only when a retry call is left). The dose stays open for the normal 10-minute retries, then it is marked missed and the family is told.
-6. Endings: "Bahut achha, aapne saari dawaiyan le li hain. Dhanyavaad, namaste." / "Chinta mat kijiye, baaki dawai ke liye hum thodi der mein phir phone karenge. Dhanyavaad, namaste." / when no call follows: "Dhanyavaad, namaste."
+1. Opening (its answer is also the check that the parent can hear the call). {names} = the family's spoken names exactly as typed; more than 3: "X, Y aur 2 aur". The "baad mein" sentence is said only when the call-back fits the 8 calls a day and comes before the next dose of the same medicine.
+   > Namaste {person_name} ji. Hum Tasalli app ki taraf se bol rahe hain. {meal} ki {count} dawaiyon ka time ho gaya hai: BP wali aur allergy wali. Kya aap abhi dawai lene ke liye taiyaar hain? Taiyaar hain, to "haan" boliye, ya 1 dabaiye. Abhi nahi le sakte, to "nahi" boliye, ya 2 dabaiye. Dawai laane mein time lagega, to "baad mein" boliye, ya 3 dabaiye, hum 15 minute baad phir phone karenge.
+2. Replies to the opening:
+   - "haan" / 1: "Theek hai. Ek-ek karke dawai batate hain." (one medicine: "Theek hai.") and the medicines.
+   - "baad mein" / 3 (baad mein, thodi der mein, 15 minute): "Theek hai. BP wali aur allergy wali dawai lene ki taiyaari kar lijiye. Hum 15 minute baad phir phone karenge. Namaste." One call-back.
+   - "nahi" / 2 / "abhi nahi" (or "baad mein" when it was not offered): "Theek hai, hum aapke ghar walon ko bata denge. Jab ho sake, dawai le lijiye. Namaste." All not taken, the family is told once. "Me": "Theek hai. Jab ho sake, dawai le lijiye. Namaste."
+   - Silence or unclear: "Maaf kijiye, samajh nahi aaya." and the question once more; still nothing: "Jawab nahi mila. Namaste." and the normal retries (10 minutes, 2 retries).
+3. Call-back, 15 minutes later (no "baad mein" again; not picked up: the normal retries):
+   > Namaste {person_name} ji. Tasalli app ki taraf se phir phone hai. Kya BP wali aur allergy wali dawai paas hai? Haan, to "haan" boliye, ya 1 dabaiye. Abhi nahi le sakte, to "nahi" boliye, ya 2 dabaiye.
+4. Each medicine (wording from D20), then the question; the call waits 30 seconds:
+   > Pehli dawai: BP wali. Telma 40 mg, 1 goli. Yeh ek chhoti si safed rang ki gol goli hai. Iska patta laal rang ka hai. [pause] Ab yeh dawai le lijiye, hum ruke hain. Le lene ke baad "haan" boliye, ya 1 dabaiye. Dobara sunna ho, to "phir se" boliye, ya 0 dabaiye. Nahi le sakte, to "nahi" boliye, ya 2 dabaiye.
+5. Replies: "haan" / 1: "Theek hai." (taken). "nahi" / 2: "Theek hai." (not taken). "phir se" / 0: the medicine again (heard 3 times at most). Silence: "Koi jaldi nahi, aaram se lijiye. Le lene ke baad "haan" boliye, ya 1 dabaiye." and 30 seconds more; still nothing: "Koi baat nahi." (not taken). Unclear: "Maaf kijiye, samajh nahi aaya." and the question once more, then not taken. After "haan" at the opening the call is final: no retry or call-back for the medicines.
+6. Endings: all taken: "Bahut achha, aapne saari dawaiyan le li hain. Thank you, namaste." Any not taken: "Theek hai. Jo dawai nahi li, uske baare mein hum aapke ghar walon ko bata denge. Thank you, namaste." (one family alert listing them). "Me": "Theek hai. Jab ho sake, dawai le lijiye. Thank you, namaste."
 
 Sizes are three: bahut chhoti si, chhoti si, badi si. "Le li" is never asked for; a clear "le li" still confirms.
 
@@ -56,7 +56,7 @@ The sections below are the earlier drafts, kept for the other languages.
 | Reply | Keys | Phrases (hi, starting list; grow from the manual calling week) |
 | --- | --- | --- |
 | Confirm | 1 | le li, le liya, haan, haan le li, kha li, ho gaya |
-| Snooze | 2 | baad mein, thodi der mein |
+| Snooze (opening only) | 3 | baad mein, thodi der mein, 15 minute |
 | Repeat | 0 | phir se, dobara, samajh nahi aaya |
 | Doctor changed medicine | 3 | doctor ne badli |
 | Stop | 9 | band karo, mat karo phone |

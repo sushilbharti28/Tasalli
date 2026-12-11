@@ -114,7 +114,7 @@ export async function doseDue(d: Deps, doseId: string, waited = false): Promise<
     d.log.warn('dose dialled late (backlog)', { doseId, lateMinutes: Math.round(lateMs / MINUTE) });
   }
   // One call at a time per person: a dose with a different food timing waits for the live call to end.
-  const live = (await d.store.listCallsForPerson(person.id, 'reminder', new Date(now.getTime() - 15 * MINUTE))).some((c) => !c.endedAt);
+  const live = (await d.store.listCallsForPerson(person.id, 'reminder', new Date(now.getTime() - 30 * MINUTE))).some((c) => !c.endedAt);
   if (live) {
     await d.queue.add('dose.due', { doseId }, { delayMs: 2 * MINUTE, jobId: `dose_${doseId}_w${Math.floor(now.getTime() / (2 * MINUTE))}` });
     return;

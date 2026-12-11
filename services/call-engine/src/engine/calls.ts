@@ -16,9 +16,9 @@ import { hardLimitSeconds, softLimitSeconds } from '../flows/limits.js';
 import { joinSentences } from '../scripts/render.js';
 import type { ReminderSteps } from '../scripts/builder.js';
 
-export function listenStep(d: Deps, audioUrl: string, purpose: 'consent' | 'reminder' | 'test', speech = true, first = false): CallStep {
+export function listenStep(d: Deps, audioUrl: string, purpose: 'consent' | 'reminder' | 'test', speech = true, first = false, waitSeconds?: number): CallStep {
   const keys = purpose === 'reminder' ? Object.keys(REMINDER_KEYS) : purpose === 'consent' ? Object.keys(CONSENT_KEYS) : [...'0123456789*#']; // test call: any key
-  return { audioUrl, listen: { keys, speech, timeoutSeconds: first ? d.config.firstListenSeconds : d.config.listenSeconds } };
+  return { audioUrl, listen: { keys, speech, timeoutSeconds: waitSeconds ?? (first ? d.config.firstListenSeconds : d.config.listenSeconds) } };
 }
 
 export async function alertFor(d: Deps, person: PersonRow, kind: Parameters<Deps['queue']['alert']>[0]['kind'],
@@ -58,7 +58,7 @@ async function place(d: Deps, o: { person: PersonRow | null; to: string; zone: s
     const req: PlaceCallRequest & { timeLimitSeconds?: number } = { callId, to: o.to, callerId: d.config.callerId, language: o.language, purpose: o.purpose,
       firstStep: first, statusWebhookUrl: `${d.config.publicBaseUrl}/webhooks/${d.provider.name}/status`,
       inputWebhookUrl: `${d.config.publicBaseUrl}/webhooks/${d.provider.name}/input` };
-    if (o.purpose === 'reminder' && o.session.reminder) req.timeLimitSeconds = hardLimitSeconds(o.session.reminder.items.length); // hard backstop behind the soft limit
+    if (o.purpose === 'reminder' && o.session.reminder) req.timeLimitSeconds = hardLimitSeconds(o.session.reminder.items.length, !!o.session.presence?.ready); // hard backstop behind the soft limit
     const res = await d.provider.placeCall(req);
     await d.store.updateCall(callId, { providerCallId: res.providerCallId });
     return 'placed';
@@ -154,7 +154,7 @@ export async function callBackFits(d: Deps, person: PersonRow, details: DoseDeta
   const firsts = await d.store.countUpcomingSlotsForPhone(person.phone, now, day.end);
   if (used + 2 + firsts > RULES.maxCallsPerNumberPerDay) return false;
   // The latest the call-back can ring: this call at its longest, then 15 minutes.
-  const latest = new Date(now.getTime() + softLimitSeconds(details.length) * 1000 + RULES.snoozeMinutes * MINUTE);
+  const latest = new Date(now.getTime() + softLimitSeconds(details.length, true) * 1000 + RULES.snoozeMinutes * MINUTE);
   for (const x of details) {
     for (const next of await d.store.listDoses(person.id, new Date(x.dose.dueAt.getTime() + 1), latest)) {
       if (next.id === x.dose.id) continue;
