@@ -16,7 +16,7 @@ export function privacyScenarios(factory: EngineFactory): void {
       await w().runMinutes(1);
       await w().answerAndPress(w().lastCallTo(a.phone), '1');
       await w().runUntil(MON_0900_IST);
-      await w().answerAndPress(w().lastCallTo(b.phone), '2');
+      await w().answerAndPress(w().lastCallTo(b.phone), '3'); // snooze (D22)
       await w().runMinutes(16);
       await w().status(w().lastCallTo(b.phone), 'no_answer');
       await w().runMinutes(11);
