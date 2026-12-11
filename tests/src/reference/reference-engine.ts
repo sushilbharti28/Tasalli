@@ -314,7 +314,7 @@ export class ReferenceEngine implements EngineUnderTest {
       case 'snooze':
         if (g.snoozes >= RULES.maxSnoozesPerDose) {
           // Second snooze is not honoured: ask for 1 instead.
-          return { action: 'play', step: { ...this.step('reminder', false), listen: { keys: KEYS_REMINDER.filter((k) => k !== '2'), speech: false, timeoutSeconds: 8 } } };
+          return { action: 'play', step: { ...this.step('reminder', false), listen: { keys: KEYS_REMINDER.filter((k) => REMINDER_KEYS[k] !== 'snooze'), speech: false, timeoutSeconds: 8 } } };
         }
         g.snoozes += 1; g.attempts = 0; call.outcome = 'snooze';
         g.nextCallAt = new Date(this.now().getTime() + RULES.snoozeMinutes * MIN);

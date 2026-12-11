@@ -33,7 +33,7 @@ export function idempotencyScenarios(factory: EngineFactory): void {
 
     it('concurrent duplicate deliveries have one effect', async () => {
       const { p, call } = await dueCall();
-      const ev = w().telephony.keyEvent(call, '2'); // snooze: a second effect would schedule two calls
+      const ev = w().telephony.keyEvent(call, '3'); // snooze (D22 key 3): a second effect would schedule two calls
       await Promise.all([w().deliver(ev), w().deliver(ev), w().deliver(ev)]);
       await w().deliver(w().telephony.statusEvent(call, 'completed'));
       await w().runMinutes(RULES.snoozeMinutes + 1);
@@ -75,7 +75,7 @@ export function idempotencyScenarios(factory: EngineFactory): void {
 
     it('rejects a webhook whose body was changed after signing', async () => {
       const { p, call } = await dueCall();
-      const ev = w().telephony.keyEvent(call, '2');
+      const ev = w().telephony.keyEvent(call, '3');
       const res = await w().engine.handleWebhook(...args(w().telephony.tampered(ev, { value: '1' } as never)));
       expect([401, 403]).toContain(res.status);
       expect((await w().doses(p)).some((d) => d.status === 'confirmed')).toBe(false);
