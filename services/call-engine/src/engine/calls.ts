@@ -6,13 +6,15 @@ import { listenAfter, presencePrompt, buildReminderSteps, describeMedicineIds, n
 import { localDay, stillMatches } from '../scheduler/time.js';
 import { acquireDialSlot, reserveForFirstCalls } from './dispatch.js';
 import type { CallSession } from '../flows/session.js';
-import { type PersonRow, type ScheduleRow } from '../types.js';
+import { type DoseDetail, type PersonRow, type ScheduleRow } from '../types.js';
 import { fitsCall } from '../contracts-values.js';
 import { ownerEntitled } from './billing.js';
 import { type Deps, decodeAttempt, encodeAttempt } from './deps.js';
 import { callLanguage } from './language.js';
 import { MINUTE } from '../clock.js';
-import { hardLimitSeconds } from '../flows/limits.js';
+import { hardLimitSeconds, softLimitSeconds } from '../flows/limits.js';
+import { joinSentences } from '../scripts/render.js';
+import type { ReminderSteps } from '../scripts/builder.js';
 
 export function listenStep(d: Deps, audioUrl: string, purpose: 'consent' | 'reminder' | 'test', speech = true, first = false): CallStep {
   const keys = purpose === 'reminder' ? Object.keys(REMINDER_KEYS) : purpose === 'consent' ? Object.keys(CONSENT_KEYS) : [...'0123456789*#']; // test call: any key
@@ -119,12 +121,47 @@ export async function placeReminder(d: Deps, groupId: string, attemptCode: numbe
   // v1.7 (founder decision): a retry only uses calls of the 6/day cap that later doses' first calls do not need.
   const reserve = await reserveForFirstCalls(d, person.phone, person.timeZone, attemptCode);
   const out = await place(d, { person, to: person.phone, zone: person.timeZone, purpose: 'reminder', groupId, attempt: attemptCode, reserve,
-    language: lang, session: steps.presence
+    language: lang, session: steps.ready
+      ? await readySession(d, person, details, steps, steps.ready, reminder, attemptCode, now)
+      : steps.presence
       ? { ...blank, mainText: presencePrompt(steps.greeting, steps.presence), fullText: steps.items[0]!.full, reminder, presence: { state: 'pending' as const, asks: 0, text: steps.presenceRetry, next: steps.opening } }
       : { ...blank, mainText: presencePrompt(steps.greeting, steps.opening), fullText: steps.items[0]!.full, reminder } });
   if (out === 'capped') return void await stop('missed', 'daily_cap');
   if (out === 'blocked') return void await stop('skipped_paused');
   if (out === 'failed') await afterNoConfirmation(d, groupId, attemptCode);
+}
+
+/**
+ * D22 (founder 11 Dec 2026): the "are you ready?" opening. Its answer is also the presence check. The one call-back
+ * (cycle 1, 15 minutes after "baad mein") has its own short opening and never offers "baad mein" again.
+ */
+async function readySession(d: Deps, person: PersonRow, details: DoseDetail[], steps: ReminderSteps, r: NonNullable<ReminderSteps['ready']>,
+  reminder: NonNullable<CallSession['reminder']>, attemptCode: number, now: Date) {
+  const callBack = decodeAttempt(attemptCode).cycle >= 1;
+  const later = !callBack && !!r.later && await callBackFits(d, person, details, now);
+  const question = callBack ? r.callbackAsk : joinSentences([r.ask, later ? r.later : '']);
+  return { ...blank, mainText: presencePrompt(steps.greeting, joinSentences([callBack ? r.callback : r.head, question])), fullText: steps.items[0]!.full, reminder,
+    presence: { state: 'pending' as const, asks: 0, text: joinSentences([r.notUnderstood, question]), next: steps.opening, ready: { later, laterAck: r.laterAck } } };
+}
+
+/**
+ * "Baad mein" is offered only when its call-back is possible: this call, the call-back and the first calls of the doses still to
+ * come today fit the daily cap (rule 5), and the call-back comes before the next dose of any of the call's medicines (#195).
+ */
+export async function callBackFits(d: Deps, person: PersonRow, details: DoseDetail[], now: Date): Promise<boolean> {
+  const day = localDay(now, person.timeZone);
+  const used = await d.store.countCallsToPhoneSince(person.phone, day.start, 'reminder');
+  const firsts = await d.store.countUpcomingSlotsForPhone(person.phone, now, day.end);
+  if (used + 2 + firsts > RULES.maxCallsPerNumberPerDay) return false;
+  // The latest the call-back can ring: this call at its longest, then 15 minutes.
+  const latest = new Date(now.getTime() + softLimitSeconds(details.length) * 1000 + RULES.snoozeMinutes * MINUTE);
+  for (const x of details) {
+    for (const next of await d.store.listDoses(person.id, new Date(x.dose.dueAt.getTime() + 1), latest)) {
+      if (next.id === x.dose.id) continue;
+      if ((await d.store.getSchedule(next.scheduleId))?.medicineId === x.medicine.id) return false;
+    }
+  }
+  return true;
 }
 
 /** v1.7: add this person's upcoming, ungrouped doses that fit the call (fitsCall: no clashing food rule) due from 30 minutes ago to 15 minutes ahead. */

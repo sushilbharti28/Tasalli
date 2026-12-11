@@ -17,7 +17,9 @@ export interface CallSession {
   /** Reminder calls: silence on the current medicine was already answered by playing it again (once per medicine). */
   silenceRepeated?: boolean;
   /** Reminder and consent calls: "can you hear me?" comes first. `text` is the re-ask; `next` is what plays after a yes (intro and first medicine, or the consent question). */
-  presence?: { state: 'pending' | 'ok'; asks: number; text: string; next: string; /** What was heard at this step, for logs and test-reminder. */ heard?: string[] };
+  presence?: { state: 'pending' | 'ok'; asks: number; text: string; next: string; /** What was heard at this step, for logs and test-reminder. */ heard?: string[];
+    /** D22 reminder opening ("are you ready?"): `later` = "baad mein" / 3 was offered (a call-back fits); `laterAck` is said before hanging up for it. */
+    ready?: { later: boolean; laterAck: string } };
   /** When the call was answered (ms since epoch). Set once, by the 'answered' status (or by the first input if that never arrived). */
   answeredAtMs?: number;
   /** "Not taken" was answered once with not_taken_ack (take it, press 1, or 2 for a reminder). */
@@ -31,6 +33,8 @@ export interface CallSession {
     heard: Record<string, string[]>;
     /** A 10-minute retry call is still left for this group (attempt n < RULES.retryCount). Lines that promise a call back are said only when one really follows. Missing (older sessions): treated as true. */
     retryLeft?: boolean;
+    /** D22: the parent said "haan" at the "are you ready?" opening. */
+    ready?: boolean;
   };
   /** NextAction returned per input event id, replayed for duplicate webhooks. */
   responses: Record<string, NextAction>;

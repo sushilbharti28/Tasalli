@@ -24,9 +24,9 @@ reminder:
   step_greeting: नमस्ते {person_name} जी।
   step_spoken_line: "{spoken_name}।"
   step_presence: क्या आपको आवाज़ आ रही है? "हाँ" बोलिए, या 1 दबाइए।
-  step_intro: ठीक है। हम एक-एक करके दवाई बताते हैं।
+  step_intro: ठीक है। एक-एक करके दवाई बताते हैं।
   step_intro_one: ठीक है।
-  step_short_intro: ठीक है। हम एक-एक करके दवाई बताते हैं।
+  step_short_intro: ठीक है। एक-एक करके दवाई बताते हैं।
   step_short_intro_one: ठीक है।
   step_item: "{ordinal}: {spoken_line} {strip_name} {strength}, {amount_text}। {appearance_phrase} {pack_phrase} {disambiguator} {extra_instruction}।"
   step_item_one: "आपकी दवाई: {spoken_line} {strip_name} {strength}, {amount_text}। {appearance_phrase} {pack_phrase} {disambiguator} {extra_instruction}।"
@@ -75,10 +75,6 @@ reminder:
   step_some_left_one: चिंता मत कीजिए, इस दवाई के लिए हम थोड़ी देर में फिर फ़ोन करेंगे। थैंक यू, नमस्ते।
   step_repeat_limit: कोई बात नहीं।
   step_time_up: समय पूरा हो गया।
-  step_reminder_presence: हम तसल्ली ऐप की तरफ़ से बोल रहे हैं। आपको {meal_phrase} वाली {count_word} दवाइयों की याद दिलाने के लिए फ़ोन किया है। दवाइयों के बारे में सुनने के लिए, "हाँ" बोलिए, या 1 दबाइए।
-  step_reminder_presence_one: हम तसल्ली ऐप की तरफ़ से बोल रहे हैं। आपको {meal_phrase} वाली दवाई की याद दिलाने के लिए फ़ोन किया है। दवाई के बारे में सुनने के लिए, "हाँ" बोलिए, या 1 दबाइए।
-  step_presence_retry: माफ़ कीजिए, समझ नहीं आया। दवाइयों के बारे में सुनने के लिए, "हाँ" बोलिए, या 1 दबाइए।
-  step_presence_retry_one: माफ़ कीजिए, समझ नहीं आया। दवाई के बारे में सुनने के लिए, "हाँ" बोलिए, या 1 दबाइए।
   step_item_ask: दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या 0 दबाइए। अभी नहीं ले सकते, तो "नहीं" बोलिए, या 2 दबाइए।
   step_silence_repeat: हम फिर से बताते हैं।
   step_moving_on: ""
@@ -142,6 +138,18 @@ reminder:
     sachet: इसका पाउच {pack_colour} है।
   step_new_ordinal: नई दवाई
   step_no_answer: माफ़ कीजिए, आपका जवाब सुनाई नहीं दिया। हम फिर से बताते हैं।
+  step_ready: "हम तसल्ली ऐप की तरफ़ से बोल रहे हैं। {meal_of} {count_word} दवाइयों का टाइम हो गया है: {names}।"
+  step_ready_one: "हम तसल्ली ऐप की तरफ़ से बोल रहे हैं। {meal_of} दवाई का टाइम हो गया है: {names}।"
+  step_meal_of: "{meal_phrase} की"
+  step_names_more: "{names} और {rest} और"
+  step_ready_ask: क्या आप अभी दवाई लेने के लिए तैयार हैं? तैयार हैं, तो "हाँ" बोलिए, या 1 दबाइए। अभी नहीं ले सकते, तो "नहीं" बोलिए, या 2 दबाइए।
+  step_ready_later: दवाई लाने में टाइम लगेगा, तो "बाद में" बोलिए, या 3 दबाइए, हम 15 मिनट बाद फिर फ़ोन करेंगे।
+  step_later_ack: ठीक है। {names} दवाई लेने की तैयारी कर लीजिए। हम 15 मिनट बाद फिर फ़ोन करेंगे। नमस्ते।
+  step_ready_no: ठीक है, हम आपके घर वालों को बता देंगे। जब हो सके, दवाई ले लीजिए। नमस्ते।
+  step_ready_no_self: ठीक है। जब हो सके, दवाई ले लीजिए। नमस्ते।
+  step_not_understood: माफ़ कीजिए, समझ नहीं आया।
+  step_callback: तसल्ली ऐप की तरफ़ से फिर फ़ोन है।
+  step_callback_ask: क्या {names} दवाई पास है? हाँ, तो "हाँ" बोलिए, या 1 दबाइए। अभी नहीं ले सकते, तो "नहीं" बोलिए, या 2 दबाइए।
 consent:
   prompt: नमस्ते {person_name} जी। हम तसल्ली ऐप की तरफ़ से बोल रहे हैं। ‖ {relation_phrase} {child_name} ने आपके लिए दवाई याद दिलाने वाली कॉल सेट की है। ‖ हर दिन दवाई के टाइम पर, हम आपको फ़ोन करके बताएँगे कि कौन सी दवाई लेनी है। ‖ यह कॉल रिकॉर्ड होगी। ‖ क्या आप ये कॉल चाहते हैं? चाहिए, तो "हाँ" बोलिए, या 1 दबाइए। नहीं चाहिए, तो "नहीं" बोलिए, या 2 दबाइए। दोबारा सुनना हो, तो 0 दबाइए। कभी फ़ोन न आए, इसके लिए 9 दबाइए।
   unclear: माफ़ कीजिए, समझ नहीं आया। ये कॉल चाहिए, तो "हाँ" बोलिए, या 1 दबाइए। नहीं चाहिए, तो "नहीं" बोलिए, या 2 दबाइए। दोबारा सुनना हो, तो 0 दबाइए।
@@ -351,12 +359,14 @@ phrases:
       - बाद में
       - थोड़ी देर में
       - थोड़ी देर बाद
-      - रुको
+      - 15 मिनट
+      - पंद्रह मिनट
       - baad mein
       - baad me
       - thodi der mein
       - thodi der baad
-      - ruko
+      - 15 minute
+      - pandrah minute
       - later
     repeat: &a2
       - फिर से

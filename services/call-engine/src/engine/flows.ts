@@ -1,5 +1,6 @@
 import type { CallEvent, NextAction, ReplyIntent } from '@tasalli/contracts';
-import { CONSENT_KEYS, REMINDER_KEYS } from '../contracts-values.js';
+import { CONSENT_KEYS, REMINDER_KEYS, RULES } from '../contracts-values.js';
+import { MINUTE } from '../clock.js';
 import { fetchAudio } from '../providers/fake-speech.js';
 import { joinSentences } from '../scripts/render.js';
 import { line, childName, listenAfter, splitAck } from '../scripts/builder.js';
@@ -76,6 +77,9 @@ export async function handleInput(d: Deps, call: CallRow, s: CallSession, ev: In
   const ask = async (text: string, speech: boolean): Promise<NextAction> => ({ action: 'play', step: listenStep(d, await say(s.purpose === 'consent' ? listenAfter(text) : text), s.purpose, speech, s.purpose === 'reminder' && (s.reminder?.index ?? 1) === 0) });
 
   // Presence check first ("can you hear me?"): never a dose or consent confirmation; 9 / a stop phrase still opts out.
+  if (s.presence?.state === 'pending' && s.presence.ready && s.purpose === 'reminder' && s.reminder && person && call.callGroupId) {
+    return readyStep(d, call, s, person, intent, kind, raw, child, ask, bye);
+  }
   if (s.presence?.state === 'pending') {
     const p = s.presence;
     // Speech confidence is not used here: this step is never a dose or consent confirmation, and Twilio reports 0.0 for some
@@ -154,6 +158,51 @@ async function consentReply(d: Deps, call: CallRow, person: PersonRow, intent: R
   });
   await alertFor(d, person, 'consent_declined', null, [], `consent_declined_${person.id}_${call.id}`);
   return bye(line(t.consent.no_ack, { child_name: child }), 'declined');
+}
+
+/** D22: yes-words for "are you ready?" besides the confirm phrases (a negation word anywhere rules a reply out). */
+const READY_YES = /(^|\s)(ji|जी|taiyaar|taiyar|तैयार|haan ji|हाँ जी|हां जी)(\s|$)/u;
+
+/**
+ * D22 (founder 11 Dec 2026): the answer to "are you ready?" (or to the call-back's "is the medicine with you?").
+ * haan / 1: the medicines, one at a time. baad mein / 3 (only when offered): one call-back in 15 minutes. nahi / 2, or "baad mein"
+ * when it was not offered: every medicine not taken, the family told once. Unclear or silence: asked once more, then the normal
+ * retries. Rule 4: negatives are matched before "haan", and unclear speech is never a yes.
+ */
+async function readyStep(d: Deps, call: CallRow, s: CallSession, person: PersonRow, intent: ReplyIntent, via: 'key' | 'speech', raw: string, child: string,
+  ask: (text: string, speech: boolean) => Promise<NextAction>, bye: (text: string, r: CallResultRow) => Promise<NextAction>): Promise<NextAction> {
+  const t = d.scripts.get(person.language).templates.reminder;
+  const phrases = d.scripts.get(s.language).phrases;
+  const p = s.presence!, ready = p.ready!, r = s.reminder!, gid = call.callGroupId!;
+  (p.heard ??= []).push(via === 'key' ? `key ${raw}` : raw.slice(0, 80));
+  if (intent === 'stop') {
+    await stopNumber(d, s.to, via === 'key' ? 'key_9' : 'stop_phrase', via, call);
+    return bye(line(t.stop_ack, { child_name: child }), 'stop');
+  }
+  // Confidence is not used for the yes (not a dose confirmation; Twilio reports 0.0 for some clear answers). The words still have to be a yes.
+  const words = via === 'speech' ? matchIntent(raw, phrases, 'reminder', 1).intent : intent;
+  const yes = via === 'key' ? intent === 'confirm'
+    : raw.trim() !== '' && !hasNegation(raw, phrases) && (words === 'confirm' || (words === 'unclear' && READY_YES.test(raw.normalize('NFC').toLowerCase())));
+  if (yes) {
+    p.state = 'ok';
+    r.ready = true;
+    s.unclearCount = 0;
+    return ask(splitAck(t.step_ack_next, p.next), true); // "ठीक है।" plays at once
+  }
+  if (intent === 'snooze' && ready.later) {
+    // Exactly once (rule 6): a repeated webhook gets the stored reply, and the job id allows one call-back per group.
+    await d.queue.add('reminder.snooze', { callGroupId: gid }, { delayMs: RULES.snoozeMinutes * MINUTE, jobId: `snooze_${gid}` });
+    return bye(ready.laterAck, 'snoozed');
+  }
+  if (intent === 'decline' || (intent === 'snooze' && via === 'speech')) {
+    const ids = r.items.map((i) => i.doseId);
+    for (const id of ids) r.outcomes[id] = 'declined';
+    if ((await d.store.closeDoses(ids, 'missed')) > 0) await alertFor(d, person, 'dose_missed', gid, ids, `missed_${gid}`, 'said_not_taken');
+    return bye((person.isSelf ? t.step_ready_no_self : undefined) ?? t.step_ready_no ?? t.step_ack_not_now, 'declined'); // "Me": no family line
+  }
+  // Silence, unclear speech, 0, a 3 that was not offered, any other key: once more, then the normal unanswered-call retries.
+  if (++p.asks === 1) return ask(p.text, true);
+  return bye(t.no_input_goodbye, 'none');
 }
 
 /**
