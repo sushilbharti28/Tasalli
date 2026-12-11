@@ -67,10 +67,14 @@ export interface SpeechProvider {
  */
 export type ReplyIntent = 'confirm' | 'snooze' | 'repeat' | 'doctor_changed' | 'unwell' | 'stop' | 'decline' | 'unclear';
 
-/** Keypad mapping for reminder calls. */
+/**
+ * Keypad mapping for reminder calls. v1.13 (founder 11 Dec 2026, D22): 2 = nahi everywhere in the call, 3 = baad mein
+ * (offered only by the opening "ready to take your medicines?"; one call back after 15 minutes).
+ */
 export const REMINDER_KEYS: Record<string, ReplyIntent> = {
   '1': 'confirm',
-  '2': 'snooze',
+  '2': 'decline',
+  '3': 'snooze',
   '0': 'repeat',
   '9': 'stop',
 };

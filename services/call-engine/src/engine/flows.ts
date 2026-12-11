@@ -222,7 +222,9 @@ async function reminderStep(d: Deps, call: CallRow, s: CallSession, person: Pers
     return joinSentences([t.step_repeat_limit ?? '', last ? '' : t.step_moving_on, !last && r.retryLeft !== false ? (t.step_will_call_again ?? '') : '']);
   };
 
-  switch (intent) {
+  // Key 3 means "baad mein" only at the opening (D22); during a medicine it is not offered, so it stays unclear (v1.10 rule kept).
+  const medIntent: ReplyIntent = intent === 'snooze' && via === 'key' ? 'unclear' : intent;
+  switch (medIntent) {
     case 'stop':
       await stopNumber(d, s.to, via === 'key' ? 'key_9' : 'stop_phrase', via, call);
       return bye(line(t.stop_ack, { child_name: child }), 'stop'); // a {child_name} in the line is filled in, never said as is
