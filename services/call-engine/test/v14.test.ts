@@ -61,7 +61,7 @@ describe('v1.4 prompt wording', () => {
     for (const k of ['step_item', 'step_item_one', 'step_item_short', 'step_item_short_one', 'step_intro', 'step_intro_one', 'step_unclear'] as const) {
       expect(t[k]).not.toMatch(/"ले ली"/);
     }
-    expect(t.step_intro).toBe('ठीक है। हम एक-एक करके दवाई बताते हैं।'); // v1.6: the choices are in every question instead
+    expect(t.step_intro).toBe('ठीक है। एक-एक करके दवाई बताते हैं।'); // D22 wording; the choices are in every question
   });
 });
 

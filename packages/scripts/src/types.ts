@@ -135,6 +135,12 @@ export interface ReminderSteps {
   new_ordinal?: string;
   /** Optional (v1.6): short re-ask when nothing was heard after a medicine's question (instead of replaying the medicine). */
   no_answer?: string;
+  /**
+   * Optional (D22, founder 11 Dec 2026): the "are you ready?" opening ({meal_of} {count_word} {names}), its question, the
+   * "baad mein" choice (only when a call-back is possible) and the replies to it; the call-back 15 minutes later ({names}).
+   */
+  ready?: string; ready_one?: string; meal_of?: string; names_more?: string; ready_ask?: string; ready_later?: string;
+  later_ack?: string; ready_no?: string; ready_no_self?: string; not_understood?: string; callback?: string; callback_ask?: string;
 }
 
 /** Appearance and pack sentences for the one-medicine-at-a-time call (v1.6). Sizes are three: very_small, small, large. */

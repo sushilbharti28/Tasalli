@@ -247,6 +247,19 @@ export interface ReminderSteps {
   presenceRetry: string;
   /** Per medicine: `first` is said the first time (full or short mode), `full` is the repeat for key 0 / "phir se". */
   items: Array<{ first: string; full: string }>;
+  /** D22 "are you ready?" opening pieces, when the language has them (calls.ts picks what to say). */
+  ready?: { head: string; ask: string; later: string; laterAck: string; notUnderstood: string; callback: string; callbackAsk: string };
+}
+
+/**
+ * D22: the family's spoken names exactly as typed (rules 1 and 2: nothing is inferred from the medicine), "X, Y aur Z";
+ * more than 3: the first two and how many more ("X, Y aur 2 aur").
+ */
+export function spokenNames(t: ScriptTemplates, names: string[]): string {
+  const w = t.words;
+  const more = t.reminder.step_names_more;
+  if (names.length > 3 && more) return render(more, { names: names.slice(0, 2).join(w.list_joiner), rest: names.length - 2 });
+  return names.length <= 1 ? (names[0] ?? '') : names.slice(0, -1).join(w.list_joiner) + w.list_last_joiner + names[names.length - 1];
 }
 
 /** {relation_phrase} for the consent call only ("aapke bete"); empty when the relation is unknown or "other". */
@@ -327,7 +340,16 @@ export function buildReminderSteps(input: ReminderScriptInput): ReminderSteps {
   const presenceLine = (count === 1 ? r.step_reminder_presence_one : undefined) ?? r.step_reminder_presence ?? r.step_presence;
   const presence = presenceLine ? spoken(render(presenceLine, vars)) : '';
   const retryLine = (count === 1 ? r.step_presence_retry_one : undefined) ?? r.step_presence_retry;
-  return { opening: first, greeting, presence, presenceRetry: retryLine ? spoken(render(retryLine, vars)) : presence, items };
+  // D22: "{meal} ki" for a food rule ("nashte ke baad ki"); the day part already says it ("subah ki").
+  const ruledHead = !!head && head.food !== 'any' && head.meal !== 'bedtime';
+  const names = spokenNames(t, input.items.map((it) => it.medicine.spokenName.trim()));
+  const ready = r.step_ready && r.step_ready_ask ? {
+    head: spoken(render(count === 1 ? (r.step_ready_one ?? r.step_ready) : r.step_ready,
+      { meal_of: ruledHead && r.step_meal_of ? render(r.step_meal_of, { meal_phrase }) : meal_phrase, count_word, names })),
+    ask: spoken(r.step_ready_ask), later: spoken(r.step_ready_later ?? ''), laterAck: spoken(render(r.step_later_ack ?? '', { names })),
+    notUnderstood: spoken(r.step_not_understood ?? ''), callback: spoken(r.step_callback ?? ''), callbackAsk: spoken(render(r.step_callback_ask ?? '', { names })),
+  } : undefined;
+  return { opening: first, greeting, presence, presenceRetry: retryLine ? spoken(render(retryLine, vars)) : presence, items, ready };
 }
 
 /** How recent a change has to be for the call to describe a medicine on its own (v1.6). */

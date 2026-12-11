@@ -95,6 +95,13 @@ export interface ScriptTemplates {
     step_new_ordinal?: string;
     /** Short re-ask when nothing was heard after a medicine's question (v1.6). Without it, the medicine is replayed. */
     step_no_answer?: string;
+    /**
+     * D22 (founder 11 Dec 2026), optional: the "are you ready?" opening after the greeting ({meal_of} {count_word} {names}), its
+     * question, the "baad mein" choice (only when a call-back is possible), the replies, and the one call-back 15 minutes later.
+     */
+    step_ready?: string; step_ready_one?: string; step_meal_of?: string; step_names_more?: string; step_ready_ask?: string;
+    step_ready_later?: string; step_later_ack?: string; step_ready_no?: string; step_ready_no_self?: string; step_not_understood?: string;
+    step_callback?: string; step_callback_ask?: string;
   };
   consent: {
     prompt: string;          // {person_name} {relation_phrase} {child_name}

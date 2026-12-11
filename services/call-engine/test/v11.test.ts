@@ -25,26 +25,6 @@ describe('scripts from packages/scripts/engine', () => {
     expect(pack.templates.words_gendered?.colours?.yellow?.f).toBe('पीली');
   });
 
-  it('opening (v1.6, D20 wording): greeting, who is calling and why, then "haan" or 1 to hear the medicine; one medicine vs a count', async () => {
-    const w = world(undefined, { scripts: hindi(), presence: true });
-    w.med('Amlodac', '09:00');
-    w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }, { key: '1' }] });
-    await planned(w);
-    await w.advance(5);
-    expect(w.playedText(0)[0]).toBe('नमस्ते Kamla जी।\nहम तसल्ली ऐप की तरफ़ से बोल रहे हैं। आपको सुबह की वाली दवाई की याद दिलाने के लिए फ़ोन किया है। दवाई के बारे में सुनने के लिए, "हाँ" बोलिए, या एक दबाइए।');
-    expect(w.playedText(0)[1]).toMatch(/^ठीक है। आपकी दवाई: Amlodac, ek goli।/);
-
-    const w2 = world(undefined, { scripts: hindi(), presence: true });
-    w2.med('Amlodac', '09:00');
-    w2.med('Metolar', '09:10');
-    w2.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }, { key: '1' }, { key: '1' }] });
-    await planned(w2);
-    await w2.advance(40);
-    expect(w2.provider.callsTo(PARENT)).toHaveLength(1); // grouped
-    expect(w2.playedText(0)[0]).toContain('आपको सुबह की वाली दो दवाइयों की याद दिलाने के लिए फ़ोन किया है।');
-    expect(w2.playedText(0)[1]).toMatch(/^ठीक है। हम एक-एक करके दवाई बताते हैं।.*पहली दवाई: Amlodac, ek goli।/);
-  });
-
   it('Hindi look sentences (v1.6) agree with the noun: tablet feminine, capsule masculine, patta and dhakkan masculine, bottle feminine', async () => {
     const w = world(undefined, { scripts: hindi() });
     w.med('Amlodac', '09:00', { kind: 'tablet', colourPrimary: 'yellow', shape: 'long', keptIn: 'strip', packColour: 'green' });

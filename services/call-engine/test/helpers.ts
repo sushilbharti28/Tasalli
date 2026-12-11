@@ -16,7 +16,7 @@ export const PARENT = '+919876543210';
 export function world(start = '2026-03-10T03:29:00Z', opts: { scripts?: ScriptLibrary; log?: Logger; presence?: boolean; eveningSummary?: boolean } = {}) {
   const scripts = opts.scripts ?? new ScriptLibrary(null);
   // Most tests are about the medicine flow itself, so the "can you hear me?" step is off unless a test asks for it (presence: true).
-  if (!opts.presence) for (const l of ['hi', 'en'] as const) { const r = scripts.get(l).templates.reminder; r.step_presence = r.step_reminder_presence = r.step_reminder_presence_one = undefined; }
+  if (!opts.presence) for (const l of ['hi', 'en'] as const) { const r = scripts.get(l).templates.reminder; r.step_presence = r.step_reminder_presence = r.step_reminder_presence_one = r.step_ready = undefined; }
   const clock = new FakeClock(start);
   const store = new MemoryStore();
   const queue = new MemoryQueue(clock);
