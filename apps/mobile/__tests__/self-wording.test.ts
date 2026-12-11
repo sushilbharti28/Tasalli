@@ -43,6 +43,11 @@ describe('wording that works for yourself and for someone you care for', () => {
       },
     });
     expect(text).toMatch(/^Namaste Ramesh ji\. Hum Tasalli app ki taraf se bol rahe hain\./);
+    // D22 opening: the meal, the family's name for the medicine exactly as typed, "are you ready?"
+    expect(text).toContain(
+      'Hum Tasalli app ki taraf se bol rahe hain. Nashte ke baad ki dawai ka time ho gaya hai: BP wali. Kya aap abhi dawai lene ke liye taiyaar hain? Aapki dawai:',
+    );
+    expect(text).not.toMatch(/awaaz aa rahi/);
     expect(text).toContain('Aapki dawai: BP wali. Amlodac 5 mg, 1 tablet.');
     expect(text).toContain(
       'Yeh chhoti si safed rang ki gol goli hai. Iska patta hare rang ka hai.',
