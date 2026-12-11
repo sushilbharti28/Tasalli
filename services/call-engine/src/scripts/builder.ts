@@ -9,6 +9,11 @@ export const SAY_BREAK = '\n';
 export const LONG_PAUSE = ' \u2016 ';
 export const LONG_PAUSE_MARK = '\u2016';
 /**
+ * D21 follow-up (founder 11 Dec 2026): a prompt that ends with the mark is said in full before listening starts (Twilio: the
+ * whole prompt is outside the Gather; Exotel never listens while a prompt plays). Used for every consent-call prompt.
+ */
+export const listenAfter = (text: string): string => (text.endsWith(LONG_PAUSE_MARK) ? text : text + LONG_PAUSE_MARK);
+/**
  * Splits a prompt into separate <Say>s with no pause between: the short acknowledgement ("ठीक है।") is synthesised alone and plays
  * at once, instead of waiting for the long next prompt to be synthesised (SSML synthesis is not streamed).
  */

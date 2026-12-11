@@ -2,7 +2,7 @@ import type { CallEvent, NextAction, ReplyIntent } from '@tasalli/contracts';
 import { CONSENT_KEYS, REMINDER_KEYS } from '../contracts-values.js';
 import { fetchAudio } from '../providers/fake-speech.js';
 import { joinSentences } from '../scripts/render.js';
-import { line, childName, splitAck } from '../scripts/builder.js';
+import { line, childName, listenAfter, splitAck } from '../scripts/builder.js';
 import { speakNumbers, scriptOf } from '../scripts/spoken-numbers.js';
 import { MAX_REPEATS_PER_MEDICINE, softLimitSeconds } from '../flows/limits.js';
 import { matchIntent, hasNegation, isExactConfirm } from '../speech/intent.js';
@@ -72,7 +72,8 @@ export async function handleInput(d: Deps, call: CallRow, s: CallSession, ev: In
   const { intent, kind, raw } = await interpret(d, s, ev);
   await d.store.updateCall(call.id, { inputKind: kind, inputValue: kind === 'key' ? raw : raw.slice(0, 80) });
   // The first medicine waits 8 s for a reply, the others 6 s.
-  const ask = async (text: string, speech: boolean): Promise<NextAction> => ({ action: 'play', step: listenStep(d, await say(text), s.purpose, speech, s.purpose === 'reminder' && (s.reminder?.index ?? 1) === 0) });
+  // Consent prompts are said in full before any answer counts (listenAfter).
+  const ask = async (text: string, speech: boolean): Promise<NextAction> => ({ action: 'play', step: listenStep(d, await say(s.purpose === 'consent' ? listenAfter(text) : text), s.purpose, speech, s.purpose === 'reminder' && (s.reminder?.index ?? 1) === 0) });
 
   // Presence check first ("can you hear me?"): never a dose or consent confirmation; 9 / a stop phrase still opts out.
   if (s.presence?.state === 'pending') {
