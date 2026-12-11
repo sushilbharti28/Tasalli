@@ -141,6 +141,8 @@ export interface ReminderSteps {
    */
   ready?: string; ready_one?: string; meal_of?: string; names_more?: string; ready_ask?: string; ready_later?: string;
   later_ack?: string; ready_no?: string; ready_no_self?: string; not_understood?: string; callback?: string; callback_ask?: string;
+  /** Optional (D22): "take your time" after 30 s of silence on a medicine; "nahi" on a medicine; the end when something was not taken (self: no family line). */
+  wait_more?: string; ack_not_taken?: string; end_not_taken?: string; end_not_taken_self?: string;
 }
 
 /** Appearance and pack sentences for the one-medicine-at-a-time call (v1.6). Sizes are three: very_small, small, large. */

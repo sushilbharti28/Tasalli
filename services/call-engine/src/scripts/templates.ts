@@ -102,6 +102,8 @@ export interface ScriptTemplates {
     step_ready?: string; step_ready_one?: string; step_meal_of?: string; step_names_more?: string; step_ready_ask?: string;
     step_ready_later?: string; step_later_ack?: string; step_ready_no?: string; step_ready_no_self?: string; step_not_understood?: string;
     step_callback?: string; step_callback_ask?: string;
+    /** D22: "take your time" after 30 s of silence on a medicine; "nahi" on a medicine; the end when something was not taken (self: no family line). */
+    step_wait_more?: string; step_ack_not_taken?: string; step_end_not_taken?: string; step_end_not_taken_self?: string;
   };
   consent: {
     prompt: string;          // {person_name} {relation_phrase} {child_name}

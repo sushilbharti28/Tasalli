@@ -45,6 +45,7 @@ const stepLines = (r: NonNullable<CallScript['reminder_steps']>): Record<string,
     ready: 'step_ready', ready_one: 'step_ready_one', meal_of: 'step_meal_of', names_more: 'step_names_more', ready_ask: 'step_ready_ask',
     ready_later: 'step_ready_later', later_ack: 'step_later_ack', ready_no: 'step_ready_no', ready_no_self: 'step_ready_no_self',
     not_understood: 'step_not_understood', callback: 'step_callback', callback_ask: 'step_callback_ask',
+    wait_more: 'step_wait_more', ack_not_taken: 'step_ack_not_taken', end_not_taken: 'step_end_not_taken', end_not_taken_self: 'step_end_not_taken_self',
   }),
 });
 const optional = (r: Record<string, unknown>, keys: Record<string, string>) =>

@@ -143,7 +143,7 @@ describe('v1.7 D: a retry takes along doses that have just come due', () => {
 });
 
 describe('v1.7 E: sweeper', () => {
-  it('a call with no final status after 15 minutes is closed and retried like an unanswered call', async () => {
+  it('a call with no final status after 30 minutes (D22: calls wait for each medicine) is closed and retried like an unanswered call', async () => {
     const w = world('2026-03-10T03:29:00Z');
     w.med('Amlodac', '09:00');
     w.provider.script(PARENT, { answer: 'answered', inputs: [{ key: '1' }] });
@@ -153,6 +153,8 @@ describe('v1.7 E: sweeper', () => {
     await w.queue.runDue(); // dose.due: call placed, but the provider never runs it (lost webhooks)
     expect(w.store.allCalls()).toHaveLength(1);
     w.clock.set('2026-03-10T03:46:00Z');
+    expect(await sweep(w.engine.d)).toEqual({ staleCalls: 0, orphanGroups: 0 }); // a long D22 call may still be up
+    w.clock.set('2026-03-10T04:01:00Z');
     expect(await sweep(w.engine.d)).toEqual({ staleCalls: 1, orphanGroups: 0 });
     expect(w.store.allCalls()[0]!.endedAt).not.toBeNull();
     expect(w.queue.pendingJobs().some((j) => j.name === 'reminder.retry')).toBe(true);

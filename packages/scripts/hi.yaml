@@ -109,7 +109,13 @@ reminder_steps:
   item_short_one: 'आपकी दवाई: {spoken_line} {strip_name} {strength}, {amount_text}। {disambiguator}[ {extra_instruction}।]'
   # Founder 2 Dec 2026: only in a call that mixes this medicine (with a food rule) with medicines without one.
   item_food: 'यह {meal} {food_rel} लेनी है।'
-  item_ask: 'दवाई लेने के बाद, "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या 0 दबाइए। अभी नहीं ले सकते, तो "नहीं" बोलिए, या 2 दबाइए।'
+  # D22 (founder 11 Dec 2026): the call waits 30 s for the parent to take it, then wait_more and 30 s more.
+  item_ask: 'अब यह दवाई ले लीजिए, हम रुके हैं। ले लेने के बाद "हाँ" बोलिए, या 1 दबाइए। दोबारा सुनना हो, तो "फिर से" बोलिए, या 0 दबाइए। नहीं ले सकते, तो "नहीं" बोलिए, या 2 दबाइए।'
+  wait_more: 'कोई जल्दी नहीं, आराम से लीजिए। ले लेने के बाद "हाँ" बोलिए, या 1 दबाइए।'
+  # D22: after "हाँ" at the opening the call is final. "नहीं" on a medicine is "ठीक है।"; the family is told once, at the end.
+  ack_not_taken: 'ठीक है।'
+  end_not_taken: 'ठीक है। जो दवाई नहीं ली, उसके बारे में हम आपके घर वालों को बता देंगे। थैंक यू, नमस्ते।'
+  end_not_taken_self: 'ठीक है। जब हो सके, दवाई ले लीजिए। थैंक यू, नमस्ते।'
   # Said instead of {ordinal} for a medicine the family added in the last 7 days: "आपकी नई दवाई, ..." (it is always described).
   new_ordinal: 'नई दवाई'
   # How a medicine looks, as short sentences. Sizes are three: very_small, small, large (the app's older rai/dal/matar/badam/bigger map onto them).

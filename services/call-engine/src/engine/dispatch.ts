@@ -21,7 +21,7 @@ import { decodeAttempt, encodeAttempt } from './deps.js';
 /** Dial times of the last second, per engine (the limiter is per process; one engine instance today). */
 const recentDials = new WeakMap<Deps, number[]>();
 /** A call that has not ended within this long no longer counts as live (stale; the sweeper finishes it). */
-const LIVE_WINDOW_MS = 15 * MINUTE;
+const LIVE_WINDOW_MS = 30 * MINUTE;
 
 /** Wait until a call may be dialled: at most `maxCallsPerSecond` per second and `maxConcurrentCalls` live calls. */
 export async function acquireDialSlot(d: Deps): Promise<{ waitedMs: number }> {
@@ -66,8 +66,10 @@ export async function engineWasUp(d: Deps, at: Date): Promise<boolean> {
 
 // ---- E. sweeper ------------------------------------------------------------------
 
-/** Longer than any call can last: the hard Twilio time limit for a big call plus margin. */
-export const STALE_CALL_MS = 15 * MINUTE;
+/** Longer than any call can last: the hard Twilio time limit for a big call (D22: up to 25 minutes) plus margin. */
+export const STALE_CALL_MS = 30 * MINUTE;
+/** A group that was grouped but never dialled is retried after this long (unchanged by D22). */
+export const ORPHAN_GROUP_MS = 15 * MINUTE;
 
 /** Every 5 minutes: finish calls that never got a final status, and groups that were never dialled. */
 export async function sweep(d: Deps): Promise<{ staleCalls: number; orphanGroups: number }> {
@@ -84,7 +86,7 @@ export async function sweep(d: Deps): Promise<{ staleCalls: number; orphanGroups
       await consentUnanswered(d, call.personId, call.attempt);
     }
   }
-  const orphans = await d.store.listOrphanGroups(before);
+  const orphans = await d.store.listOrphanGroups(new Date(now.getTime() - ORPHAN_GROUP_MS));
   for (const groupId of orphans) {
     // Grouped but never dialled (crash between grouping and dialling): treat as an unanswered first call.
     d.log.warn('orphan group retried by sweeper', { groupId });
