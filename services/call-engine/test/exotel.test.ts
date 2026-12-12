@@ -190,7 +190,9 @@ describe('Exotel Voicebot bridge with the engine', () => {
 describe('Voicebot WebSocket endpoint', () => {
   it('refuses a connection without the secret; accepts it with ?t=<secret>', async () => {
     const server = createServer();
-    attachExotelVoicebot(server, { engine: {} as never, provider: {} as never, store: {} as never, speech: new ScriptedSpeech(), log: silentLogger, secret: 'sek' });
+    const lines: string[] = [];
+    const log = { ...silentLogger, info: (m: string) => void lines.push(m), warn: (m: string, f?: object) => void lines.push(`${m} ${JSON.stringify(f)}`) };
+    attachExotelVoicebot(server, { engine: {} as never, provider: {} as never, store: {} as never, speech: new ScriptedSpeech(), log, secret: 'sek' });
     await new Promise<void>((r) => server.listen(0, r));
     const port = (server.address() as AddressInfo).port;
     const open = (q: string) => new Promise<string>((resolve) => {
@@ -202,6 +204,10 @@ describe('Voicebot WebSocket endpoint', () => {
     expect(await open('')).toBe('refused');
     expect(await open('?t=wrong')).toBe('refused');
     expect(await open('?t=sek')).toBe('open');
+    // Each attempt is logged (so a provider that never connects is visible), and the secret never is.
+    expect(lines.filter((l) => l.startsWith('exotel voicebot refused'))).toHaveLength(2);
+    expect(lines).toContain('exotel voicebot connected');
+    expect(lines.join('\n')).not.toContain('sek');
     await new Promise((r) => server.close(r));
   });
 });
