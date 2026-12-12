@@ -38,7 +38,10 @@ Work only inside the paths your agent owns. If you need a change elsewhere, open
 6. **Exactly once.** Every provider webhook is idempotent. A repeated webhook never creates a second call or a second confirmation.
 7. **Times are stored in the parent's time zone** and converted only at the edges.
 8. **No secrets in the repository.** Read keys from environment variables by name. Never log phone numbers in full (mask all but the last 4 digits).
-9. **Health data stays in India** (Mumbai region) and is deleted on request.
+9. **Health data stays in India** (Mumbai region) and is deleted on request. Exception (founder 13 Dec 2026): call speech
+   (the voice and the recognition of the parent's answer) is processed by Google in Singapore (`asia-southeast1`),
+   because Google offers no Hindi recognition in India. Nothing is stored there; databases, recordings and backups stay
+   in Mumbai. The Privacy Policy must name this transfer.
 
 ## How to work
 
