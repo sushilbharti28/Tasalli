@@ -23,10 +23,13 @@ export function attachExotelVoicebot(server: Server, o: { engine: Engine; provid
     const fromBasic = basic ? Buffer.from(basic, 'base64').toString('utf8').split(':').slice(1).join(':') : '';
     const given = url.searchParams.get('t') ?? fromBasic;
     if (url.pathname !== VOICEBOT_PATH || !same(given, o.secret)) {
+      // Never log the query: it carries the secret.
+      o.log.warn('exotel voicebot refused', { path: url.pathname, reason: url.pathname !== VOICEBOT_PATH ? 'path' : 'secret' });
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return void socket.destroy();
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
+      o.log.info('exotel voicebot connected');
       new VoicebotSession(ws as unknown as ConstructorParameters<typeof VoicebotSession>[0], {
         handleEvent: (ev) => o.engine.handleEvent(ev),
         findCall: (sid) => o.store.getCallByProviderCallId(sid),

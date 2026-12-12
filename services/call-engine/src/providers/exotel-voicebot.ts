@@ -67,7 +67,7 @@ export class VoicebotSession {
 
   constructor(private readonly ws: BridgeSocket, private readonly d: BridgeDeps) {
     ws.on('message', (raw) => { this.busy = this.busy.then(() => this.onMessage(String(raw))).catch((e) => this.fail(e)); });
-    ws.on('close', () => this.clearNoInput());
+    ws.on('close', () => { this.clearNoInput(); this.d.log.info('exotel voicebot closed', { callSid: this.callSid || undefined }); });
   }
 
   private get setTimer() { return this.d.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms)); }
@@ -89,6 +89,7 @@ export class VoicebotSession {
   private async onStart(s: { call_sid: string; stream_sid: string }): Promise<void> {
     this.streamSid = s.stream_sid;
     this.callSid = s.call_sid;
+    this.d.log.info('exotel stream start', { callSid: s.call_sid });
     const call = await this.d.findCall(s.call_sid);
     const first = this.d.takeFirstStep(s.call_sid);
     if (!call || !first) {
