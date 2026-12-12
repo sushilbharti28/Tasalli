@@ -19,7 +19,9 @@ Status: 26 Nov 2026. The adapter is built and tested in code (`services/call-eng
 5. **Numbers.** Buy an ExoPhone. Apply for a **1601-series** number (only registered entities get one; ask Exotel to help with the registration).
 6. **Compliance.** Ask Exotel how DND/NCPR scrubbing applies to consented service calls. Our consent call is recorded and logged (`consent_events`). Have the lawyer confirm this too (handover item 6).
 7. **Call flow.** In the Exotel dashboard (App Bazaar), create an app with:
-   - a **Voicebot** applet: URL `wss://<call-engine public host>/exotel/voicebot?t=<EXOTEL_WEBHOOK_SECRET>`, sample rate **8000**;
+   - a **Voicebot** applet: URL `wss://tasalli:<EXOTEL_WEBHOOK_SECRET>@<call-engine public host>/exotel/voicebot?sample-rate=8000`
+     (Basic auth; Exotel sends it as an `Authorization` header). Do not put the secret in the query (`?t=`): on the first
+     real call (13 Dec 2026) Exotel connected but the `t` value did not match, and every connection was refused;
    - then a **Hangup** applet.
 
    Note the app id for `EXOTEL_APP_ID`.
