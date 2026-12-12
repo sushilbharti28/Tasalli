@@ -12,8 +12,9 @@ export const VOICEBOT_PATH = '/exotel/voicebot';
 
 /**
  * Accept Exotel's Voicebot WebSocket on VOICEBOT_PATH. Configure the applet URL as
- *   wss://<public host>/exotel/voicebot?t=<EXOTEL_WEBHOOK_SECRET>
- * (or Basic auth with that secret as the password). Anything else is refused.
+ *   wss://tasalli:<EXOTEL_WEBHOOK_SECRET>@<public host>/exotel/voicebot?sample-rate=8000
+ * (Basic auth, the secret as the password; Exotel sends it as a header). `?t=<secret>` is still accepted for tests, but
+ * Exotel altered it on a real call (13 Dec 2026), so use Basic auth in the applet. Anything else is refused.
  */
 export function attachExotelVoicebot(server: Server, o: { engine: Engine; provider: ExotelProvider; store: Store; speech: SpeechProvider; log: Logger; secret: string }): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true });
