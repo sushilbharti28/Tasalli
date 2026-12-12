@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
+import { useAuth } from '@/auth/AuthContext';
 import type { CallLanguage, CallLanguageInfo } from '@/api/types';
 import { noteConsentCall } from '@/features/consent/state';
 import { onboarding as c } from '@/features/onboarding/palette';
@@ -56,6 +57,7 @@ export function SetupFlow({ mode }: { mode: 'first' | 'add' }) {
   const adding = mode === 'add';
   const { t } = useTranslation();
   const { people, reload, select } = usePeople();
+  const { setUser } = useAuth();
   const hasSelf = people.some((p) => p.isSelf);
   const [knewName, setKnewName] = useState(false);
   const [draft, setDraft] = useState<SetupDraft | null>(null);
@@ -137,6 +139,10 @@ export function SetupFlow({ mode }: { mode: 'first' | 'add' }) {
       await clearDraft();
       setAfterSetup(next);
       await reload(); // the account now has someone: the navigator leaves setup
+      // The name was saved on the first question; only now (setup done) give it to the signed-in user, or Today asks
+      // "What is your name?" again. Not earlier: a name on the user also ends setup.
+      const me = await api.GET('/me').catch(() => null);
+      if (me?.data) setUser(me.data);
     } catch {
       setError(t('common.error'));
     } finally {
