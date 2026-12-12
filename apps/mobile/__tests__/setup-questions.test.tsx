@@ -37,6 +37,9 @@ jest.mock('@/people/PeopleContext', () => ({
   }),
 }));
 
+const mockSetUser = jest.fn();
+jest.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ setUser: mockSetUser }) }));
+
 const draft = (p: Partial<SetupDraft>): SetupDraft => ({ ...EMPTY_DRAFT, ...p });
 
 describe('meal windows and time steps', () => {
@@ -125,6 +128,7 @@ describe('setup screen', () => {
     await removeItem(KEYS.setupDraft);
     mockReload.mockClear();
     mockSelect.mockClear();
+    mockSetUser.mockClear();
     takeAfterSetup();
     await signInNewAccount();
   });
@@ -137,6 +141,8 @@ describe('setup screen', () => {
     expect(disabled('setup-next')).toBe(true);
     await you('Rahul Verma');
     expect(mockControl.db.user?.name).toBe('Rahul Verma');
+    // Not yet on the signed-in user: a name there ends setup.
+    expect(mockSetUser).not.toHaveBeenCalled();
     expect(screen.getByText('Who should we remind?')).toBeTruthy();
     expect(screen.getByText(/We always take their consent before any reminder call/)).toBeTruthy();
     await press('who-me');
@@ -154,6 +160,8 @@ describe('setup screen', () => {
     await act(async () => {});
 
     const people = mockControl.db.people;
+    // Setup done: the signed-in user gets the saved name, so Today doesn't ask "What is your name?" again.
+    expect(mockSetUser).toHaveBeenCalledWith(expect.objectContaining({ name: 'Rahul Verma' }));
     expect(people).toHaveLength(1);
     expect(people[0]).toMatchObject({
       isSelf: true,
